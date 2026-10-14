@@ -26,3 +26,13 @@ phases:
             branch: null
             commit: []
             merge: null
+        - number: 3
+          slug: harden-baseline-trigger-functions
+          title: Harden Baseline Trigger Functions
+          path: phase-01-harden-invoker-relations/003-harden-baseline-trigger-functions.md
+          done: false
+          tier: sonnet-med
+          git:
+            branch: null
+            commit: []
+            merge: null
