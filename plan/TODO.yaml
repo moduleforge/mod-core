@@ -5,4 +5,14 @@ phases:
     - number: 1
       slug: harden-invoker-relations
       title: Harden Invoker-Rights Relation Resolution
-      tasks: []
+      tasks:
+        - number: 1
+          slug: managed-mode-schema-check
+          title: Managed-Mode Schema Placement Check
+          path: phase-01-harden-invoker-relations/001-managed-mode-schema-check.md
+          done: false
+          tier: sonnet-med
+          git:
+            branch: null
+            commit: []
+            merge: null
