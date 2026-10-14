@@ -16,3 +16,13 @@ phases:
             branch: null
             commit: []
             merge: null
+        - number: 2
+          slug: measure-list-search-path-cost
+          title: Measure Search Path Cost In List Functions
+          path: phase-01-harden-invoker-relations/002-measure-list-search-path-cost.md
+          done: false
+          tier: sonnet-med
+          git:
+            branch: null
+            commit: []
+            merge: null
