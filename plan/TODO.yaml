@@ -5,6 +5,7 @@ phases:
     - number: 1
       slug: harden-invoker-relations
       title: Harden Invoker-Rights Relation Resolution
+      diff_base: d2108cfcd5494d93dbd4cf71dd1393bff3a9d364
       tasks:
         - number: 1
           slug: managed-mode-schema-check
