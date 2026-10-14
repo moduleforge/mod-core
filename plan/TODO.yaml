@@ -1,0 +1,8 @@
+slug: qualify-invoker-relations
+version: 1
+title: ""
+phases:
+    - number: 1
+      slug: harden-invoker-relations
+      title: Harden Invoker-Rights Relation Resolution
+      tasks: []
