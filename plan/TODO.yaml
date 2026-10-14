@@ -36,3 +36,13 @@ phases:
             branch: null
             commit: []
             merge: null
+        - number: 4
+          slug: qualify-applied-access-functions
+          title: Qualify Applied Access Function Bodies
+          path: phase-01-harden-invoker-relations/004-qualify-applied-access-functions.md
+          done: false
+          tier: sonnet-high
+          git:
+            branch: null
+            commit: []
+            merge: null
