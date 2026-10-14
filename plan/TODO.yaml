@@ -16,7 +16,8 @@ phases:
           digest: Probe A (mod_mfmanager schema first) fails at CREATE FUNCTION type_is_or_descends_from with relation public.types does not exist. Probe B/C succeeds with entities and types in public, so the public precondition is confirmed. Task 004 must leave GenerateFuncs output unqualified.
           git:
             branch: plan/qualify-invoker-relations-01-001
-            commit: []
+            commit:
+                - 49a5f41
             merge: null
         - number: 2
           slug: measure-list-search-path-cost
