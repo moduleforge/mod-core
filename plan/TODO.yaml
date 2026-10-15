@@ -23,7 +23,7 @@ phases:
           slug: measure-list-search-path-cost
           title: Measure Search Path Cost In List Functions
           path: phase-01-harden-invoker-relations/002-measure-list-search-path-cost.md
-          done: false
+          done: true
           tier: sonnet-med
           digest: Measured U, Q and S of accessible_natural_person_ids_for_actor on PostgreSQL 16.15 at 10k and 100k. U and Q inline with identical plans; pooled Q overhead at most +4.0%. S forces Function Scan, up to about 1000x slower on point lookup. Verdict Q; literal 5% halt rule ambiguous on single-cell noise.
           git:
