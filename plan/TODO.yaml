@@ -11,21 +11,25 @@ phases:
           slug: managed-mode-schema-check
           title: Managed-Mode Schema Placement Check
           path: phase-01-harden-invoker-relations/001-managed-mode-schema-check.md
-          done: false
+          done: true
           tier: sonnet-med
+          digest: Probe A (mod_mfmanager schema first) fails at CREATE FUNCTION type_is_or_descends_from with relation public.types does not exist. Probe B/C succeeds with entities and types in public, so the public precondition is confirmed. Task 004 must leave GenerateFuncs output unqualified.
           git:
-            branch: null
-            commit: []
-            merge: null
+            branch: plan/qualify-invoker-relations-01-001
+            commit:
+                - 49a5f41
+            merge: 39b659ecd17e2079ed919741ea5d9745d442268b
         - number: 2
           slug: measure-list-search-path-cost
           title: Measure Search Path Cost In List Functions
           path: phase-01-harden-invoker-relations/002-measure-list-search-path-cost.md
-          done: false
+          done: true
           tier: sonnet-med
+          digest: Measured U, Q and S of accessible_natural_person_ids_for_actor on PostgreSQL 16.15 at 10k and 100k. U and Q inline with identical plans; pooled Q overhead at most +4.0%. S forces Function Scan, up to about 1000x slower on point lookup. Verdict Q; literal 5% halt rule ambiguous on single-cell noise.
           git:
-            branch: null
-            commit: []
+            branch: plan/qualify-invoker-relations-01-002
+            commit:
+                - be1b65e
             merge: null
         - number: 3
           slug: harden-baseline-trigger-functions
