@@ -30,7 +30,7 @@ phases:
             branch: plan/qualify-invoker-relations-01-002
             commit:
                 - be1b65e
-            merge: null
+            merge: 1702dccb87ebc8e7aa30f51bd6bef377aa649607
         - number: 3
           slug: harden-baseline-trigger-functions
           title: Harden Baseline Trigger Functions
