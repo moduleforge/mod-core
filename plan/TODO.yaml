@@ -27,7 +27,7 @@ phases:
           tier: sonnet-med
           digest: Measured U, Q and S of accessible_natural_person_ids_for_actor on PostgreSQL 16.15 at 10k and 100k. U and Q inline with identical plans; pooled Q overhead at most +4.0%. S forces Function Scan, up to about 1000x slower on point lookup. Verdict Q; literal 5% halt rule ambiguous on single-cell noise.
           git:
-            branch: null
+            branch: plan/qualify-invoker-relations-01-002
             commit: []
             merge: null
         - number: 3
