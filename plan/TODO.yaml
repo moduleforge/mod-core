@@ -35,21 +35,25 @@ phases:
           slug: harden-baseline-trigger-functions
           title: Harden Baseline Trigger Functions
           path: phase-01-harden-invoker-relations/003-harden-baseline-trigger-functions.md
-          done: false
+          done: true
           tier: sonnet-med
+          digest: Baseline trigger functions (six) set to LANGUAGE plpgsql, SET search_path = public, pg_temp, SECURITY INVOKER; all relation and function references public.-qualified; public precondition DO block added. Integration tests for temp-shadow and schema-shadowed function added; mutation check and guard probes passed.
           git:
-            branch: null
-            commit: []
-            merge: null
+            branch: plan/qualify-invoker-relations-01-003
+            commit:
+                - 78f8c19
+            merge: 01f2b319e417d9765ad51955e71c6f7f218c6862
         - number: 4
           slug: qualify-applied-access-functions
           title: Qualify Applied Access Function Bodies
           path: phase-01-harden-invoker-relations/004-qualify-applied-access-functions.md
-          done: false
+          done: true
           tier: sonnet-high
+          digest: GenerateFuncs-output canonical names qualified at ApplyFuncs via qualify.go (schema resolved from pg_class/pg_proc, public preferred, fail on absent/ambiguous); no SET clause added; grant_table.go comment-only. Unit and full integration suites pass; mutation check (bypassing qualification) fails the new shadow-resistance tests. Owner verdict Q applied.
           git:
-            branch: null
-            commit: []
+            branch: plan/qualify-invoker-relations-01-004
+            commit:
+                - 16e047d
             merge: null
     - number: 2
       slug: doc-updates

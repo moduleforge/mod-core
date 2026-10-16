@@ -75,3 +75,15 @@ architectural_impact: true
 - After the precondition guard
 - After the temp-`entities` shadow tests
 - After the function-shadow tests and the catalog sweep
+
+## Status
+
+Outcome: succeeded (2026-10-16). Docker `postgres:16` throwaway container used (removed afterwards).
+
+- Edited `model/migrations/0001_baseline.sql` in place: six functions pinned (`LANGUAGE plpgsql` / `SET search_path = public, pg_temp`) and `public.`-qualified; search-path comment block rewritten with the exclusions; `public` precondition `DO` guard added after the header comment.
+- Added `api/types/invoker_shadow_integration_test.go` (temp `entities` shadow x5 + unknown-entity case, schema-shadowed function, catalog sweep); generalized `expectErrContaining` message in `api/types/type_entities_integration_test.go`.
+- Validation: grep check clean; all six functions show `{"search_path=public, pg_temp"}` and `prosecdef = f`; `model` `make verify`/`make lint` pass, `git diff --stat model/db` empty; `api` `make lint`/`make test` pass; full integration suite passes. Logs in `.flow/validation-logs/`.
+- Mutation check: with the unedited baseline, all three new tests fail (every temp-shadow case, both function-shadow assertions, and the sweep listing the six unpinned functions). Restored afterwards.
+- Guard check: probe A now fails at the guard with `mod-core migrations must run with public as the current schema, but current_schema() is mod_mfmanager`; probe B/C migrates with `entities`/`types` in `public`.
+- Rebuild note: databases built from the pre-edit baseline keep the old function bodies until dropped and recreated (matches the baseline header's reset requirement).
+- Sweep excludes `entities_immutable_type`/`entities_immutable_owner` by name: they match the regex only via "entities:" in error text and reference no relation (requirement 3 already excludes them).
