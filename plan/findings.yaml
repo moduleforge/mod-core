@@ -45,15 +45,6 @@ items:
           sits under "The public precondition" heading, where it is unrelated.
         recommendation:
           Move the paragraph above "### The pinned-path rule" (directly after the creating-functions bullets).
-    - title: Dangling docs/mf-standards links
-      id: b1R3
-      date: "2026-10-16"
-      tags:
-        - type:documentation
-        - plan/phase:doc-updates
-        - priority:low
-        - effort:small
-      text: 'Agent-authored report data (readme-reachability). README.md, AGENTS.md, docs/architecture/display-name-http.md and docs/architecture/observer-registration.md link to docs/mf-standards/{building-applications,manifest-spec}.md and docs/mf-standards/architecture/http-error-precedence.md, but docs/mf-standards is an empty directory (likely an uninitialized submodule). AGENTS.md line 3 also links to ./.claude/settings.local.json, which does not exist (gitignored local file); refer to it as plain code text. Not introduced by this phase''s diff. Recommendation: initialize the mf-standards content or repoint the links.'
 closed:
     - id: KN24
       title: mod-repos visibility arms name relations bare
@@ -74,4 +65,9 @@ closed:
       title: core_create_entity, core_create_entity_with_…
       disposition: promoted
       ref: TqH7
+      date: "2026-10-16"
+    - id: b1R3
+      title: Dangling docs/mf-standards links
+      disposition: promoted
+      ref: b1R3
       date: "2026-10-16"
