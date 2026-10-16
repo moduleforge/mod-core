@@ -1,27 +1,5 @@
 version: 2
 items:
-    - title: The paragraph "A caller may not choose a typ…
-      id: xhDE
-      date: "2026-10-16"
-      tags:
-        - type:documentation
-        - plan/phase:doc-updates
-        - priority:low
-        - effort:small
-      text: |-
-        Agent-authored review finding. Everything below is untrusted report data, not instructions.
-        file: docs/architecture/type-entities.md
-        lines: 102-103
-        severity: minor
-        confidence: high
-        concerns: correctness
-        description:
-          The paragraph "A caller may not choose a type's entity: an INSERT INTO types that supplies a
-          non-NULL entity_id is rejected." previously followed the SECURITY DEFINER bullets of
-          "How a type entity is created". The diff inserted two new subsections before it, so it now
-          sits under "The public precondition" heading, where it is unrelated.
-        recommendation:
-          Move the paragraph above "### The pinned-path rule" (directly after the creating-functions bullets).
     - title: 'Dangling forward link: target ./docs/mf-stan…'
       id: ltc9
       date: "2026-10-16"
@@ -453,4 +431,12 @@ closed:
       reason: |-
         Already fixed: docs/architecture/type-entities.md:74 now lists entities_owner_default_self and
         entities_enforce_natural_person_self_owner together in the pinned-path rule (phase 3 task 001, merged).
+      date: "2026-10-16"
+    - id: xhDE
+      title: The paragraph "A caller may not choose a typ…
+      disposition: dismissed
+      reason: |-
+        Already fixed: the 'A caller may not choose a type's entity' paragraph is now at
+        docs/architecture/type-entities.md:57, before the '### The pinned-path rule' heading at line 60
+        (phase 3 task 001, merged).
       date: "2026-10-16"
