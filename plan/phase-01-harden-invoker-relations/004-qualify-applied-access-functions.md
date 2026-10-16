@@ -85,3 +85,11 @@ architectural_impact: true
 - After schema resolution and the `ApplyFuncs` wiring
 - After the integration tests
 - After the downstream compatibility checks
+
+## Status
+
+- Outcome: succeeded (2026-10-16). Task 002 verdict Q implemented (requirements 1-6 as written, option 2a).
+- Source: `api/authz/setup/qualify.go` (canonical names, resolution, ported tokenizer), `api/authz/setup/setup.go` (`ApplyFuncs` wiring and doc comments), `api/authz/setup/grant_table.go` (doc comment only). Tests: `api/authz/setup/qualify_test.go`, `api/authz/setup/export_test.go` (test-only exports), `api/authz/setup/qualify_integration_test.go`.
+- Validation: `make lint && make test` pass; full integration suite (`./...`, throwaway `postgres:16` container, removed afterwards) passes including every `TestGrantVerification_*` and the new tests; `setup_test.go` unmodified; `sharedCTEPrefix`, `GenerateForResource` body and the `GenerateFuncs` format string unchanged.
+- Mutation check: with the `qualifyGenerated` result discarded in `ApplyFuncs`, `TestApplyFuncs_InstalledDefinitionIsQualified` and all three `TestApplyFuncs_ShadowResistance` subtests fail; code restored.
+- Downstream (read-only): `app-mftodo/.../access_integration_test.go` asserts only `WHERE FALSE` / `ActorChain` markers, which qualification preserves; app-mfmanager `api/pgownership` unit tests pass against this worktree's `core-api` via a scratch `go.work` outside every repo. No real downstream break found.
