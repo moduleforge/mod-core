@@ -52,7 +52,8 @@ phases:
           digest: GenerateFuncs-output canonical names qualified at ApplyFuncs via qualify.go (schema resolved from pg_class/pg_proc, public preferred, fail on absent/ambiguous); no SET clause added; grant_table.go comment-only. Unit and full integration suites pass; mutation check (bypassing qualification) fails the new shadow-resistance tests. Owner verdict Q applied.
           git:
             branch: plan/qualify-invoker-relations-01-004
-            commit: []
+            commit:
+                - 16e047d
             merge: null
     - number: 2
       slug: doc-updates
