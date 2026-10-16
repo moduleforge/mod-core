@@ -32,8 +32,8 @@ items:
       tags:
         - type:optimization
         - plan/phase:harden-invoker-relations
-        - priority:unspecified
-        - effort:unspecified
+        - priority:low
+        - effort:small
       text: '[agent-authored review data, severity: suggestion, confidence: low, concern: efficiency] File model/migrations/0001_baseline.sql, the six hardened trigger functions (legal_entities_check_type, natural_persons_check_type, corporations_check_type, service_accounts_check_type, apps_check_type, entities_owner_default_self). A function-level SET search_path saves/sets/restores the GUC on every trigger fire and prevents inlining; small constant per row on inserts. Deliberate hardening trade-off. Recommendation: keep as is; confirm the cost-measurement task covers bulk-insert trigger overhead, not only list-query search_path cost.'
     - title: Dangling doc links to docs/mf-standards
       id: Lvxt
