@@ -39,7 +39,7 @@ phases:
           tier: sonnet-med
           digest: Baseline trigger functions (six) set to LANGUAGE plpgsql, SET search_path = public, pg_temp, SECURITY INVOKER; all relation and function references public.-qualified; public precondition DO block added. Integration tests for temp-shadow and schema-shadowed function added; mutation check and guard probes passed.
           git:
-            branch: null
+            branch: plan/qualify-invoker-relations-01-003
             commit: []
             merge: null
         - number: 4
