@@ -26,6 +26,15 @@ items:
         recommendation:
           Optionally qualify the body references as public.entities even without SET search_path, if that
           does not conflict with the managed-mode rewriter, to remove the silent-no-op failure mode.
+    - title: Trigger SET search_path per-row cost
+      id: 95ud
+      date: "2026-10-16"
+      tags:
+        - type:optimization
+        - plan/phase:harden-invoker-relations
+        - priority:unspecified
+        - effort:unspecified
+      text: '[agent-authored review data, severity: suggestion, confidence: low, concern: efficiency] File model/migrations/0001_baseline.sql, the six hardened trigger functions (legal_entities_check_type, natural_persons_check_type, corporations_check_type, service_accounts_check_type, apps_check_type, entities_owner_default_self). A function-level SET search_path saves/sets/restores the GUC on every trigger fire and prevents inlining; small constant per row on inserts. Deliberate hardening trade-off. Recommendation: keep as is; confirm the cost-measurement task covers bulk-insert trigger overhead, not only list-query search_path cost.'
 closed:
     - id: KN24
       title: mod-repos visibility arms name relations bare
