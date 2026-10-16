@@ -1,5 +1,31 @@
 version: 2
-items: []
+items:
+    - title: core_create_entity, core_create_entity_with_…
+      id: TqH7
+      date: "2026-10-16"
+      tags:
+        - type:security
+        - plan/phase:harden-invoker-relations
+        - priority:unspecified
+        - effort:unspecified
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: model/migrations/0001_baseline.sql
+        lines: 765-798
+        severity: suggestion
+        confidence: medium
+        concerns: security
+        description:
+          core_create_entity, core_create_entity_with_owner, core_archive_entity and core_unarchive_entity
+          remain SECURITY INVOKER with no pinned search_path and bare references to entities. A session
+          that creates pg_temp.entities (or has an earlier schema on its search_path) can redirect the
+          caller's own write to a shadow relation, silently skipping the real insert or archive while the
+          function returns normally. The diff documents this as deliberate (managed-mode name-shadowing
+          seam; effect confined to the caller's own session), so exploitation of other tenants is not
+          apparent from the diff.
+        recommendation:
+          Optionally qualify the body references as public.entities even without SET search_path, if that
+          does not conflict with the managed-mode rewriter, to remove the silent-no-op failure mode.
 closed:
     - id: KN24
       title: mod-repos visibility arms name relations bare
