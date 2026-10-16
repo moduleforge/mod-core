@@ -45,6 +45,405 @@ items:
           sits under "The public precondition" heading, where it is unrelated.
         recommendation:
           Move the paragraph above "### The pinned-path rule" (directly after the creating-functions bullets).
+    - title: 'Dangling forward link: target ./docs/mf-stan…'
+      id: ltc9
+      date: "2026-10-16"
+      tags:
+        - type:documentation
+        - plan/phase:remediation-01
+        - priority:unspecified
+        - effort:unspecified
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: README.md
+        lines: 8
+        severity: minor
+        confidence: high
+        concerns: documentation
+        description:
+          Dangling forward link: target ./docs/mf-standards/architecture/http-error-precedence.md does not exist in the project.
+        recommendation:
+          Restore the target document (e.g. the docs/mf-standards content) or repair/remove the link.
+    - title: 'Dangling forward link: target ./docs/mf-stan…'
+      id: eUgb
+      date: "2026-10-16"
+      tags:
+        - type:documentation
+        - plan/phase:remediation-01
+        - priority:unspecified
+        - effort:unspecified
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: README.md
+        lines: 10
+        severity: minor
+        confidence: high
+        concerns: documentation
+        description:
+          Dangling forward link: target ./docs/mf-standards/building-applications.md does not exist in the project.
+        recommendation:
+          Restore the target document (e.g. the docs/mf-standards content) or repair/remove the link.
+    - title: 'Dangling forward link: target ./docs/mf-stan…'
+      id: J0yt
+      date: "2026-10-16"
+      tags:
+        - type:documentation
+        - plan/phase:remediation-01
+        - priority:unspecified
+        - effort:unspecified
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: README.md
+        lines: 30
+        severity: minor
+        confidence: high
+        concerns: documentation
+        description:
+          Dangling forward link: target ./docs/mf-standards/manifest-spec.md does not exist in the project.
+        recommendation:
+          Restore the target document (e.g. the docs/mf-standards content) or repair/remove the link.
+    - title: 'Dangling forward link: target ../docs/mf-sta…'
+      id: fKKj
+      date: "2026-10-16"
+      tags:
+        - type:documentation
+        - plan/phase:remediation-01
+        - priority:unspecified
+        - effort:unspecified
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: model/README.md
+        lines: 12
+        severity: minor
+        confidence: high
+        concerns: documentation
+        description:
+          Dangling forward link: target ../docs/mf-standards/architecture/db-considerations.md does not exist in the project.
+        recommendation:
+          Restore the target document (e.g. the docs/mf-standards content) or repair/remove the link.
+    - title: 'Dangling forward link: target ../mf-standard…'
+      id: oydg
+      date: "2026-10-16"
+      tags:
+        - type:documentation
+        - plan/phase:remediation-01
+        - priority:unspecified
+        - effort:unspecified
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: docs/architecture/observer-registration.md
+        lines: 13
+        severity: minor
+        confidence: high
+        concerns: documentation
+        description:
+          Dangling forward link: target ../mf-standards/manifest-spec.md does not exist in the project.
+        recommendation:
+          Restore the target document (e.g. the docs/mf-standards content) or repair/remove the link.
+    - title: 'Dangling forward link: target ../mf-standard…'
+      id: xgJu
+      date: "2026-10-16"
+      tags:
+        - type:documentation
+        - plan/phase:remediation-01
+        - priority:unspecified
+        - effort:unspecified
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: docs/architecture/display-name-http.md
+        lines: 14
+        severity: minor
+        confidence: high
+        concerns: documentation
+        description:
+          Dangling forward link: target ../mf-standards/manifest-spec.md does not exist in the project.
+        recommendation:
+          Restore the target document (e.g. the docs/mf-standards content) or repair/remove the link.
+    - title: 'Dangling forward link: target ../mf-standard…'
+      id: WshH
+      date: "2026-10-16"
+      tags:
+        - type:documentation
+        - plan/phase:remediation-01
+        - priority:unspecified
+        - effort:unspecified
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: docs/architecture/display-name-http.md
+        lines: 69
+        severity: minor
+        confidence: high
+        concerns: documentation
+        description:
+          Dangling forward link: target ../mf-standards/architecture/http-error-precedence.md does not exist in the project.
+        recommendation:
+          Restore the target document (e.g. the docs/mf-standards content) or repair/remove the link.
+    - title: 'Dangling forward link: target ../mf-standard…'
+      id: aRW4
+      date: "2026-10-16"
+      tags:
+        - type:documentation
+        - plan/phase:remediation-01
+        - priority:unspecified
+        - effort:unspecified
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: docs/architecture/display-name-http.md
+        lines: 122
+        severity: minor
+        confidence: high
+        concerns: documentation
+        description:
+          Dangling forward link: target ../mf-standards/manifest-spec.md does not exist in the project.
+        recommendation:
+          Restore the target document (e.g. the docs/mf-standards content) or repair/remove the link.
+    - title: 'Dangling forward link: target ./.claude/sett…'
+      id: SIrH
+      date: "2026-10-16"
+      tags:
+        - type:documentation
+        - plan/phase:remediation-01
+        - priority:unspecified
+        - effort:unspecified
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: AGENTS.md
+        lines: 3
+        severity: minor
+        confidence: high
+        concerns: documentation
+        description:
+          Dangling forward link: target ./.claude/settings.local.json does not exist in the project.
+        recommendation:
+          Restore the target document (e.g. the docs/mf-standards content) or repair/remove the link.
+    - title: 'Dangling forward link: target ./docs/mf-stan…'
+      id: 5N0Z
+      date: "2026-10-16"
+      tags:
+        - type:documentation
+        - plan/phase:remediation-01
+        - priority:unspecified
+        - effort:unspecified
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: AGENTS.md
+        lines: 13
+        severity: minor
+        confidence: high
+        concerns: documentation
+        description:
+          Dangling forward link: target ./docs/mf-standards/building-applications.md does not exist in the project.
+        recommendation:
+          Restore the target document (e.g. the docs/mf-standards content) or repair/remove the link.
+    - title: 'Dangling forward link: target ./docs/mf-stan…'
+      id: HOQj
+      date: "2026-10-16"
+      tags:
+        - type:documentation
+        - plan/phase:remediation-01
+        - priority:unspecified
+        - effort:unspecified
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: AGENTS.md
+        lines: 15
+        severity: minor
+        confidence: high
+        concerns: documentation
+        description:
+          Dangling forward link: target ./docs/mf-standards/manifest-spec.md does not exist in the project.
+        recommendation:
+          Restore the target document (e.g. the docs/mf-standards content) or repair/remove the link.
+    - title: 'Dangling forward link: target ./docs/mf-stan…'
+      id: jFAQ
+      date: "2026-10-16"
+      tags:
+        - type:documentation
+        - plan/phase:remediation-01
+        - priority:unspecified
+        - effort:unspecified
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: AGENTS.md
+        lines: 100
+        severity: minor
+        confidence: high
+        concerns: documentation
+        description:
+          Dangling forward link: target ./docs/mf-standards/manifest-spec.md does not exist in the project.
+        recommendation:
+          Restore the target document (e.g. the docs/mf-standards content) or repair/remove the link.
+    - title: 'Dangling forward link: target ./docs/mf-stan…'
+      id: I3w2
+      date: "2026-10-16"
+      tags:
+        - type:documentation
+        - plan/phase:remediation-01
+        - priority:unspecified
+        - effort:unspecified
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: AGENTS.md
+        lines: 120
+        severity: minor
+        confidence: high
+        concerns: documentation
+        description:
+          Dangling forward link: target ./docs/mf-standards/architecture/http-error-precedence.md does not exist in the project.
+        recommendation:
+          Restore the target document (e.g. the docs/mf-standards content) or repair/remove the link.
+    - title: 'Dangling forward link: target ./docs/mf-stan…'
+      id: l3KP
+      date: "2026-10-16"
+      tags:
+        - type:documentation
+        - plan/phase:remediation-01
+        - priority:unspecified
+        - effort:unspecified
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: AGENTS.md
+        lines: 124
+        severity: minor
+        confidence: high
+        concerns: documentation
+        description:
+          Dangling forward link: target ./docs/mf-standards/architecture/http-error-precedence.md does not exist in the project.
+        recommendation:
+          Restore the target document (e.g. the docs/mf-standards content) or repair/remove the link.
+    - title: 'Dangling forward link: target ./docs/mf-stan…'
+      id: KbtV
+      date: "2026-10-16"
+      tags:
+        - type:documentation
+        - plan/phase:remediation-01
+        - priority:unspecified
+        - effort:unspecified
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: AGENTS.md
+        lines: 129
+        severity: minor
+        confidence: high
+        concerns: documentation
+        description:
+          Dangling forward link: target ./docs/mf-standards/architecture/http-error-precedence.md does not exist in the project.
+        recommendation:
+          Restore the target document (e.g. the docs/mf-standards content) or repair/remove the link.
+    - title: 'Dangling forward link: target ./docs/mf-stan…'
+      id: GCp3
+      date: "2026-10-16"
+      tags:
+        - type:documentation
+        - plan/phase:remediation-01
+        - priority:unspecified
+        - effort:unspecified
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: AGENTS.md
+        lines: 225
+        severity: minor
+        confidence: high
+        concerns: documentation
+        description:
+          Dangling forward link: target ./docs/mf-standards/manifest-spec.md does not exist in the project.
+        recommendation:
+          Restore the target document (e.g. the docs/mf-standards content) or repair/remove the link.
+    - title: 'Dangling forward link: target ../docs/mf-sta…'
+      id: Kblu
+      date: "2026-10-16"
+      tags:
+        - type:documentation
+        - plan/phase:remediation-01
+        - priority:unspecified
+        - effort:unspecified
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: gui/README.md
+        lines: 22
+        severity: minor
+        confidence: high
+        concerns: documentation
+        description:
+          Dangling forward link: target ../docs/mf-standards/building-applications.md does not exist in the project.
+        recommendation:
+          Restore the target document (e.g. the docs/mf-standards content) or repair/remove the link.
+    - title: 'Dangling forward link: target ../docs/mf-sta…'
+      id: W0sJ
+      date: "2026-10-16"
+      tags:
+        - type:documentation
+        - plan/phase:remediation-01
+        - priority:unspecified
+        - effort:unspecified
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: gui/README.md
+        lines: 24
+        severity: minor
+        confidence: high
+        concerns: documentation
+        description:
+          Dangling forward link: target ../docs/mf-standards/building-modules.md does not exist in the project.
+        recommendation:
+          Restore the target document (e.g. the docs/mf-standards content) or repair/remove the link.
+    - title: 'Dangling forward link: target ../../docs/mf-…'
+      id: cD7U
+      date: "2026-10-16"
+      tags:
+        - type:documentation
+        - plan/phase:remediation-01
+        - priority:unspecified
+        - effort:unspecified
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: gui/tokens/STYLE-PACKAGE-CONTRACT.md
+        lines: 293
+        severity: minor
+        confidence: high
+        concerns: documentation
+        description:
+          Dangling forward link: target ../../docs/mf-standards/manifest-spec.md does not exist in the project.
+        recommendation:
+          Restore the target document (e.g. the docs/mf-standards content) or repair/remove the link.
+    - title: 'Dangling forward link: target ../../docs/mf-…'
+      id: hOyG
+      date: "2026-10-16"
+      tags:
+        - type:documentation
+        - plan/phase:remediation-01
+        - priority:unspecified
+        - effort:unspecified
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: gui/tokens/STYLE-PACKAGE-CONTRACT.md
+        lines: 561
+        severity: minor
+        confidence: high
+        concerns: documentation
+        description:
+          Dangling forward link: target ../../docs/mf-standards/manifest-spec.md does not exist in the project.
+        recommendation:
+          Restore the target document (e.g. the docs/mf-standards content) or repair/remove the link.
+    - title: 'Dangling forward link: target ../../docs/mf-…'
+      id: nc1R
+      date: "2026-10-16"
+      tags:
+        - type:documentation
+        - plan/phase:remediation-01
+        - priority:unspecified
+        - effort:unspecified
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: gui/tokens/STYLE-PACKAGE-CONTRACT.md
+        lines: 562
+        severity: minor
+        confidence: high
+        concerns: documentation
+        description:
+          Dangling forward link: target ../../docs/mf-standards/architecture.md does not exist in the project.
+        recommendation:
+          Restore the target document (e.g. the docs/mf-standards content) or repair/remove the link.
 closed:
     - id: KN24
       title: mod-repos visibility arms name relations bare
