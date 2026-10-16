@@ -89,6 +89,7 @@ phases:
           path: phase-03-remediation-01/001-fix-type-entities-doc-gaps.md
           done: false
           tier: sonnet-low
+          digest: Added entities_enforce_natural_person_self_owner to pinned-path rule list and moved stranded paragraph to end of creation section. Documentation only.
           findings:
             - zFQb
             - xhDE
