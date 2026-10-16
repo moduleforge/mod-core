@@ -130,6 +130,53 @@ entity data model.
 >   the same rule as `GrantTableGenerator`, or single-row and list checks disagree for type-grant
 >   holders.
 
+## How the access functions are hardened
+
+The `accessible_<slug>_ids_for_actor` functions are `LANGUAGE sql` and invoker-rights, and they name
+`entities`, `types`, `grants`, `authz_actor_group_members`, `authz_target_group_members` and
+`type_is_or_descends_from`. A bare name re-resolves at call time against the calling session's
+`search_path`, so a temporary table or a same-named object in an earlier schema could change which
+rows an access function returns.
+
+- **The generator's text is deliberately unqualified.** `GenerateFuncs` and
+  `GrantTableGenerator.GenerateForResource` emit the six canonical names bare. app-mfmanager's
+  managed-mode rewriter schema-qualifies that text itself and fails provisioning if a canonical name
+  stops appearing bare, and downstream text tests depend on the same shape. Qualifying in the
+  generator would break both, so the generator output and its `GenerateFuncs` format are unchanged.
+- **`ApplyFuncs` qualifies on the standalone path.** Before executing the DDL, in the same
+  transaction, it resolves the schema of each canonical name that actually appears bare (relations
+  through `pg_class`, the function through `pg_proc`, ignoring system schemas and temporary schemas)
+  and rewrites every bare occurrence to `"<schema>"."<name>"`. `public` wins when the name is there,
+  otherwise the single schema that has it; a name that exists nowhere, or only in several non-public
+  schemas, fails with an error rather than producing a dangling or guessed reference. Column and
+  alias references, string literals, comments, already-quoted identifiers and the body's own CTE
+  names are left alone, so rewriting twice is a no-op. A generator that names none of the canonical
+  names (`DenyingGenerator`, `PermissiveGenerator`) is applied unchanged. No `SET` clause is added to
+  the created functions.
+- **Callers that bypass `ApplyFuncs` must qualify for themselves.** Anything that executes
+  `GenerateFuncs` output directly, as the managed-mode provisioner does, is responsible for
+  qualifying the canonical names before the functions run.
+
+### Why qualification, not `SET search_path`
+
+Pinning each access function with `SET search_path = public, pg_temp` (the approach used for the
+baseline trigger functions) was measured and rejected. On PostgreSQL 16.15, with 10,000 and 100,000
+natural persons and three actor shapes (a wildcard grant, a targeted grant on a 50-member group, and
+ownership of only itself), both list and single-row queries joined to the function:
+
+| Variant | Plan shape | Overhead against the unqualified text |
+|---|---|---|
+| Unqualified (the generator's text) | Inlined into the calling plan in every scenario | baseline |
+| Schema-qualified | Identical to the unqualified plan in every scenario | Pooled median within -13.8% to +4.0%; single sub-3 ms cells above 5% did not reproduce when run order was swapped and are noise |
+| `SET search_path` | `Function Scan` in every scenario (the function is not inlined) | Single-row queries about 7x to 10x slower for targeted and self-owned actors (2.4 to 3.3 ms against about 0.33 ms), and about 1000x for a wildcard actor (about 36 ms at 10k and 330 to 357 ms at 100k against about 0.35 ms); list queries from 62% faster to 7% slower, a plan trade-off |
+
+A `SET` clause on a function prevents inlining, so the planner materializes the whole accessible set
+before filtering it, which is what makes the single-row `WHERE entity_id = $n` queries so much
+slower. Qualification keeps the function inlinable with the same plan
+and, in the measured data, no overhead beyond noise. Both the recursive CTE body and the qualified
+names inline on PostgreSQL 16. Re-measure before changing a large-scale plan shape or the
+PostgreSQL major version.
+
 ## Request order and the target-0 call
 
 mod-core's HTTP routes and the service methods behind them reject a request at the first stage that

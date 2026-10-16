@@ -29,3 +29,13 @@ Update mod-core's architecture docs and contributor docs to reflect the invoker-
 - `AGENTS.md` states the `public` migration precondition.
 - `grep -rnE '\]\((\.\./)*plan/(overview|phase-|notes/)' docs AGENTS.md README.md` returns nothing.
 - Only Markdown files change. `git diff --name-only` excluding `plan/` lists only `docs/**` and `AGENTS.md`, plus `README.md` if it was touched.
+
+## Status
+
+Outcome: succeeded (2026-10-16). Validation: link grep returns nothing; changed files outside `plan/` are `AGENTS.md`, `docs/architecture/type-entities.md`, `docs/architecture/type-level-authorization.md`.
+
+- `docs/architecture/type-entities.md`: changed. Added the pinned-path rule (with exclusions) and the `public` precondition.
+- `docs/architecture/type-level-authorization.md`: changed. Added "How the access functions are hardened" with the task 002 verdict.
+- `docs/architecture/entity-ownership.md`: reviewed, unchanged. It describes the ownership triggers, not the function's search-path resolution.
+- `AGENTS.md`: changed. `public` precondition in "Database migrations" and the `model/migrations/` row; no `authz/setup` package row exists, so none was updated.
+- `docs/*-spec.md`: none exists.
