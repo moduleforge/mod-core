@@ -328,3 +328,13 @@ items:
         Open question (surfaced, internal escalation off; quoted data): Should the core_* wrapper bodies qualify entities as public.entities inside the body, or stay unqualified as the plan's design note specifies?
         Option A (recommended): keep the bodies unqualified, as the design note specifies. No change; the silent-no-op mode stays for the caller's own session; no invariant on the real table is bypassed.
         Option B: qualify body references as public.entities, leaving call sites and function names bare. Removes the silent-no-op mode; relaxes the plan's bodies-stay-as-they-are constraint; the managed-mode rewriter must be checked for any dependency on bare entities in these bodies; small edit plus one shadow test.
+    - title: Dangling docs/mf-standards links
+      id: b1R3
+      date: "2026-10-16"
+      tags:
+        - type:documentation
+        - priority:low
+        - effort:small
+        - plan/phase:doc-updates
+        - plan/slug:qualify-invoker-relations
+      text: 'Agent-authored report data (readme-reachability). README.md, AGENTS.md, docs/architecture/display-name-http.md and docs/architecture/observer-registration.md link to docs/mf-standards/{building-applications,manifest-spec}.md and docs/mf-standards/architecture/http-error-precedence.md, but docs/mf-standards is an empty directory (likely an uninitialized submodule). AGENTS.md line 3 also links to ./.claude/settings.local.json, which does not exist (gitignored local file); refer to it as plain code text. Not introduced by this phase''s diff. Recommendation: initialize the mf-standards content or repoint the links.'
