@@ -54,7 +54,7 @@ phases:
             branch: plan/qualify-invoker-relations-01-004
             commit:
                 - 16e047d
-            merge: null
+            merge: ec87aa591b903797c77a26bbb6cf0cd59d7021af
     - number: 2
       slug: doc-updates
       title: Documentation Updates
