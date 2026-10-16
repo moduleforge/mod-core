@@ -95,6 +95,13 @@ const sharedCTEPrefix = `WITH RECURSIVE
 // every type. Single-row Authorize implementations must apply the same rule, or
 // list and single-row checks disagree; mod-users' production Authorizer does.
 //
+// The emitted text is deliberately unqualified: the canonical relations and
+// type_is_or_descends_from appear bare, because app-mfmanager rewrites the
+// text in managed mode and fails closed if a canonical name stops appearing
+// bare. ApplyFuncs qualifies every canonical reference with its resolved
+// schema on the standalone path; callers that bypass ApplyFuncs and execute
+// GenerateFuncs output directly must qualify for themselves.
+//
 // Non-Entity dependent data (e.g. contacts) does NOT get its own access
 // function; list queries for such data JOIN the parent entity's access function.
 type GrantTableGenerator struct{}
