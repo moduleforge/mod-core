@@ -57,6 +57,52 @@ Two choices in this design are easy to undo by accident:
 A caller may not choose a type's entity: an `INSERT INTO types` that supplies a non-NULL `entity_id`
 is rejected.
 
+### The pinned-path rule
+
+The pinned path is not limited to the creating functions. It is a rule for the whole baseline:
+every invoker-rights function that reads `entities` or `types`, or calls `type_is_or_descends_from`,
+has `SET search_path = public, pg_temp` and qualifies each such reference with `public.`. A bare name
+re-resolves against the caller's `search_path` on every call, so without the rule a temporary table
+(`pg_temp` is searched first by default) or a same-named relation or function in an earlier schema
+could shadow `entities`, `types` or `type_is_or_descends_from` and change what a trigger checks. The
+rule covers:
+
+- `types_reject_mutation`, `entities_check_concrete_type`, `entities_reject_type_entity_archive`
+  and `type_is_or_descends_from`;
+- the subtype type-check triggers `legal_entities_check_type`, `natural_persons_check_type`,
+  `corporations_check_type`, `service_accounts_check_type` and `apps_check_type`;
+- `entities_owner_default_self` and `entities_enforce_natural_person_self_owner`, the latter of which
+  calls `public.type_is_or_descends_from`;
+- the `SECURITY DEFINER` creating and deferred-check functions described above.
+
+Only the creating and deferred-check functions are `SECURITY DEFINER`, because they fire as the
+session role, which in managed mode may lack the privileges they need. The guards that only raise
+or read stay `SECURITY INVOKER` with the pinned path.
+
+Two groups are deliberately outside the rule:
+
+- **The `core_*` entity-write wrappers** (`core_create_entity`, `core_create_entity_with_owner`,
+  `core_archive_entity`, `core_unarchive_entity`) are the managed-mode name-shadowing seam: a managed
+  app's private schema supplies a same-named function ahead of `public`, and pinning would defeat
+  that. A temporary shadow of one only redirects the caller's own write. Callers of the wrappers
+  stay unqualified.
+- **Functions with no references to those relations or functions** (`set_updated_at`,
+  `entities_immutable_type`, `entities_immutable_owner`) have nothing to shadow. The
+  `accessible_<slug>_ids_for_actor` stubs in the baseline are replaced at runtime by the applied
+  access-function generator, which qualifies them itself (see
+  [type-level-authorization.md](./type-level-authorization.md#how-the-access-functions-are-hardened)).
+
+### The `public` precondition
+
+Because the bodies hard-code `public`, `0001_baseline.sql` only works when it creates `entities`
+and `types` in `public`. The baseline opens with a guard that raises
+`mod-core migrations must run with public as the current schema` unless `current_schema()` is
+`public`. This was checked empirically: with an existing schema (for example a per-app managed
+schema) first on the `search_path`, the unguarded baseline created the relations there and failed
+at the `type_is_or_descends_from` definition with `relation "public.types" does not exist`; with no
+such schema, the relations land in `public` and the migration succeeds. The first ordering is
+unsupported, and the guard makes it fail early with a clear message.
+
 ## The invariants
 
 | Invariant | Enforced by | Why |

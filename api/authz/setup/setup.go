@@ -13,6 +13,20 @@
 // Because function bodies vary by Authorizer implementation, they are
 // generated at runtime via CREATE OR REPLACE FUNCTION DDL rather than being
 // baked into migration history.
+//
+// # Qualification of canonical references
+//
+// The text GenerateFuncs and GrantTableGenerator.GenerateForResource emit
+// names the canonical relations (entities, types, grants,
+// authz_actor_group_members, authz_target_group_members) and the function
+// type_is_or_descends_from bare, on purpose: app-mfmanager's managed-mode
+// rewriter schema-qualifies that text itself and fails closed if a canonical
+// name stops appearing bare, and downstream text tests depend on the same
+// shape. A bare name re-resolves at call time against the calling session's
+// search_path, so on the standalone path ApplyFuncs qualifies every canonical
+// reference with its resolved schema before executing the DDL. Callers that
+// bypass ApplyFuncs and execute GenerateFuncs output directly must qualify
+// for themselves.
 package setup
 
 import (
@@ -40,6 +54,12 @@ type AccessFuncGenerator interface {
 // The body of each function is obtained from gen. Slugs are processed in the
 // order provided. An error from any generator call aborts and returns that
 // error.
+//
+// The returned text is deliberately unqualified: canonical relation and
+// function names appear bare (see the package doc comment). Callers that
+// execute it directly, bypassing ApplyFuncs, must schema-qualify it
+// themselves; otherwise each name re-resolves against the calling session's
+// search_path on every call.
 func GenerateFuncs(gen AccessFuncGenerator, slugs []string) (string, error) {
 	var sb strings.Builder
 	for i, slug := range slugs {
@@ -67,6 +87,18 @@ func GenerateFuncs(gen AccessFuncGenerator, slugs []string) (string, error) {
 // executes it inside a single transaction. The operation is idempotent: a
 // subsequent call with the same generator and slugs replaces the existing
 // function definitions with identical ones.
+//
+// ApplyFuncs is the standalone path and qualifies the generated DDL before
+// executing it: inside the transaction it resolves the schema of each
+// canonical name that appears bare in the text (preferring public, excluding
+// information_schema and every pg_% schema, so a session-local temp table can
+// never be chosen), rewrites each bare occurrence to "<schema>"."<name>", and
+// only then executes. Resolution fails with an error naming the object when
+// it exists in no schema, or naming the candidates when it is ambiguous among
+// non-public schemas. A canonical name that does not appear in the text (as
+// with DenyingGenerator or PermissiveGenerator) is not resolved and is never
+// an error. The function header name, CTE names and any non-canonical name
+// are left as written, and no SET clause is added to the created functions.
 func ApplyFuncs(ctx context.Context, db *pgxpool.Pool, gen AccessFuncGenerator, slugs []string) error {
 	sql, err := GenerateFuncs(gen, slugs)
 	if err != nil {
@@ -78,6 +110,11 @@ func ApplyFuncs(ctx context.Context, db *pgxpool.Pool, gen AccessFuncGenerator, 
 		return fmt.Errorf("setup.ApplyFuncs: begin tx: %w", err)
 	}
 	defer tx.Rollback(ctx) //nolint:errcheck // rollback on any path that doesn't commit
+
+	sql, err = qualifyGenerated(ctx, tx, sql)
+	if err != nil {
+		return fmt.Errorf("setup.ApplyFuncs: qualify: %w", err)
+	}
 
 	if _, err := tx.Exec(ctx, sql); err != nil {
 		return fmt.Errorf("setup.ApplyFuncs: exec DDL: %w", err)
