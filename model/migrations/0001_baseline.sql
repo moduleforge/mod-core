@@ -7,6 +7,21 @@
 -- goose_db_version_core must be dropped and recreated; there is no in-place
 -- upgrade path from the old chain. New migrations append as 0002..0099.
 
+-- Precondition: mod-core's relations live in `public`. The function bodies
+-- below are `public.`-qualified and pinned to `search_path = public, pg_temp`,
+-- so the baseline only works when it creates its relations in `public`. An
+-- ordering in which another schema (for example app-mfmanager's per-app schema)
+-- is first on the search_path and already exists would create them elsewhere
+-- and fail; that ordering is unsupported, so fail early with a clear message.
+-- +goose StatementBegin
+DO $$
+BEGIN
+  IF current_schema() IS DISTINCT FROM 'public' THEN
+    RAISE EXCEPTION 'mod-core migrations must run with public as the current schema, but current_schema() is %', current_schema();
+  END IF;
+END $$;
+-- +goose StatementEnd
+
 -- Helper functions used across the schema.
 
 -- set_updated_at() — generic trigger function that stamps updated_at = now()
@@ -368,18 +383,35 @@ BEGIN
 END $$;
 -- +goose StatementEnd
 
--- Search path and definer notes for the type-entity section below. `public` is
--- hard-coded: it is the pinned search_path (`public, pg_temp`) and the schema
--- qualifier on every relation these functions touch, so a temporary table or a
--- same-named relation in another schema cannot shadow `types` or `entities`.
+-- Search path and definer notes for the type-entity section below, and for
+-- every other invoker-rights function in this file. `public` is hard-coded: it
+-- is the pinned search_path (`public, pg_temp`) and the schema qualifier on
+-- every relation these functions touch, so a temporary table or a same-named
+-- relation or function in another schema cannot shadow `types`, `entities` or
+-- `type_is_or_descends_from`. Rule: every invoker-rights function that reads
+-- `entities` or `types`, or calls `type_is_or_descends_from`, is pinned to
+-- `public, pg_temp` and qualifies each reference with `public.`. That covers
+-- types_reject_mutation, entities_check_concrete_type,
+-- entities_reject_type_entity_archive, type_is_or_descends_from, the
+-- subtype type-check triggers (legal_entities_check_type,
+-- natural_persons_check_type, corporations_check_type,
+-- service_accounts_check_type, apps_check_type) and entities_owner_default_self.
 -- The three deferred-check and creation trigger functions are SECURITY DEFINER
 -- because the deferred checks fire at commit as the session role, which in
 -- managed mode may lack SELECT on public.types. Their EXECUTE is revoked from
--- PUBLIC; triggers do not need EXECUTE at fire time. The two guards that only
--- raise (types_reject_mutation, entities_reject_type_entity_archive) stay
--- SECURITY INVOKER with a pinned search_path. The same pinning and
--- qualification covers entities_check_concrete_type (above) and
--- type_is_or_descends_from (see the note there on its search_path).
+-- PUBLIC; triggers do not need EXECUTE at fire time. The guards that only
+-- raise or read (types_reject_mutation, entities_reject_type_entity_archive)
+-- stay SECURITY INVOKER with a pinned search_path.
+--
+-- Deliberately excluded from the rule:
+--   * core_create_entity, core_create_entity_with_owner, core_archive_entity
+--     and core_unarchive_entity: they are the managed-mode name-shadowing
+--     seam (a managed app's schema supplies a same-named function ahead of
+--     `public`), and a temp shadow only redirects the caller's own write.
+--   * set_updated_at, entities_immutable_type and entities_immutable_owner:
+--     they reference no relation or function.
+--   * the accessible_*_ids_for_actor stubs: they are replaced at runtime by
+--     the applied access-function generator, which qualifies them itself.
 
 -- 5. AFTER INSERT trigger: a type's entity is created by the type's own
 --    insert. AFTER, not BEFORE: a BEFORE INSERT row trigger fires even when
@@ -500,20 +532,23 @@ CREATE TABLE legal_entities (
 -- Enforce that only entities whose fundamental type descends from 'legal_entity'
 -- may be inserted into this table.
 -- +goose StatementBegin
-CREATE FUNCTION legal_entities_check_type() RETURNS TRIGGER AS $$
+CREATE FUNCTION legal_entities_check_type() RETURNS TRIGGER
+LANGUAGE plpgsql
+SET search_path = public, pg_temp
+AS $$
 DECLARE
   v_type_id BIGINT;
 BEGIN
-  SELECT fundamental_type_id INTO v_type_id FROM entities WHERE id = NEW.entity_id;
+  SELECT fundamental_type_id INTO v_type_id FROM public.entities WHERE id = NEW.entity_id;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'legal_entities: entity_id % does not reference a known entity', NEW.entity_id;
   END IF;
-  IF NOT type_is_or_descends_from(v_type_id, 'legal_entity') THEN
+  IF NOT public.type_is_or_descends_from(v_type_id, 'legal_entity') THEN
     RAISE EXCEPTION 'legal_entities: entity % fundamental type does not descend from legal_entity', NEW.entity_id;
   END IF;
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$;
 -- +goose StatementEnd
 
 CREATE TRIGGER legal_entities_type_check
@@ -537,20 +572,23 @@ CREATE TABLE natural_persons (
 
 -- Enforce that the entity's fundamental type is exactly 'natural_person'.
 -- +goose StatementBegin
-CREATE FUNCTION natural_persons_check_type() RETURNS TRIGGER AS $$
+CREATE FUNCTION natural_persons_check_type() RETURNS TRIGGER
+LANGUAGE plpgsql
+SET search_path = public, pg_temp
+AS $$
 DECLARE
   v_type_id BIGINT;
 BEGIN
-  SELECT fundamental_type_id INTO v_type_id FROM entities WHERE id = NEW.entity_id;
+  SELECT fundamental_type_id INTO v_type_id FROM public.entities WHERE id = NEW.entity_id;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'natural_persons: entity_id % does not reference a known entity', NEW.entity_id;
   END IF;
-  IF NOT type_is_or_descends_from(v_type_id, 'natural_person') THEN
+  IF NOT public.type_is_or_descends_from(v_type_id, 'natural_person') THEN
     RAISE EXCEPTION 'natural_persons: entity % fundamental type is not natural_person', NEW.entity_id;
   END IF;
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$;
 -- +goose StatementEnd
 
 CREATE TRIGGER natural_persons_type_check
@@ -577,20 +615,23 @@ CREATE TABLE corporations (
 
 -- Enforce that the entity's fundamental type is exactly 'corporation'.
 -- +goose StatementBegin
-CREATE FUNCTION corporations_check_type() RETURNS TRIGGER AS $$
+CREATE FUNCTION corporations_check_type() RETURNS TRIGGER
+LANGUAGE plpgsql
+SET search_path = public, pg_temp
+AS $$
 DECLARE
   v_type_id BIGINT;
 BEGIN
-  SELECT fundamental_type_id INTO v_type_id FROM entities WHERE id = NEW.entity_id;
+  SELECT fundamental_type_id INTO v_type_id FROM public.entities WHERE id = NEW.entity_id;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'corporations: entity_id % does not reference a known entity', NEW.entity_id;
   END IF;
-  IF NOT type_is_or_descends_from(v_type_id, 'corporation') THEN
+  IF NOT public.type_is_or_descends_from(v_type_id, 'corporation') THEN
     RAISE EXCEPTION 'corporations: entity % fundamental type is not corporation', NEW.entity_id;
   END IF;
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$;
 -- +goose StatementEnd
 
 CREATE TRIGGER corporations_type_check
@@ -611,20 +652,23 @@ CREATE TABLE service_accounts (
 
 -- Enforce that the entity's fundamental type is exactly 'service_account'.
 -- +goose StatementBegin
-CREATE FUNCTION service_accounts_check_type() RETURNS TRIGGER AS $$
+CREATE FUNCTION service_accounts_check_type() RETURNS TRIGGER
+LANGUAGE plpgsql
+SET search_path = public, pg_temp
+AS $$
 DECLARE
   v_type_id BIGINT;
 BEGIN
-  SELECT fundamental_type_id INTO v_type_id FROM entities WHERE id = NEW.entity_id;
+  SELECT fundamental_type_id INTO v_type_id FROM public.entities WHERE id = NEW.entity_id;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'service_accounts: entity_id % does not reference a known entity', NEW.entity_id;
   END IF;
-  IF NOT type_is_or_descends_from(v_type_id, 'service_account') THEN
+  IF NOT public.type_is_or_descends_from(v_type_id, 'service_account') THEN
     RAISE EXCEPTION 'service_accounts: entity % fundamental type is not service_account', NEW.entity_id;
   END IF;
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$;
 -- +goose StatementEnd
 
 CREATE TRIGGER service_accounts_type_check
@@ -648,17 +692,20 @@ CREATE INDEX entities_owner_id_idx ON entities(owner_id) WHERE owner_id IS NOT N
 --    populated here: the BIGSERIAL DEFAULT nextval() is evaluated when the
 --    candidate tuple is formed, before row-level BEFORE INSERT triggers run.
 -- +goose StatementBegin
-CREATE FUNCTION entities_owner_default_self() RETURNS TRIGGER AS $$
+CREATE FUNCTION entities_owner_default_self() RETURNS TRIGGER
+LANGUAGE plpgsql
+SET search_path = public, pg_temp
+AS $$
 BEGIN
   IF NEW.owner_id IS NULL
-     AND ( type_is_or_descends_from(NEW.fundamental_type_id, 'natural_person')
-        OR type_is_or_descends_from(NEW.fundamental_type_id, 'service_account') )
+     AND ( public.type_is_or_descends_from(NEW.fundamental_type_id, 'natural_person')
+        OR public.type_is_or_descends_from(NEW.fundamental_type_id, 'service_account') )
   THEN
     NEW.owner_id := NEW.id;
   END IF;
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$;
 -- +goose StatementEnd
 
 -- Trigger NAME is chosen deliberately: 'entities_owner_self_default' sorts
@@ -790,20 +837,23 @@ CREATE TABLE apps (
 -- Enforce that only entities whose fundamental type descends from 'app'
 -- may be inserted into this table.
 -- +goose StatementBegin
-CREATE FUNCTION apps_check_type() RETURNS TRIGGER AS $$
+CREATE FUNCTION apps_check_type() RETURNS TRIGGER
+LANGUAGE plpgsql
+SET search_path = public, pg_temp
+AS $$
 DECLARE
   v_type_id BIGINT;
 BEGIN
-  SELECT fundamental_type_id INTO v_type_id FROM entities WHERE id = NEW.id;
+  SELECT fundamental_type_id INTO v_type_id FROM public.entities WHERE id = NEW.id;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'apps: id % does not reference a known entity', NEW.id;
   END IF;
-  IF NOT type_is_or_descends_from(v_type_id, 'app') THEN
+  IF NOT public.type_is_or_descends_from(v_type_id, 'app') THEN
     RAISE EXCEPTION 'apps: entity % fundamental type does not descend from app', NEW.id;
   END IF;
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$;
 -- +goose StatementEnd
 
 CREATE TRIGGER apps_type_check

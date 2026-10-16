@@ -596,7 +596,7 @@ func expectErrContaining(ctx context.Context, t *testing.T, tx pgx.Tx, want, wha
 	_, err := tx.Exec(ctx, stmt, args...)
 	switch {
 	case err == nil:
-		t.Errorf("%s succeeded under a temp types shadow; want rejection containing %q", what, want)
+		t.Errorf("%s succeeded under a temp shadow; want rejection containing %q", what, want)
 	case !strings.Contains(err.Error(), want):
 		t.Errorf("%s: error %q does not contain %q", what, err.Error(), want)
 	}
