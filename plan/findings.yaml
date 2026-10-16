@@ -32,8 +32,8 @@ items:
       tags:
         - type:documentation
         - plan/phase:harden-invoker-relations
-        - priority:unspecified
-        - effort:unspecified
+        - priority:low
+        - effort:small
       text: '[agent-authored review data, severity: minor (reported as medium), confidence: high, concern: documentation, category: dangling-link] README-reachability check found dangling forward-links in 7 files: README.md (lines 8, 10, 30), AGENTS.md (3, 13, 15, 98, 118, 122, 127, 223; line 3 links a missing .claude/settings.local.json), docs/architecture/display-name-http.md (14, 69, 122), docs/architecture/observer-registration.md (13), gui/README.md (22, 24), gui/tokens/STYLE-PACKAGE-CONTRACT.md (293, 561, 562), model/README.md (12). Nearly all target docs/mf-standards/, which is empty in the plan worktree; the phase diff touched none of these docs. Recommendation: confirm whether docs/mf-standards/ is intentionally untracked here, and restore or retarget the links; remove the .claude/settings.local.json link.'
 closed:
     - id: KN24
