@@ -66,6 +66,7 @@ phases:
           path: phase-02-doc-updates/001-update-architecture-docs.md
           done: false
           tier: sonnet-high
+          digest: 'Documented the invoker-rights hardening in two architecture docs and AGENTS.md: the pinned-path rule with its exclusions, the public migration precondition, ApplyFuncs qualification, and the measured rationale for qualification over SET search_path.'
           git:
             branch: null
             commit: []
