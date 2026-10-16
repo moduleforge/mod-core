@@ -87,12 +87,14 @@ phases:
           slug: fix-type-entities-doc-gaps
           title: Fix Pinned-Path List Omission And Stranded Paragraph In Type Entities Doc
           path: phase-03-remediation-01/001-fix-type-entities-doc-gaps.md
-          done: false
+          done: true
           tier: sonnet-low
+          digest: Added entities_enforce_natural_person_self_owner to pinned-path rule list and moved stranded paragraph to end of creation section. Documentation only.
           findings:
             - zFQb
             - xhDE
           git:
-            branch: null
-            commit: []
+            branch: plan/qualify-invoker-relations-03-001
+            commit:
+                - 887497a
             merge: null
