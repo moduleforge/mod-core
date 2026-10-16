@@ -26,6 +26,10 @@ items:
         recommendation:
           Optionally qualify the body references as public.entities even without SET search_path, if that
           does not conflict with the managed-mode rewriter, to remove the silent-no-op failure mode.
+
+        Open question (surfaced, internal escalation off; quoted data): Should the core_* wrapper bodies qualify entities as public.entities inside the body, or stay unqualified as the plan's design note specifies?
+        Option A (recommended): keep the bodies unqualified, as the design note specifies. No change; the silent-no-op mode stays for the caller's own session; no invariant on the real table is bypassed.
+        Option B: qualify body references as public.entities, leaving call sites and function names bare. Removes the silent-no-op mode; relaxes the plan's bodies-stay-as-they-are constraint; the managed-mode rewriter must be checked for any dependency on bare entities in these bodies; small edit plus one shadow test.
 closed:
     - id: KN24
       title: mod-repos visibility arms name relations bare
