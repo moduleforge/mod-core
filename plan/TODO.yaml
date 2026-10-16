@@ -69,5 +69,6 @@ phases:
           digest: 'Documented the invoker-rights hardening in two architecture docs and AGENTS.md: the pinned-path rule with its exclusions, the public migration precondition, ApplyFuncs qualification, and the measured rationale for qualification over SET search_path.'
           git:
             branch: plan/qualify-invoker-relations-02-001
-            commit: []
+            commit:
+                - "04043e6"
             merge: null
