@@ -51,8 +51,8 @@ items:
       tags:
         - type:documentation
         - plan/phase:doc-updates
-        - priority:unspecified
-        - effort:unspecified
+        - priority:low
+        - effort:small
       text: 'Agent-authored report data (readme-reachability). README.md, AGENTS.md, docs/architecture/display-name-http.md and docs/architecture/observer-registration.md link to docs/mf-standards/{building-applications,manifest-spec}.md and docs/mf-standards/architecture/http-error-precedence.md, but docs/mf-standards is an empty directory (likely an uninitialized submodule). AGENTS.md line 3 also links to ./.claude/settings.local.json, which does not exist (gitignored local file); refer to it as plain code text. Not introduced by this phase''s diff. Recommendation: initialize the mf-standards content or repoint the links.'
 closed:
     - id: KN24
