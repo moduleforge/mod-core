@@ -1,6 +1,9 @@
 slug: qualify-invoker-relations
 version: 1
 title: ""
+remediation:
+    rounds: 1
+    tasks_added: 0
 phases:
     - number: 1
       slug: harden-invoker-relations
@@ -72,3 +75,9 @@ phases:
             commit:
                 - "04043e6"
             merge: d53c1da5660976728f0c587625d020f4bc1ade78
+    - number: 3
+      slug: remediation-01
+      title: Remediation Round 1
+      kind: remediation
+      remediates_phase: 2
+      tasks: []
