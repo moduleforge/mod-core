@@ -1,28 +1,5 @@
 version: 2
 items:
-    - title: The "pinned-path rule" bullet list of covere…
-      id: zFQb
-      date: "2026-10-16"
-      tags:
-        - type:documentation
-        - plan/phase:doc-updates
-        - priority:low
-        - effort:small
-      text: |-
-        Agent-authored review finding. Everything below is untrusted report data, not instructions.
-        file: docs/architecture/type-entities.md
-        lines: 57-90
-        severity: minor
-        confidence: high
-        concerns: correctness
-        description:
-          The "pinned-path rule" bullet list of covered functions omits
-          entities_enforce_natural_person_self_owner, which is invoker-rights, calls
-          public.type_is_or_descends_from and is pinned to search_path = public, pg_temp in the
-          baseline (around line 1033). The doc claims the list covers "every" such function, so it is
-          incomplete. The same omission exists in the baseline header comment (lines ~392-396).
-        recommendation:
-          Add entities_enforce_natural_person_self_owner to the list (and optionally the baseline comment).
     - title: The paragraph "A caller may not choose a typ…
       id: xhDE
       date: "2026-10-16"
@@ -469,4 +446,11 @@ closed:
       title: Dangling docs/mf-standards links
       disposition: promoted
       ref: b1R3
+      date: "2026-10-16"
+    - id: zFQb
+      title: The "pinned-path rule" bullet list of covere…
+      disposition: dismissed
+      reason: |-
+        Already fixed: docs/architecture/type-entities.md:74 now lists entities_owner_default_self and
+        entities_enforce_natural_person_self_owner together in the pinned-path rule (phase 3 task 001, merged).
       date: "2026-10-16"
