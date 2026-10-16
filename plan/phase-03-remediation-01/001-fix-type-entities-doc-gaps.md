@@ -24,3 +24,9 @@ This task targets the plan branch `plan/qualify-invoker-relations` and lands thr
 
 - Finding zFQb, recorded in this plan's `plan/findings.yaml` (pinned-path rule list omission in `docs/architecture/type-entities.md`).
 - Finding xhDE, recorded in this plan's `plan/findings.yaml` (misplaced "A caller may not choose a type's entity" paragraph in `docs/architecture/type-entities.md`).
+
+## Status
+
+- Outcome: succeeded (2026-10-16).
+- Validation: all four checks passed (function listed in pinned-path rule list; paragraph now precedes "### The pinned-path rule"; no plan links; Markdown-only change).
+- Affected: `docs/architecture/type-entities.md`.

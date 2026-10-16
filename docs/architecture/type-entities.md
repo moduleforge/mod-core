@@ -54,6 +54,9 @@ Two choices in this design are easy to undo by accident:
   They insert into `entities` directly rather than calling `core_create_entity`, because a managed
   app may shadow that function in its private schema.
 
+A caller may not choose a type's entity: an `INSERT INTO types` that supplies a non-NULL `entity_id`
+is rejected.
+
 ### The pinned-path rule
 
 The pinned path is not limited to the creating functions. It is a rule for the whole baseline:
@@ -68,7 +71,8 @@ rule covers:
   and `type_is_or_descends_from`;
 - the subtype type-check triggers `legal_entities_check_type`, `natural_persons_check_type`,
   `corporations_check_type`, `service_accounts_check_type` and `apps_check_type`;
-- `entities_owner_default_self`;
+- `entities_owner_default_self` and `entities_enforce_natural_person_self_owner`, the latter of which
+  calls `public.type_is_or_descends_from`;
 - the `SECURITY DEFINER` creating and deferred-check functions described above.
 
 Only the creating and deferred-check functions are `SECURITY DEFINER`, because they fire as the
@@ -98,9 +102,6 @@ schema) first on the `search_path`, the unguarded baseline created the relations
 at the `type_is_or_descends_from` definition with `relation "public.types" does not exist`; with no
 such schema, the relations land in `public` and the migration succeeds. The first ordering is
 unsupported, and the guard makes it fail early with a clear message.
-
-A caller may not choose a type's entity: an `INSERT INTO types` that supplies a non-NULL `entity_id`
-is rejected.
 
 ## The invariants
 
