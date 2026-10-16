@@ -95,5 +95,6 @@ phases:
             - xhDE
           git:
             branch: plan/qualify-invoker-relations-03-001
-            commit: []
+            commit:
+                - 887497a
             merge: null
