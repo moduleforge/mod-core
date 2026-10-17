@@ -1,6 +1,6 @@
 # AGENTS.md — mod-core
 
-This file is the canonical reference for contributors and AI agents working on this codebase. It covers purpose, package layout, build and test commands, code-generation workflow, and conventions. Claude Code-specific guidance is in [`.claude/settings.local.json`](./.claude/settings.local.json).
+This file is the canonical reference for contributors and AI agents working on this codebase. It covers purpose, package layout, build and test commands, code-generation workflow, and conventions. Claude Code-specific guidance is in `.claude/settings.local.json`.
 
 ## Project overview
 
