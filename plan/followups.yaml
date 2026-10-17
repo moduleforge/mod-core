@@ -265,16 +265,6 @@ items:
         - plan/phase:harden-invoker-relations
         - plan/slug:qualify-invoker-relations
       text: '[agent-authored review data, severity: suggestion, confidence: low, concern: efficiency] File model/migrations/0001_baseline.sql, the six hardened trigger functions (legal_entities_check_type, natural_persons_check_type, corporations_check_type, service_accounts_check_type, apps_check_type, entities_owner_default_self). A function-level SET search_path saves/sets/restores the GUC on every trigger fire and prevents inlining; small constant per row on inserts. Deliberate hardening trade-off. Recommendation: keep as is; confirm the cost-measurement task covers bulk-insert trigger overhead, not only list-query search_path cost.'
-    - title: Dangling doc links to docs/mf-standards
-      id: Lvxt
-      date: "2026-10-16"
-      tags:
-        - type:documentation
-        - priority:low
-        - effort:small
-        - plan/phase:harden-invoker-relations
-        - plan/slug:qualify-invoker-relations
-      text: '[agent-authored review data, severity: minor (reported as medium), confidence: high, concern: documentation, category: dangling-link] README-reachability check found dangling forward-links in 7 files: README.md (lines 8, 10, 30), AGENTS.md (3, 13, 15, 98, 118, 122, 127, 223; line 3 links a missing .claude/settings.local.json), docs/architecture/display-name-http.md (14, 69, 122), docs/architecture/observer-registration.md (13), gui/README.md (22, 24), gui/tokens/STYLE-PACKAGE-CONTRACT.md (293, 561, 562), model/README.md (12). Nearly all target docs/mf-standards/, which is empty in the plan worktree; the phase diff touched none of these docs. Recommendation: confirm whether docs/mf-standards/ is intentionally untracked here, and restore or retarget the links; remove the .claude/settings.local.json link.'
     - title: Dangling docs/mf-standards links
       id: b1R3
       date: "2026-10-16"
