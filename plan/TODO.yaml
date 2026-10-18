@@ -39,7 +39,17 @@ phases:
     - number: 2
       slug: identity-schema-and-entity-services
       title: Identity Schema and Entity Services
-      tasks: []
+      tasks:
+        - number: 1
+          slug: rewrite-baseline-schema
+          title: Rewrite Baseline Schema
+          path: phase-02-identity-schema-and-entity-services/001-rewrite-baseline-schema.md
+          done: false
+          tier: opus-high
+          git:
+            branch: null
+            commit: []
+            merge: null
     - number: 3
       slug: access-function-generator
       title: Access Function Generator
