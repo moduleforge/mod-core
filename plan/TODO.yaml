@@ -32,3 +32,13 @@ phases:
             branch: null
             commit: []
             merge: null
+        - number: 2
+          slug: cross-project-coordinating-scan
+          title: Cross-Project Coordinating Scan and ADR Status
+          path: phase-05-identity-final-coordination/002-cross-project-coordinating-scan.md
+          done: false
+          tier: sonnet-med
+          git:
+            branch: null
+            commit: []
+            merge: null
