@@ -1,0 +1,109 @@
+# Identity Model Implementation: Mod-Core
+
+> **Ephemeral plan document.** This file is ephemeral and will be removed after the implementation is complete. Project documents must be updated or created to capture the context and information contained herein. Link only from other plan documents; do not link to this document from non-plan documents.
+
+## Purpose and scope
+
+This is mod-core's share of the federated plan `identity-model-impl`, which implements the accepted
+identity ADR (`docs/architecture/identity-model.md`) across ten projects. mod-core is the lead
+project and the dependency root: it owns the entity type tree, the ownership rules, the operation
+context and the authorization contract the other nine participants build on (mod-users, mod-authz,
+mod-audit, mod-tokens, mod-billing, mod-workflows, mod-tasks, mod-repos, app-mfmanager).
+
+### What must change in mod-core
+
+1. **Entity type tree and baseline schema** (`model/migrations/0001_baseline.sql`, edited in
+   place, no new migration files): abstract `principal` with `user` (type only), `service_account`
+   and `system_actor` (moved into mod-core, with `core_ensure_system_actor`); the `profile` type and
+   table, the only authority subject; `organization` with a `legal_form` CHECK replacing
+   `corporation`; natural persons as ordinary parties that are no longer self-owned;
+   `entities.created_by_profile_id`; the generalized owner-domain trigger replacing MF002 and
+   subsuming the planned service-account rule and mod-users' `entities_no_system_actor_owner`;
+   `platform_settings` with a race-free operator-party claim; `profile_policy_confirmations`;
+   `apps.invite_only`.
+2. **Core Go API**: `opctx.AuthContext` replacing the actor and sudo accessors;
+   `authz.AuthorizeTypeIn`; SQLSTATE helpers in `api/types`; entity types; an ownership-aware
+   `service.CreateEntity`; organization, natural-person, service-account and system-actor services;
+   HTTP routes, OpenAPI, module manifest and GUI.
+3. **Access-function generator**: owned-scope grants with `include_subtypes`, and the
+   per-operation own arm restricted to users' personal profiles (mod-core's share of followup
+   `rHzV`).
+4. **Documentation**: `entity-ownership.md`, `AGENTS.md`, the other architecture and repository
+   docs, and the ADR's "Points to settle" section rewritten to the resolved decisions (with
+   party-level `invite_only` removed).
+5. **Closure**: mod-core's slice of the documentation drift scan, a cross-project coordinating
+   scan, and the removal of followups `ygkL` and `rHzV` with `resolved_by` after merge.
+
+### What must not change
+
+- The type-entity model, the sentinel `type` root, the `types` append-only rules, the managed-mode
+  `public` precondition and the search-path pinning rule (extended to the new functions, not
+  relaxed).
+- The `accessible_<slug>_ids_for_actor(p_actor_entity_id BIGINT, p_op_ids INT[])` signature.
+- The HTTP error order (401, 400, 403, 404/409), masked lookups, and "internal ids never leave the
+  process".
+- Field encryption and key rotation behavior.
+
+### Hard constraints
+
+- No production release: edit the baseline directly; no incremental migrations, no backward
+  compatibility, no data migration. Refactor size is not a constraint.
+- Every mod-core phase ends with `make build`, `make test`, `cd api && make lint`,
+  `cd model && make verify`, and the integration suites green.
+- `created_by_profile_id` is never an authority input; `owner_id` stays immutable.
+
+### Success criteria
+
+- Every DB invariant the ADR assigns to mod-core holds whatever the writer, proven by integration
+  tests; every mod-core service-layer rule is proven by service tests.
+- The contract in [the mod-core API surface](./notes/mod-core-api-surface.md) is implemented with
+  the names it fixes, so the other participants' plans hold.
+- mod-core's docs describe the new model; the ADR's open points read as decisions.
+- Every row of [the migration note mapping](./notes/migration-note-mapping.md) is delivered by its
+  owning project, and `ygkL` and `rHzV` are closed.
+
+### Planning notes
+
+- [The mod-core API surface](./notes/mod-core-api-surface.md): the binding contract for later
+  participants (tables, triggers, functions, SQLSTATE codes, queries, Go packages, HTTP, GUI).
+- [Decisions and resolutions](./notes/decisions-and-resolutions.md): the adopted resolutions of the
+  ADR's points to settle, decisions D1 to D20 with reasons, components confirmed to belong to other
+  projects, and coordination risks.
+- [Migration note mapping](./notes/migration-note-mapping.md): each ADR impact note mapped to its
+  owner and mod-core phase.
+- [Work packages](./notes/work-packages.md): files, tests, suggested task boundaries and tiers for
+  the phase-decomposition agents.
+
+## Current status
+
+Planning. No phase has started. Phases 1 to 5 are registered; task breakdown is pending
+phase decomposition.
+
+Execution order is **not** the global phase-number order. mod-core's phases 1 to 4 run first, before
+any other participant, because every other project consumes their output. Phase 5 runs last, only
+after every other participant has completed its final phase (including its own drift-scan slice).
+Pre-condition for cross-project work: sibling projects resolve `../../mod-core` to mod-core's main
+checkout through symlinks, so downstream tasks will not see this plan's mod-core changes until those
+links point at mod-core's plan worktree or the plan is merged (see the coordination risks in
+[decisions and resolutions](./notes/decisions-and-resolutions.md)).
+
+The procedure's architectural-implications `doc-updates` phase is already registered as phase 4,
+before the final phase. A re-invocation of the planning procedure must add its
+`update-architecture-docs` task to that phase rather than registering a second, trailing
+`doc-updates` phase.
+
+## Overview
+
+| # | Phase | Summary | Depends on |
+|---|---|---|---|
+| 1 | [Auth Context and Authorization Contract](./phases/auth-context-and-authz-contract.md) | `opctx.AuthContext`, `authz.AuthorizeTypeIn`, anonymous-aware 401 gate; the ADR's points to settle rewritten as decisions. Go-only. | none |
+| 2 | [Identity Schema and Entity Services](./phases/identity-schema-and-entity-services.md) | Baseline schema rewrite, queries, SQLSTATE helpers, entity types, services, HTTP, OpenAPI, manifest, GUI, and the DB- and service-level invariant tests. | 1 |
+| 3 | [Access Function Generator](./phases/access-function-generator.md) | Owned-scope and per-operation own arms in the generated list functions, with parity tests against stand-in grant tables. | 1, 2 |
+| 4 | [Documentation Updates](./phases/doc-updates.md) | Architecture docs (`entity-ownership.md` and others) and repository docs brought current. | 1 to 3 |
+| 5 | [Identity Final Coordination](./phases/identity-final-coordination.md) | mod-core drift-scan slice, cross-project coordinating scan, ADR marked implemented, `ygkL` and `rHzV` closed. | 4, and every other participant's final phase |
+
+Within phase 1, the ADR task is parallel with the code tasks. Within phase 2, the schema task comes
+first and the queries task second; the service, organization, service-account and GUI work can then
+run in parallel; the invariant test suites close the phase. Phase 3 is sequential. Phase 4's two
+tasks are parallel. Phase 5's scans precede the followup closure. The
+[work packages](./notes/work-packages.md) note gives the suggested task boundaries.
