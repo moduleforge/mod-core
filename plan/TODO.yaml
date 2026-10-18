@@ -21,4 +21,14 @@ phases:
     - number: 5
       slug: identity-final-coordination
       title: Identity Final Coordination
-      tasks: []
+      tasks:
+        - number: 1
+          slug: mod-core-drift-scan
+          title: Mod-Core Documentation Drift Scan
+          path: phase-05-identity-final-coordination/001-mod-core-drift-scan.md
+          done: false
+          tier: sonnet-low
+          git:
+            branch: null
+            commit: []
+            merge: null
