@@ -75,8 +75,9 @@ implementer's.
 ## Assumptions
 
 - `rewrite-baseline-schema` has landed and `cd model && make lint` passes.
-- Adding methods to `coredb.Querier` breaks hand-written mocks in sibling modules (followup
-  `r9ot`); those modules adapt in their own phases. Do not touch sibling repositories.
+- Adding methods to `coredb.Querier` breaks hand-written mocks in sibling modules (mod-tasks
+  followup `EGGf` records an earlier instance); those modules adapt in their own phases. Do not
+  touch sibling repositories.
 
 ## References
 

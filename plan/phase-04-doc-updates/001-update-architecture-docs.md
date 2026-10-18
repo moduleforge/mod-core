@@ -57,6 +57,15 @@ schema and database-enforced invariants, with the authorization contract built o
      order, the scope filter (`WildcardAdmin` and `GrantedTarget` consider only `scope = 'entity'`),
      the per-operation own arm (`profile_own_subject` and `ownership_confers`; `impersonate` never
      conferred), the anonymous context answering 401, and the mod-core call sites as they now are.
+     State the division of labour that every conforming `Authorizer` relies on (decision D23,
+     mod-users U5 and U14):
+     - the host's authentication middleware evaluates liveness and profile availability
+       (confinement, party gate, party `min_acr`) once per request, before installing the
+       `AuthContext`;
+     - `Authorize` trusts that context and applies only the operation-level assurance gate
+       (`op.min_acr`, `op.max_auth_age`), and only when the context carries a `SessionID` or
+       `CredentialID`;
+     - trusted system-actor contexts and the anonymous context skip both.
      Remove all `assume` and sudo wording.
    - `docs/architecture/display-name-http.md` — the renderer list (organization replaces
      corporation; new entity kinds; the `profile` renderer belongs to mod-users), and any sudo or
@@ -64,9 +73,11 @@ schema and database-enforced invariants, with the authorization contract built o
    - `docs/architecture/identity-model.md` (the ADR) — align the "Authorization engine" section with
      decision D5: the own subject is computed inside the generated `accessible_*` functions via
      `profile_own_subject(p_actor_entity_id)`; the function signature and parameter name do not
-     change (there is no `own_subject` parameter). Do not change the ADR status line and do not
-     remove its "superseded by this design" pointers in "Related documents"; the final coordination
-     phase owns both.
+     change (there is no `own_subject` parameter). Phase 1 task `001-record-adr-resolved-decisions`
+     already moved liveness out of the prelude and aligned the cross-plan facts (decisions D21 to
+     D26). Confirm that its wording still matches the implemented `Authorize` contract, and change
+     nothing else. Do not change the ADR status line and do not remove its "superseded by this
+     design" pointers in "Related documents"; the final coordination phase owns both.
    - `docs/architecture/observer-registration.md` — check only; edit if it uses the removed actor
      or sudo accessors.
 3. **Durable content only.** Write the durable content into the project docs themselves. Never link
@@ -89,6 +100,9 @@ schema and database-enforced invariants, with the authorization contract built o
   returns nothing.
 - `grep -n "own_subject" docs/architecture/identity-model.md` shows no remaining claim that the
   `accessible_*` functions gain an `own_subject` parameter.
+- `docs/architecture/type-level-authorization.md` states that liveness and profile availability
+  run in the authentication middleware and that `Authorize` applies only the operation-level
+  assurance gate (manual check).
 - `grep -rn "plan/" docs/architecture/` shows no link into `plan/`.
 - Every relative link in the edited files resolves to an existing file and heading.
 - The edited files follow the markdown style standards (title case H1, sentence-case section
@@ -102,8 +116,8 @@ architectural_impact: true
 
 - [The mod-core API surface](../notes/mod-core-api-surface.md) — binding names and semantics
   (sections 3, 4, 5, 7.2, 7.3, 7.6).
-- [Decisions and resolutions](../notes/decisions-and-resolutions.md) — D2 to D7, D14, D18 in
-  particular.
+- [Decisions and resolutions](../notes/decisions-and-resolutions.md) — D2 to D7, D14, D18 and D23
+  in particular.
 - `plugins/flow/task-procedures/update-architecture-docs/SKILL.md` — the procedure this task follows.
 
 ## Checkpoint hints

@@ -29,6 +29,10 @@ so that every later implementer, in every project, reads the resolved text.
   `Authorizer` documentation of the four arms and the per-operation own arm; an anonymous-aware
   `RequireAuthenticated`/`RequireAuth` (401 for anonymous contexts).
 - The ADR's "Points to settle" section rewritten as resolved decisions (a) to (d), the party-level
-  `invite_only` removed, and the session sections aligned with resolution (c).
+  `invite_only` removed, and the session sections aligned with resolution (c). The ADR also takes
+  in the facts the other participants' planning passes settled (decisions D21 to D26): the
+  user-owned person record and the owner-wide personal-party grant, the commit-first personal party,
+  liveness in the authentication middleware, `login_handoff`, the 14 re-keyed foreign keys, and the
+  pseudonymous relay subject.
 - `AGENTS.md` `opctx/` and `authz/` rows current.
 - mod-core building, unit-tested and lint-clean.

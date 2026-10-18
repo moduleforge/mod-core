@@ -24,8 +24,11 @@ Go-only; no schema change. Ends green.
    `docs/architecture/identity-model.md`: rewrite "Points to settle at implementation" as resolved
    decisions (a) to (d); remove `party_authn_policies.invite_only` from the data-model sketch and
    from the "Machine principals, system actors, guests and apps" bullet; rewrite the session-cookie
-   sentences in "Sessions, tokens and the active profile" for resolution (c). The status line stays
-   "design only; not yet implemented". Suggested tier: `sonnet-med`.
+   sentences in "Sessions, tokens and the active profile" for resolution (c); align the sentences
+   the other participants' binding decisions contradict (decisions D21 to D26: person record owned
+   by the user, owner-wide personal-party grant committed first, liveness in the authentication
+   middleware, `login_handoff`, 14 re-keyed foreign keys, pseudonymous relay subject). The status
+   line stays "design only; not yet implemented". Suggested tier: `sonnet-med`.
 2. **`opctx` AuthContext** (`api/opctx/opctx.go`, `opctx_test.go`) and every mod-core call site of
    the removed accessors (`api/service/*.go`, `api/httpapi/*.go`, `api/entity/*.go`,
    `api/internal/authztest/authztest.go`, and their tests): mechanical move to `opctx.ProfileID` /
@@ -131,8 +134,9 @@ Needs `profile_own_subject` from the previous phase. Ends green.
    Suggested tier: `sonnet-high`.
 2. **Repository docs review**: `AGENTS.md` (every row and convention touched, including the MF002
    bullet replaced by the owner-domain convention), `README.md` (entity list, wire changes),
-   `model/README.md`, `gui/README.md`, `next-steps.md`, `api/openapi.fragment.yaml` descriptions.
-   Suggested tier: `sonnet-low`.
+   `model/README.md`, `gui/README.md`, `next-steps.md`, `api/openapi.fragment.yaml` descriptions,
+   plus the cross-module SQLSTATE allocation convention in `AGENTS.md` (decision D27); the
+   `docs/mf-standards` submodule stays untouched (decision D28). Suggested tier: `sonnet-low`.
 
 ## Phase `identity-final-coordination`
 
@@ -152,7 +156,8 @@ Runs only after every other participant has completed its last phase.
    `sonnet-med`.
 3. **Close followups `ygkL` and `rHzV`**: verify the resolving work merged (mod-core owner-domain
    trigger and generator own arm; mod-authz `ownership_confers`; mod-users single-row own arm), then
-   `followups_remove` each with `resolved_by` naming the mod-core resolving ref, then
+   `followups_remove` each with `resolved_by` naming the mod-core resolving task document (branch
+   only as a fallback), `plan_slug` and a `reason`, then
    `followups_reconcile`; an item left `pending-merge` is confirmed at plan close-out. If the
    executing agent may not mutate `plan/followups.yaml` under the Follow-up resolution protocol, it
    returns the exact calls for the manager instead. Depends on 1 and 2. Suggested tier: `haiku-med`.

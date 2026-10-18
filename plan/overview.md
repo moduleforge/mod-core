@@ -67,25 +67,33 @@ mod-audit, mod-tokens, mod-billing, mod-workflows, mod-tasks, mod-repos, app-mfm
 - [The mod-core API surface](./notes/mod-core-api-surface.md): the binding contract for later
   participants (tables, triggers, functions, SQLSTATE codes, queries, Go packages, HTTP, GUI).
 - [Decisions and resolutions](./notes/decisions-and-resolutions.md): the adopted resolutions of the
-  ADR's points to settle, decisions D1 to D20 with reasons, components confirmed to belong to other
-  projects, and coordination risks.
+  ADR's points to settle, decisions D1 to D20 with reasons, decisions D21 to D28 adopted from the
+  other participants' planning passes, components confirmed to belong to other projects, and
+  coordination risks.
 - [Migration note mapping](./notes/migration-note-mapping.md): each ADR impact note mapped to its
   owner and mod-core phase.
 - [Work packages](./notes/work-packages.md): files, tests, suggested task boundaries and tiers for
   the phase-decomposition agents.
+- [Execution order](./notes/execution-order.md): the one master cross-project execution order for
+  all ten plans, with every hard merge deadline, the parallel-eligible groups, the sibling-link
+  repointing requirement, and the contradictions found between the plans with their proposed
+  resolutions.
 
 ## Current status
 
-Planning. No phase has started. Phases 1 to 5 are registered; task breakdown is pending
-phase decomposition.
+Planning complete. No phase has started. Phases 1 to 5 are registered with their tasks.
 
-Execution order is **not** the global phase-number order. mod-core's phases 1 to 4 run first, before
-any other participant, because every other project consumes their output. Phase 5 runs last, only
-after every other participant has completed its final phase (including its own drift-scan slice).
+Execution order is **not** the global phase-number order, and the
+[master execution order](./notes/execution-order.md) governs it across all ten plans. mod-core's
+phases 1 to 3 run first, before any other participant, because every other project compiles against
+their output. Phase 4 runs right after phase 3 and may overlap the first downstream phases (it is no
+participant's build prerequisite); it must merge before phase 5. Phase 5 runs last, only after every
+other participant has completed its final phase (including its own drift-scan slice).
 Pre-condition for cross-project work: sibling projects resolve `../../mod-core` to mod-core's main
 checkout through symlinks, so downstream tasks will not see this plan's mod-core changes until those
-links point at mod-core's plan worktree or the plan is merged (see the coordination risks in
-[decisions and resolutions](./notes/decisions-and-resolutions.md)).
+links point at mod-core's plan worktree or the plan is merged. The
+[sibling-link repointing requirement](./notes/execution-order.md#sibling-link-repointing) states
+how every participant repoints them.
 
 The procedure's architectural-implications `doc-updates` phase is already registered as phase 4,
 before the final phase. A re-invocation of the planning procedure must add its

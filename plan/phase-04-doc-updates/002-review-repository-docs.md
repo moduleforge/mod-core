@@ -34,9 +34,29 @@ Suggested role: `plugins/flow/roles/tech-writer.md`.
      (the `0001_baseline.sql` description: organizations, principals, system actors, profiles,
      platform settings, profile policy confirmations, the new triggers and functions), and the GUI
      row (`OrganizationForm`, `AccountEditor`, per-tab token storage).
+   - Add a **SQLSTATE allocation** convention (decision D27). mod-core owns `MF001` to `MF005`, and
+     `MF002` is retired and never reused. Every other module mints codes only from its own
+     migration-number range, and the codes in use are:
+
+     | Module | Codes |
+     |---|---|
+     | mod-users | `MF101` to `MF103` |
+     | mod-audit | `MF401` |
+     | mod-authz | `MF501` to `MF503` |
+     | mod-tasks | `MF601` |
+     | mod-billing | `MF901` |
+
+     A module whose migration range overlaps mod-core's mints no `MF` code and uses standard codes:
+     mod-repos raises `23514` (`check_violation`) for its container-owner triggers. No module may
+     raise a code in mod-core's `MF0xx` range. This phase usually runs before the siblings'
+     code merges, so take the codes from the siblings' binding plan notes (the decisions listed in
+     References) and write them as allocations. Phase 5 task `002-cross-project-coordinating-scan`
+     checks them against the merged migrations.
 2. **`README.md`** — the entity list (`organization` not `corporation`; principals, service
    accounts, system actors, profiles) and any wire changes it describes.
-3. **`model/README.md`** — tables, triggers, functions and SQLSTATE codes it lists.
+3. **`model/README.md`** — tables, triggers, functions and SQLSTATE codes it lists. If it lists
+   SQLSTATE codes, point to the `AGENTS.md` allocation convention rather than duplicating the
+   cross-module table.
 4. **`gui/README.md`** — component names (`OrganizationForm`, `AccountEditor`/`AccountData`
    without `is_admin`) and the api-client's per-tab token storage with `credentials: 'omit'`
    (Bearer only, no authentication cookie).
@@ -48,9 +68,14 @@ Suggested role: `plugins/flow/roles/tech-writer.md`.
 7. Write durable content only; never link to `plan/` from any of these files. Where a file links to
    `docs/architecture/entity-ownership.md` or other architecture docs, keep the link (the parallel
    task keeps those files at the same paths).
-8. Anything stale that falls outside these six files (for example the `docs/mf-standards` submodule,
-   which is a separate repository) is not edited here; report it in the structured report for the
-   manager.
+8. Anything stale that falls outside these six files is not edited here; report it in the
+   structured report for the manager. In particular, do not edit the `docs/mf-standards` submodule
+   or bump its pin (decision D28). It is the separate docs-mf-standards repository, whose
+   identity-model updates are tracked by its followups `UFNq` (authorization design, entity
+   typing, schema ownership, managed-app navigation, HTTP error precedence) and `HIaZ` (audit op
+   vocabulary). Report each stale standards passage that a mod-core doc links to, so the manager
+   can check that `UFNq` or `HIaZ` covers it. Report the SQLSTATE allocation table as a candidate
+   for the shared standards too.
 
 ## Validation
 
@@ -59,6 +84,9 @@ Suggested role: `plugins/flow/roles/tech-writer.md`.
   retired.
 - `grep -rn "plan/" AGENTS.md README.md model/README.md gui/README.md next-steps.md` shows no link
   into `plan/`.
+- `grep -n -E 'MF101|MF401|MF501|MF601|MF901|23514' AGENTS.md` shows the SQLSTATE allocation
+  convention.
+- `git diff --stat -- docs/mf-standards` is empty (submodule untouched).
 - Every relative link in the edited files resolves to an existing file.
 - `cd api && make lint` still passes if `api/openapi.fragment.yaml` was edited (or the project's
   OpenAPI validation target, if one exists).
@@ -74,8 +102,11 @@ Suggested role: `plugins/flow/roles/tech-writer.md`.
 
 - [The mod-core API surface](../notes/mod-core-api-surface.md) — the binding names to check docs
   against (sections 2, 5, 7).
-- [Decisions and resolutions](../notes/decisions-and-resolutions.md) — D9, D10, D16, D17 in
-  particular.
+- [Decisions and resolutions](../notes/decisions-and-resolutions.md) — D9, D10, D16, D17, D27 and
+  D28 in particular.
+- Sibling SQLSTATE sources (read-only): mod-users U13, mod-audit D3, mod-authz A10, mod-tasks T11,
+  mod-billing B26 and mod-repos R17, in each sibling plan worktree's
+  `plan/notes/decisions-and-resolutions.md`.
 
 ## Checkpoint hints
 

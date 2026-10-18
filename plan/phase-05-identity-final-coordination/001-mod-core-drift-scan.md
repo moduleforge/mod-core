@@ -21,7 +21,10 @@ find to the manager, so task 002 handles it. Tasks 001 and 002 may run in parall
 1. Scan these mod-core paths:
    - `README.md`, `AGENTS.md`, `next-steps.md`, `stories-next.md`
    - `model/README.md`, `gui/README.md`
-   - everything under `docs/` except the ADR
+   - everything under `docs/` except the ADR and the `docs/mf-standards` submodule. The submodule
+     is the separate docs-mf-standards repository: its identity-model drift is tracked by that
+     project's followups `UFNq` and `HIaZ` (decision D28). Do not edit it or bump its pin. Report
+     its pinned commit and whether `UFNq` and `HIaZ` are still open, for task 002.
    - `api/openapi.fragment.yaml` (descriptions and summaries)
    - `moduleforge.module.yaml` comments
    - code comments in `api/`, `model/` (including `model/migrations/0001_baseline.sql` and
@@ -70,7 +73,8 @@ find to the manager, so task 002 handles it. Tasks 001 and 002 may run in parall
 
 ## Validation
 
-- After your edits, run `rg -n -i 'user_accounts?|account_holder|corporation|MF002|under (separate )?review|app_service_identity|stateless jwt|session cookie|httponly|\bsudo\b|\bassume\b' README.md AGENTS.md next-steps.md stories-next.md model/README.md gui/README.md docs api/openapi.fragment.yaml moduleforge.module.yaml api model gui/src --glob '!docs/architecture/identity-model.md'`. Every remaining match must appear in the scan report as legitimate or as a reported followup.
+- After your edits, run `rg -n -i 'user_accounts?|account_holder|corporation|MF002|under (separate )?review|app_service_identity|stateless jwt|session cookie|httponly|\bsudo\b|\bassume\b' README.md AGENTS.md next-steps.md stories-next.md model/README.md gui/README.md docs api/openapi.fragment.yaml moduleforge.module.yaml api model gui/src --glob '!docs/architecture/identity-model.md' --glob '!docs/mf-standards/**'`. Every remaining match must appear in the scan report as legitimate or as a reported followup.
+- `git diff --stat -- docs/mf-standards` is empty.
 - `git diff --stat` shows changes only to docs, comments, the OpenAPI fragment, or comments in
   `.sql`, `.go`, `.ts` or `.tsx` files. Nothing outside comments changes in code files.
 - `make build`, `make test`, `cd api && make lint` and `cd model && make verify` pass, which

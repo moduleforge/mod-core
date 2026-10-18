@@ -197,6 +197,11 @@ Unique violations on the profile partial indexes stay standard `23505`; the serv
 them (index names are part of the contract: `profiles_one_personal_per_holder`,
 `profiles_one_open_per_holder_party`).
 
+Other modules allocate their own codes from their migration range (decision D27; informational, not
+part of mod-core's Go API): mod-users `MF101` to `MF103`, mod-audit `MF401`, mod-authz `MF501` to
+`MF503`, mod-tasks `MF601`, mod-billing `MF901`. mod-repos, whose migration range overlaps
+mod-core's, uses standard `23514`. No other module may raise a code in mod-core's `MF0xx` range.
+
 ## 6. sqlc queries (`model/queries`, package `coredb`)
 
 Changed: `CreateEntity` takes `CreateEntityParams{FundamentalTypeID int64, OwnerID pgtype.Int8, CreatedByProfileID pgtype.Int8}`
@@ -217,8 +222,9 @@ New (names binding; exact column lists are the implementer's):
 - profile policy confirmations: `UpsertProfilePolicyConfirmation`, `GetProfilePolicyConfirmation`, `DeleteProfilePolicyConfirmation`;
 - apps: `InsertApp`/`UpdateApp`/`GetApp*`/`ListApps` carry `invite_only`.
 
-Adding methods to `coredb.Querier` breaks the hand-written Querier mocks in sibling modules (see
-followup `r9ot`); each consuming project regenerates or extends its mocks in its own phases.
+Adding methods to `coredb.Querier` breaks the hand-written Querier mocks in sibling modules
+(mod-tasks followup `EGGf` records an earlier instance of the drift; mod-tasks decision T13 moves
+its mocks to embedding); each consuming project regenerates or extends its mocks in its own phases.
 
 ## 7. Go packages (`github.com/moduleforge/core-api`)
 
@@ -252,7 +258,11 @@ func WithSystemActor(ctx context.Context, principalID, profileID int64) context.
   effective actor is `opctx.ProfileID`; arms in order: wildcard (operator actors only), entity grant
   and type-entity grant (scope `entity`), owned-scope grant, own arm (`owner_id =
   profile_own_subject(actor)` and the operation's `ownership_confers`). `impersonate` is never
-  conferred by ownership.
+  conferred by ownership. A conforming `Authorize` trusts the installed `AuthContext`: liveness
+  and profile availability (including the party `min_acr`) are checked once per request by the
+  host's authentication middleware (mod-users U5), and `Authorize` itself applies only the
+  operation-level assurance gate (`op.min_acr`, `op.max_auth_age`), and only for contexts that carry
+  a `SessionID` or `CredentialID` (mod-users U14; decision D23).
 - `TypeAuthorizer` / `AuthorizeType` unchanged.
 - **New** optional capability and helper:
 
@@ -375,7 +385,9 @@ API accepts only `Authorization: Bearer` (resolution (c)).
   production `Authorizer`/`AuthorizeTypeIn`. Deletes its `system_actor` type seed, `system_actors`
   table, anonymous seed and `entities_no_system_actor_owner`. Sign-up stamps `created_by_profile_id`
   with the acting (anonymous system actor's) profile, never with the profile being created, because
-  `created_by_profile_id` is immutable and its foreign key is not deferrable.
+  `created_by_profile_id` is immutable and its foreign key is not deferrable. A user's own person
+  record is owned by the user (mod-users U1, decision D21), which the owner domain admits as it
+  stands.
 - **mod-authz:** `grants` columns in 7.3, actor and member triggers use `is_profile`, the
   wildcard/type-entity grant trigger uses `core_is_operator_profile` plus its own group case, and the
   operation-implication invariant in 7.3.

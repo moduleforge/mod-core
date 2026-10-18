@@ -5,8 +5,10 @@
 ## Goals
 
 Close the federated plan: run mod-core's slice of the documentation drift scan, run the
-cross-project coordinating scan over all ten participants, mark the ADR implemented, and close the
-superseded followups `ygkL` and `rHzV`. It is mod-core's last phase and must execute only after
+cross-project coordinating scan over all ten participants, confirm the cross-plan facts recorded
+during planning (decisions D21 to D27), mark the ADR implemented, and close the superseded
+followups `ygkL` and `rHzV`. The [master execution order](../notes/execution-order.md) lists the
+final phase of every participant that must merge first. It is mod-core's last phase and must execute only after
 every other participant (mod-users, mod-authz, mod-audit, mod-tokens, mod-billing, mod-workflows,
 mod-tasks, mod-repos, app-mfmanager) has completed its own last phase, including its own drift-scan
 slice, even though its global phase number is lower than theirs.
@@ -31,4 +33,5 @@ slice, even though its global phase number is lower than theirs.
   project for every unfixed item.
 - The ADR's status line stating the design is implemented, without the pointer to superseded docs.
 - `ygkL` and `rHzV` removed with `resolved_by` and reconciled (confirmed, or `pending-merge` until
-  plan close-out confirms them).
+  plan close-out confirms them), on the same pattern the other participants' reconciliation tasks
+  use: the resolving task document as `resolved_by`, `plan_slug`, and a one-line `reason`.
