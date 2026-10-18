@@ -26,6 +26,16 @@ phases:
             branch: null
             commit: []
             merge: null
+        - number: 3
+          slug: authz-contract
+          title: Authz Contract
+          path: phase-01-auth-context-and-authz-contract/003-authz-contract.md
+          done: false
+          tier: sonnet-high
+          git:
+            branch: null
+            commit: []
+            merge: null
     - number: 2
       slug: identity-schema-and-entity-services
       title: Identity Schema and Entity Services
