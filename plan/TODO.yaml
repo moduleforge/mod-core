@@ -80,6 +80,16 @@ phases:
             branch: null
             commit: []
             merge: null
+        - number: 5
+          slug: principal-services-and-apps
+          title: Principal Services and Apps
+          path: phase-02-identity-schema-and-entity-services/005-principal-services-and-apps.md
+          done: false
+          tier: sonnet-high
+          git:
+            branch: null
+            commit: []
+            merge: null
     - number: 3
       slug: access-function-generator
       title: Access Function Generator
