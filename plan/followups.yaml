@@ -263,3 +263,11 @@ items:
         - priority:medium
         - effort:small
       text: 'Identity-model plan finding (mod-authz risk 4): mod-core''s apiresp has no error value that WriteError renders as an action-required envelope. Step-up refusals raised by the Authorizer (impersonate and credentials ops carry max_auth_age; operators may set min_acr on any operation) inside other modules'' services reach clients as a plain 409/403/500. mod-authz renders its own ErrStepUpRequired as action users.step_up_required. Add a shared action-required error type to apiresp that WriteError renders uniformly, then have mod-authz/mod-users use it. See docs/architecture/identity-model.md (assurance / step-up).'
+    - title: 'core_is_operator_profile: exclude anonymous'
+      id: O75M
+      date: "2026-10-18"
+      tags:
+        - type:bug
+        - priority:low
+        - effort:small
+      text: 'Identity-model plan finding (mod-authz decision A11): core_is_operator_profile returns true for the anonymous system actor''s profile. mod-authz''s triggers exclude it explicitly; mod-core should exclude it inside the function too so every consumer gets the same answer. Check against the mod-core api surface note and the owner-domain/operator triggers added in the identity-model plan.'
