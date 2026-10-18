@@ -6,3 +6,7 @@ phases:
       slug: auth-context-and-authz-contract
       title: Auth Context and Authorization Contract
       tasks: []
+    - number: 2
+      slug: identity-schema-and-entity-services
+      title: Identity Schema and Entity Services
+      tasks: []
