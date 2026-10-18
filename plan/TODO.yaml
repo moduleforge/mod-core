@@ -70,6 +70,16 @@ phases:
             branch: null
             commit: []
             merge: null
+        - number: 4
+          slug: organization-service-and-http
+          title: Organization Service and HTTP
+          path: phase-02-identity-schema-and-entity-services/004-organization-service-and-http.md
+          done: false
+          tier: sonnet-med
+          git:
+            branch: null
+            commit: []
+            merge: null
     - number: 3
       slug: access-function-generator
       title: Access Function Generator
