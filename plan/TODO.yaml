@@ -50,6 +50,16 @@ phases:
             branch: null
             commit: []
             merge: null
+        - number: 2
+          slug: regenerate-queries-and-sqlstate-helpers
+          title: Regenerate Queries and SQLSTATE Helpers
+          path: phase-02-identity-schema-and-entity-services/002-regenerate-queries-and-sqlstate-helpers.md
+          done: false
+          tier: sonnet-med
+          git:
+            branch: null
+            commit: []
+            merge: null
     - number: 3
       slug: access-function-generator
       title: Access Function Generator
