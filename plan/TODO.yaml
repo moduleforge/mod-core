@@ -5,7 +5,17 @@ phases:
     - number: 1
       slug: auth-context-and-authz-contract
       title: Auth Context and Authorization Contract
-      tasks: []
+      tasks:
+        - number: 1
+          slug: record-adr-resolved-decisions
+          title: Record ADR Resolved Decisions
+          path: phase-01-auth-context-and-authz-contract/001-record-adr-resolved-decisions.md
+          done: false
+          tier: sonnet-med
+          git:
+            branch: null
+            commit: []
+            merge: null
     - number: 2
       slug: identity-schema-and-entity-services
       title: Identity Schema and Entity Services
