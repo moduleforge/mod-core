@@ -58,6 +58,16 @@ phases:
             branch: null
             commit: []
             merge: null
+        - number: 2
+          slug: review-repository-docs
+          title: Review Repository Docs
+          path: phase-04-doc-updates/002-review-repository-docs.md
+          done: false
+          tier: sonnet-low
+          git:
+            branch: null
+            commit: []
+            merge: null
     - number: 5
       slug: identity-final-coordination
       title: Identity Final Coordination
