@@ -1,0 +1,17 @@
+erDiagram
+  PRINCIPAL ||--o{ CREDENTIAL : holds
+  PRINCIPAL ||--o{ PROFILE : "is holder of"
+  PRINCIPAL ||--o{ SESSION : authenticates
+  SESSION ||--|{ SESSION_FACTOR : "verified by"
+  CREDENTIAL ||--o{ SESSION_FACTOR : "used as"
+  PARTY |o--o{ PROFILE : "is acted for by"
+  PARTY ||--o| PARTY_AUTHN_POLICY : publishes
+  PARTY ||--o{ CREDENTIAL_PARTY_AUTHORIZATION : issues
+  CREDENTIAL ||--o{ CREDENTIAL_PARTY_AUTHORIZATION : receives
+  PARTY |o--o{ CREDENTIAL : "confines (confined_to_party_id)"
+  PROFILE |o--o{ CREDENTIAL : "is landing for (default_profile_id)"
+  PROFILE ||--o{ GRANT : "is actor of"
+  ACTOR_GROUP }o--o{ PROFILE : contains
+  ENTITY }o--o| OWNER_USER_OR_PARTY : "owner_id"
+  ENTITY }o--o| PROFILE : "created_by_profile_id"
+  USER }o--o| NATURAL_PERSON : "person_id"
