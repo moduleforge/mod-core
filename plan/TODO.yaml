@@ -42,3 +42,13 @@ phases:
             branch: null
             commit: []
             merge: null
+        - number: 3
+          slug: close-superseded-followups
+          title: Close Superseded Followups ygkL and rHzV
+          path: phase-05-identity-final-coordination/003-close-superseded-followups.md
+          done: false
+          tier: haiku-med
+          git:
+            branch: null
+            commit: []
+            merge: null
