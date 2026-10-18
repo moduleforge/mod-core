@@ -60,6 +60,16 @@ phases:
             branch: null
             commit: []
             merge: null
+        - number: 3
+          slug: entity-types-and-service-core
+          title: Entity Types and Service Core
+          path: phase-02-identity-schema-and-entity-services/003-entity-types-and-service-core.md
+          done: false
+          tier: sonnet-high
+          git:
+            branch: null
+            commit: []
+            merge: null
     - number: 3
       slug: access-function-generator
       title: Access Function Generator
