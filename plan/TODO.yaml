@@ -26,22 +26,22 @@ phases:
             branch: null
             commit: []
             merge: null
-        - number: 3
-          slug: authz-contract
-          title: Authz Contract
-          path: phase-01-auth-context-and-authz-contract/003-authz-contract.md
-          done: false
-          tier: sonnet-high
-          git:
-            branch: null
-            commit: []
-            merge: null
         - number: 4
           slug: apiresp-action-required-error
           title: Apiresp Action Required Error
           path: phase-01-auth-context-and-authz-contract/004-apiresp-action-required-error.md
           done: false
           tier: sonnet-med
+          git:
+            branch: null
+            commit: []
+            merge: null
+        - number: 3
+          slug: authz-contract
+          title: Authz Contract
+          path: phase-01-auth-context-and-authz-contract/003-authz-contract.md
+          done: false
+          tier: sonnet-high
           git:
             branch: null
             commit: []
