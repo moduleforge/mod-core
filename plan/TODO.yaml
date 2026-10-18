@@ -64,6 +64,16 @@ phases:
             branch: null
             commit: []
             merge: null
+        - number: 3
+          slug: owned-scope-and-own-arm-tests
+          title: Owned-Scope and Own-Arm Tests
+          path: phase-03-access-function-generator/003-owned-scope-and-own-arm-tests.md
+          done: false
+          tier: sonnet-high
+          git:
+            branch: null
+            commit: []
+            merge: null
     - number: 4
       slug: doc-updates
       title: Documentation Updates
