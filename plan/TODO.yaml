@@ -14,3 +14,7 @@ phases:
       slug: access-function-generator
       title: Access Function Generator
       tasks: []
+    - number: 4
+      slug: doc-updates
+      title: Documentation Updates
+      tasks: []
