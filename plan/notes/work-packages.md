@@ -38,6 +38,13 @@ Go-only; no schema change. Ends green.
    the fail-closed `AuthorizeTypeIn` helper, the Authorize documentation of the four arms,
    anonymous-aware `RequireAuthenticated`, removal of sudo wording; `AGENTS.md` `authz/` row.
    Depends on 2. Suggested tier: `sonnet-high`.
+4. **`apiresp` action-required error** (followup `Uure`, decision D29; registered as task 004 and
+   ordered before the authz-contract task): new `api/apiresp/action_error.go` and
+   `action_error_test.go` (`ActionRequired`, `*ActionRequiredError` with `Unwrap` to the
+   status-bound sentinel); `WriteError` in `writer.go` renders it through `WriteActionRequired`
+   before the sentinel mapping; doc comments in `action.go` and `errors.go`; `AGENTS.md`
+   `apiresp/` row. Independent of 1 to 3; merges before the authz-contract task closes the phase.
+   Suggested tier: `sonnet-med`.
 
 ## Phase `identity-schema-and-entity-services`
 
@@ -154,8 +161,9 @@ Runs only after every other participant has completed its last phase.
    implemented and remove its pointer to superseded docs; confirm every row of
    [the migration note mapping](./migration-note-mapping.md) was delivered. Suggested tier:
    `sonnet-med`.
-3. **Close followups `ygkL` and `rHzV`**: verify the resolving work merged (mod-core owner-domain
-   trigger and generator own arm; mod-authz `ownership_confers`; mod-users single-row own arm), then
+3. **Close followups `ygkL`, `rHzV` and `Uure`**: verify the resolving work merged (mod-core owner-domain
+   trigger, generator own arm and `apiresp` action-required error; mod-authz `ownership_confers` and
+   its step-up error built on the shared type; mod-users single-row own arm), then
    `followups_remove` each with `resolved_by` naming the mod-core resolving task document (branch
    only as a fallback), `plan_slug` and a `reason`, then
    `followups_reconcile`; an item left `pending-merge` is confirmed at plan close-out. If the

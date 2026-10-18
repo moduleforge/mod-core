@@ -7,7 +7,7 @@
 Close the federated plan: run mod-core's slice of the documentation drift scan, run the
 cross-project coordinating scan over all ten participants, confirm the cross-plan facts recorded
 during planning (decisions D21 to D27), mark the ADR implemented, and close the superseded
-followups `ygkL` and `rHzV`. The [master execution order](../notes/execution-order.md) lists the
+followups `ygkL`, `rHzV` and `Uure`. The [master execution order](../notes/execution-order.md) lists the
 final phase of every participant that must merge first. It is mod-core's last phase and must execute only after
 every other participant (mod-users, mod-authz, mod-audit, mod-tokens, mod-billing, mod-workflows,
 mod-tasks, mod-repos, app-mfmanager) has completed its own last phase, including its own drift-scan
@@ -21,9 +21,10 @@ slice, even though its global phase number is lower than theirs.
   service-account ownership "under review", `app_service_identity` login, stateless JWT, `assume`,
   `sudo`.
 - [The migration note mapping](../notes/migration-note-mapping.md) (every row must be delivered).
-- Followups `ygkL` and `rHzV` in mod-core's `plan/followups.yaml`, and the merged resolving work:
-  mod-core's owner-domain trigger and generator own arm, mod-authz's `ownership_confers`, mod-users'
-  single-row own arm.
+- Followups `ygkL`, `rHzV` and `Uure` in mod-core's `plan/followups.yaml`, and the merged resolving
+  work: mod-core's owner-domain trigger, generator own arm and `apiresp` action-required error,
+  mod-authz's `ownership_confers` and step-up error, mod-users' single-row own arm and step-up
+  refusals.
 
 ## Outputs
 
@@ -32,6 +33,6 @@ slice, even though its global phase number is lower than theirs.
 - A cross-project scan report in the task document, with followups filed against the owning
   project for every unfixed item.
 - The ADR's status line stating the design is implemented, without the pointer to superseded docs.
-- `ygkL` and `rHzV` removed with `resolved_by` and reconciled (confirmed, or `pending-merge` until
+- `ygkL`, `rHzV` and `Uure` removed with `resolved_by` and reconciled (confirmed, or `pending-merge` until
   plan close-out confirms them), on the same pattern the other participants' reconciliation tasks
   use: the resolving task document as `resolved_by`, `plan_slug`, and a one-line `reason`.

@@ -104,6 +104,11 @@ task can run in parallel with task 001.
    - D25: mod-tokens six and mod-billing eight foreign keys, with actor columns on profiles;
    - D26: the mod-tokens relay `sub` is the pseudonymous subject;
    - D27: the SQLSTATE codes in `AGENTS.md`'s allocation table match each module's migrations.
+   Also check D29, which is code rather than ADR text: across the ten repositories,
+   `grep -rn -i "step_up_required\|StepUpRequired" --include='*.go'` finds the step-up action only
+   in mod-users' `useraction` registry, in values built with `apiresp.ActionRequired`, and in
+   tests, not in a `WriteActionRequired` call that renders step-up by hand. Report any such call
+   as a followup request against its owner.
    Fix the ADR wording where the merged code differs and the correct wording is clear. Anything else
    becomes a followup request against the owning project (requirement 3). Changes to `AGENTS.md`'s
    table are task 001's file: hand them to the manager rather than editing them here.
@@ -163,7 +168,7 @@ task can run in parallel with task 001.
 - [Decisions and resolutions](../notes/decisions-and-resolutions.md): components that belong to
   other projects, decisions D21 to D28, and the coordination risks.
 - [Execution order](../notes/execution-order.md): the participants table and the contradictions
-  this scan should find resolved (C3 to C8, C13).
+  this scan should find resolved (C3 to C9, C13).
 - [The mod-core API surface](../notes/mod-core-api-surface.md): the implemented contract names to
   compare sibling docs against.
 - [Work packages](../notes/work-packages.md), the `identity-final-coordination` section.

@@ -65,7 +65,10 @@ schema and database-enforced invariants, with the authorization contract built o
      - `Authorize` trusts that context and applies only the operation-level assurance gate
        (`op.min_acr`, `op.max_auth_age`), and only when the context carries a `SessionID` or
        `CredentialID`;
-     - trusted system-actor contexts and the anonymous context skip both.
+     - trusted system-actor contexts and the anonymous context skip both;
+     - an assurance-gate refusal is returned as the shared `apiresp` action-required error
+       (`apiresp.ActionRequired`, decision D29), which `WriteError` renders as the step-up action
+       wherever it surfaces.
      Remove all `assume` and sudo wording.
    - `docs/architecture/display-name-http.md` — the renderer list (organization replaces
      corporation; new entity kinds; the `profile` renderer belongs to mod-users), and any sudo or
@@ -116,7 +119,7 @@ architectural_impact: true
 
 - [The mod-core API surface](../notes/mod-core-api-surface.md) — binding names and semantics
   (sections 3, 4, 5, 7.2, 7.3, 7.6).
-- [Decisions and resolutions](../notes/decisions-and-resolutions.md) — D2 to D7, D14, D18 and D23
+- [Decisions and resolutions](../notes/decisions-and-resolutions.md) — D2 to D7, D14, D18, D23 and D29
   in particular.
 - `plugins/flow/task-procedures/update-architecture-docs/SKILL.md` — the procedure this task follows.
 

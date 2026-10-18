@@ -10,16 +10,20 @@ changes. It comes first because it is pure Go with no schema dependency, so mod-
 at the end of the phase, and because every later mod-core phase (service create paths call
 `AuthorizeTypeIn`) and every other participant (mod-users' middleware and Authorizer, mod-audit's
 actor columns) builds on it. The phase also records the four resolved "Points to settle" in the ADR
-so that every later implementer, in every project, reads the resolved text.
+so that every later implementer, in every project, reads the resolved text. It also adds the shared
+`apiresp` action-required error (followup `Uure`, decision D29), so that a step-up refusal raised
+by mod-users' engine anywhere renders as an action through `WriteError`; mod-authz 14 and mod-users
+6 and 8 build on it.
 
 ## Inputs
 
 - The ADR, `docs/architecture/identity-model.md` ("Authorization engine", "Sessions, tokens and
   the active profile", "Impersonation", "Points to settle at implementation").
-- The resolutions and decisions D8 and D18 in [decisions and resolutions](../notes/decisions-and-resolutions.md).
-- The `opctx` and `authz` contracts in sections 7.1 and 7.2 of [the API surface](../notes/mod-core-api-surface.md).
+- The resolutions and decisions D8, D18 and D29 in [decisions and resolutions](../notes/decisions-and-resolutions.md).
+- The `opctx`, `authz` and `apiresp` contracts in sections 7.1, 7.2 and 7.9 of [the API surface](../notes/mod-core-api-surface.md).
 - Existing code: `api/opctx/`, `api/authz/authz.go`, `api/authz/middleware.go`,
-  `api/internal/authztest/`, and their call sites in `api/service/`, `api/httpapi/`, `api/entity/`.
+  `api/internal/authztest/`, and their call sites in `api/service/`, `api/httpapi/`, `api/entity/`;
+  `api/apiresp/` (the action-required writer and `WriteError`).
 
 ## Outputs
 
@@ -34,5 +38,8 @@ so that every later implementer, in every project, reads the resolved text.
   user-owned person record and the owner-wide personal-party grant, the commit-first personal party,
   liveness in the authentication middleware, `login_handoff`, the 14 re-keyed foreign keys, and the
   pseudonymous relay subject.
-- `AGENTS.md` `opctx/` and `authz/` rows current.
+- `apiresp.ActionRequired` and `*apiresp.ActionRequiredError`, rendered by `WriteError` as the
+  action-required envelope with the code's bound status, with unit tests (task
+  `004-apiresp-action-required-error`, ordered before the phase-closing task 003).
+- `AGENTS.md` `opctx/`, `authz/` and `apiresp/` rows current.
 - mod-core building, unit-tested and lint-clean.

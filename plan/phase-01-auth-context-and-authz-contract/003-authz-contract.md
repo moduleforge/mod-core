@@ -10,7 +10,9 @@ authorizer, the `authztest` stand-ins, decorators) codes against: the documented
 and an anonymous-aware 401 gate. Suggested role: `developer-go` (with `architect-backend` for the
 contract documentation). No standard skill covers it.
 
-Depends on task 002 (`opctx.AuthContext` must exist). Later phases call `AuthorizeTypeIn` from
+Depends on task 002 (`opctx.AuthContext` must exist) and on task 004
+(`004-apiresp-action-required-error`), which is ordered before this task so that this task closes
+the phase and its validation covers both. Later phases call `AuthorizeTypeIn` from
 service create paths; the generator arms that implement owned scope and the own arm in SQL are
 phase 3 (`access-function-generator`), not this task.
 
@@ -21,8 +23,12 @@ phase 3 (`access-function-generator`), not this task.
    implementation evaluates, in order: the wildcard arm (operator actors only), entity and
    type-entity grants (scope `entity`), owned-scope grants, and the own arm
    (`owner_id = profile_own_subject(actor)` and the operation's `ownership_confers`); `impersonate`
-   is never conferred by ownership. Remove all sudo and `assume` wording from the package. Keep
-   `TypeAuthorizer` / `AuthorizeType` unchanged in behavior.
+   is never conferred by ownership. Also document that a conforming implementation trusts the
+   installed `AuthContext` and applies only the operation-level assurance gate (decision D23), and
+   returns an assurance refusal as the shared action-required error built with
+   `apiresp.ActionRequired` (API surface 7.9, decision D29) so that `WriteError` renders it as an
+   action. Remove all sudo and `assume` wording from the package. Keep `TypeAuthorizer` /
+   `AuthorizeType` unchanged in behavior.
 2. **`OwnerScopedTypeAuthorizer` and `AuthorizeTypeIn`**, exactly as fixed in section 7.2 of
    [the API surface](../notes/mod-core-api-surface.md):
    - `type OwnerScopedTypeAuthorizer interface { AuthorizeTypeIn(ctx, operation string, typeID int64, ownerID int64) error }`.
@@ -90,6 +96,7 @@ architectural_impact: true
 
 - Task 002 has landed: `opctx.AuthContext`, `opctx.ProfileID` and `opctx.Auth` exist, and
   `RequireAuthenticated` already reads `opctx.ProfileID`.
+- Task 004 has landed: `apiresp.ActionRequired` and `*apiresp.ActionRequiredError` exist.
 - The production `Authorizer` and its `AuthorizeTypeIn` live in mod-users; mod-core only defines
   the contract and the helper.
 
@@ -97,7 +104,8 @@ architectural_impact: true
 
 - [Mod-core API surface](../notes/mod-core-api-surface.md), sections 7.1 and 7.2 — the binding
   `opctx` and `authz` contract.
-- [Decisions and resolutions](../notes/decisions-and-resolutions.md), D7, D8, D16 and D18.
+- [Decisions and resolutions](../notes/decisions-and-resolutions.md), D7, D8, D16, D18, D23 and
+  D29.
 - [Work packages](../notes/work-packages.md), package 3 of this phase.
 - `docs/architecture/identity-model.md`, "Authorization engine" and "Impersonation".
 - `docs/architecture/type-level-authorization.md` and

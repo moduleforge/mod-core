@@ -36,7 +36,7 @@ between projects.
 
 ## Hard merge deadlines
 
-These are the cross-project deadlines the plans recorded, numbered O1 to O15 so they do not clash
+These are the cross-project deadlines the plans recorded, numbered O1 to O16 so they do not clash
 with the decision IDs in [decisions and resolutions](./decisions-and-resolutions.md). "Before X
 closes" means the phase may start, but its phase gate (and so its last merge) waits for the named
 work.
@@ -57,7 +57,8 @@ work.
 | O12 | mod-users 6 to 8, mod-authz 12 to 14 and mod-audit 20 merge before app-mfmanager 80 starts. | mfmanager E1 | Nearly every `api/` package compiles against symbols those phases add or remove. |
 | O13 | mod-users 9 and mod-core 2 merge before app-mfmanager 81 starts. | mfmanager E3 | The GUI composes users-gui's phase 9 components and core-gui's per-tab api-client. |
 | O14 | mod-users 8 merges before mod-authz 16, mod-audit 22 and mod-workflows 52 start; mod-authz 13 merges before mod-workflows 52 starts. | authz H7; audit E6; workflows H4 | Their stand-in re-checks and the op-vocabulary sweep need mod-users' merged engine and session emitters. |
-| O15 | Every participant's final phase (users 11, authz 16, audit 22, tokens 33, billing 43, workflows 52, tasks 62, repos 73, mfmanager 84) merges before mod-core 5 starts; so does mod-core 4. | every plan; core phase 5 | mod-core's coordinating scan checks each participant's drift-scan task and consumes the reports; task 003 closes `ygkL` and `rHzV`. |
+| O15 | Every participant's final phase (users 11, authz 16, audit 22, tokens 33, billing 43, workflows 52, tasks 62, repos 73, mfmanager 84) merges before mod-core 5 starts; so does mod-core 4. | every plan; core phase 5 | mod-core's coordinating scan checks each participant's drift-scan task and consumes the reports; task 003 closes `ygkL`, `rHzV` and `Uure`. |
+| O16 | mod-core 1 task `004-apiresp-action-required-error` merges before mod-users 6 tasks `005-sessions-and-auth-routes` and `007-self-service-and-principals` start, and before mod-authz 14 starts (its step-up work in task `002-scoped-grant-service-and-http`). O1 already implies it, because the task is in mod-core phase 1; it is listed so consuming tasks can cite it. | core decision D29 (followup `Uure`); users U-X13, U8, U14; authz A20 | mod-users' step-up refusals and mod-authz's `ErrStepUpRequired` are built with `apiresp.ActionRequired`, which `WriteError` renders as the `users.step_up_required` action. mod-users 8's engine assurance gate uses it too. |
 
 Soft constraints (recommended, not blocking):
 
@@ -78,8 +79,8 @@ that stage and with any earlier item still in progress, subject to the deadlines
 
 | Stage | Runs | Starts when |
 |---|---|---|
-| 0 | Manager pre-work: [sibling links repointed](#sibling-link-repointing) and the [concurrent plans](#external-sequencing) ordered. | Before any task. |
-| 1 | **mod-core 1 → 2 → 3** (sequential). | Immediately. |
+| 0 | Manager pre-work: [sibling links repointed](#sibling-link-repointing) and the [concurrent plans](#external-sequencing) ordered (mod-workflows `assignee-display-name` merged before mod-workflows 50, or deferred). | Before any task. |
+| 1 | **mod-core 1 → 2 → 3** (sequential). Phase 1 includes task `004-apiresp-action-required-error` (O16). | Immediately. |
 | 2 | mod-core 4; **mod-authz 12**; **mod-audit 20**; mod-users 6 (start); mod-workflows 50. | mod-core 3 merged. |
 | 3 | **mod-authz 13** (after 12); mod-audit 21 (after 20); mod-workflows 51 (after 50). mod-users 6 continues. | Per item. |
 | 4 | **mod-authz 14** (after 13), with tasks 002 and 004 first so O5 is met early; mod-users 6 closes once mod-authz 12, 13 and mod-audit 20 have merged; mod-billing 40 (after mod-users 6 and mod-authz 13); mod-tasks 60 (recommended after mod-authz 14). | Per item. |
@@ -164,12 +165,33 @@ depends on:
 
 | Item | Required order | Source |
 |---|---|---|
-| mod-authz plan `owned-groups-member-filter` | Run its phase 1 (member filtering) before mod-authz 12, pull it into this plan's branch, and drop its phase 2 as subsumed by mod-authz A14. | authz risk 2 |
-| mod-workflows plan `assignee-display-name` | Before mod-workflows 50, or after this plan closes; never interleaved. | workflows H5 |
-| mod-workflows plan `failure-kind-payload-size` | Independent (no file overlap). | workflows risk 2 |
-| app-mfmanager plans `group-revoke-ancestry` and `mfmanager-conformance` | Merge both before app-mfmanager 80 starts. | mfmanager E2 |
+| mod-authz plan `owned-groups-member-filter` | This identity plan runs first. `owned-groups-member-filter` does **not** run before mod-authz 12; its phase 2 is subsumed by mod-authz A14. After this plan merges, that plan is revisited and re-planned from scratch: its phase-1 member filtering is re-evaluated against the new profile-only actor-group model. | authz risk 2; owner decision (replaces the earlier "run its phase 1 before mod-authz 12") |
+| mod-workflows plan `failure-kind-payload-size` | Independent; may run at any time. | workflows risk 2 |
+| mod-workflows plan `assignee-display-name` | Run and merge it **before** mod-workflows 50 starts: it is small and narrower than the identity rewrite of the same code. If it has not started when mod-workflows 50 is due, defer it and re-plan it after this plan closes. Never interleave it with mod-workflows 50 to 52. | workflows H5; owner decision |
+| app-mfmanager plans `group-revoke-ancestry` and `mfmanager-conformance` | Merge both before app-mfmanager 80 starts. They may run in parallel with the upstream phases (mod-core, mod-users, mod-authz, mod-audit) meanwhile. | mfmanager E2; owner decision |
+| app-mfmanager plans `mfmanager-postgres-disk` and `seccomp-ioctl-mask-fix` | Not assessed by the participant planners. Treat both as independent, unless an inspection at the start of app-mfmanager 80 shows overlap with the packages app-mfmanager's identity plan lists. Read-only look on 2026-10-18 (below the table). | owner decision; mod-core read-only inspection |
 | mod-audit op vocabulary (mod-audit API surface 2.2) | Must reach mod-users 6 task `005-sessions-and-auth-routes`, mod-users 8 task `003-impersonation-sessions` and every other emitting task before they run. mod-users' reconciliation pass writes it into its plan (U21, API surface 10.1), so the manager only confirms it is merged on mod-users' plan branch. | audit E4; users U21 |
 | mfgen (not federated) | Must compose mod-users' new manifest before mod-tokens 31 and mod-billing 41's `make test.compose`. | tokens E3 |
+
+What the 2026-10-18 read-only look at the two unassessed app-mfmanager plans found (their plan
+worktrees under `/Users/zane/playground/moduleforge/app-mfmanager/worktrees/plan/`):
+
+- **`seccomp-ioctl-mask-fix`**: all five tasks are done on its plan branch (phase 1 and two
+  remediation rounds); it had not been closed out to `main`. It touches
+  `api/engine/seccomp_app_container_profile.json`, `api/engine/seccomp.go`, the seccomp unit and
+  integration tests, and `docs/architecture/app-storage-and-host-ports.md`. app-mfmanager 80 tasks
+  003, 005 and 008 edit other files in the same `api/engine` package (deployment authorization,
+  `aws_env.go` and the other provider environments, the session secret). There is no named-file
+  overlap, so a merge conflict is unlikely. Close it out before app-mfmanager 80 if convenient.
+- **`mfmanager-postgres-disk`**: not started. Its own hard precondition is that the
+  `platform-app-capabilities` plan is merged to `main`. It touches infrastructure only:
+  `deploy/aws/tofu/*`, `deploy/aws/cloud-init/*`, `deploy/aws/scripts/fetch-secrets.sh`,
+  `deploy/aws/README.md` and `deploy/prod/` (`docker-compose*.yml`, `README.md`). No `api/` package
+  overlaps. Possible textual overlap: app-mfmanager 80 task `009-recompose-manifests-and-server`
+  edits `deploy/local/*`, `deploy/prod/*` and the cloud provider environment templates (removing
+  `JWT_ALG`, `AUTH_ADMIN_ROLE` and `AUTH_REQUIRE_STEP_UP`, adding `JWT_SIGNING_KEY`), and phase 83
+  edits `deploy/README.md`. If both plans are active when app-mfmanager 80 task 009 starts,
+  check `deploy/prod/` and the secret-fetching script for conflicts at that point.
 
 ## Contradictions and near-cycles
 
@@ -199,25 +221,32 @@ those edits; the manager confirms they are committed before relying on them.
 | C4 | mod-users' committed API surface section 10 says seats are created with `ProfileService.InviteInTx`. mod-billing B9 needs a trusted `ProfileService.AdmitInTx` and makes it a hard prerequisite of mod-billing 41 (O8). | mod-users §10; mod-billing B9, E2, risk 1 | Add `AdmitInTx` to mod-users phase 7. mod-users' reconciliation pass does this as new task `007-trusted-profile-admission` (U22), which merges before mod-users 7 closes, so O8 needs no fallback. |
 | C5 | mod-tokens' decisions note says "the manager is adding" a transaction-scoped `usersservice.ReadPrincipalSummaries` to mod-users phase 6, but mod-users' committed plan had no task for it. | mod-tokens T16, flag 1; mod-users plan | Add it to mod-users 6, with `DirectoryService.PrincipalSummaries` delegating to it. mod-users' reconciliation pass folds it into task `007-self-service-and-principals` (U23), so mod-tokens 30 takes its primary path; the T16 fallback remains only if it is absent when mod-tokens 30 task 002 starts. |
 | C6 | app-mfmanager M8 needs a trusted OIDC-link helper. mod-users' committed plan had none. | mfmanager M8, risk 5 | Add it to mod-users 6. mod-users' reconciliation pass adds `CredentialService.LinkOIDCInTx` to task `004-users-identifiers-credentials-challenges` (U24), so app-mfmanager 80 task 006 needs no `usersdb` fallback. |
-| C7 | The ADR counts "13" mod-billing and mod-tokens foreign keys. mod-tokens counts six of its own, mod-billing eight, so the total is 14. mod-billing's decisions note also says mod-tokens owns "the other five". | ADR; mod-tokens flag 3; mod-billing "What actually changes" | 14 is correct (6 + 8, each confirmed against code by its owner). mod-core's ADR task corrects the ADR and the mapping note. mod-billing's stray "five" should be corrected in its own docs (manager to relay to mod-billing 42 or 43). |
+| C7 | The ADR counts "13" mod-billing and mod-tokens foreign keys. mod-tokens counts six of its own, mod-billing eight, so the total is 14. mod-billing's decisions note also says mod-tokens owns "the other five". | ADR; mod-tokens flag 3; mod-billing "What actually changes" | 14 is correct (6 + 8, each confirmed against code by its owner); mod-tokens owns six, not five. mod-core's ADR task corrects the ADR and the mapping note. The stray "five" is being fixed in the mod-billing plan itself, so no relay to mod-billing 42 or 43 is needed. |
 | C8 | ADR sentences that other plans' binding decisions contradict: the self-owned person in resolution (b) (mod-users U1); "`manage` on that party's profiles" (U2 widens it to `target_type_id` NULL); liveness and the party `min_acr` inside the authorization prelude (U5: once per request in the authentication middleware); the `auth_challenges` kinds (U7 adds `login_handoff`); "the rest re-key to the principal" (mod-tokens T1 and mod-billing B15: actor columns re-key to profiles); the mod-tokens relay `sub` = principal uuid (T9: the pseudonymous subject stays). | ADR; mod-users; mod-tokens; mod-billing | All are aligned in the ADR by mod-core phase 1 task `001-record-adr-resolved-decisions`, before any participant codes against the ADR, and recorded as decisions D21 to D26 in [decisions and resolutions](./decisions-and-resolutions.md). |
-| C9 | mod-authz A20, mod-repos R11 and mod-workflows risk 5 render step-up refusals as the action `users.step_up_required` (409). mod-core's `apiresp` has no generic action-required error, so a step-up refusal raised by the engine inside another module's service reaches clients as a plain 409, 403 or 500. No plan builds the shared error. mod-core followup `Uure` records it. | mod-authz A20, risk 4; mod-repos R11; mod-workflows risk 5 | Not a blocker: each module renders its own errors, and fail-closed behaviour holds. Recommendation: keep `Uure` open and out of this plan's scope. The alternative is to fold it into mod-core phase 1 task `003-authz-contract` before stage 2, which would let mod-authz and mod-repos adopt it. Manager decision; mod-core's plan is unchanged. |
-| C10 | `core_is_operator_profile` returns true for the anonymous system actor's profile. mod-authz A11 excludes it explicitly in its triggers. mod-core followup `O75M` asks mod-core to exclude it in the function. | mod-authz A11, risk 5; mod-core API surface 4 | Compatible as planned, because mod-authz's explicit check runs first. Recommendation: keep `O75M` open, or fold it into mod-core phase 2 task `001-rewrite-baseline-schema`. The function is new in this plan, so the change costs one condition and breaks no consumer. Manager decision; the API surface note is unchanged. |
+| C9 | mod-authz A20, mod-repos R11 and mod-workflows risk 5 render step-up refusals as the action `users.step_up_required` (409). mod-core's `apiresp` had no generic action-required error, so a step-up refusal raised by the engine inside another module's service would reach clients as a plain 409, 403 or 500. mod-core followup `Uure` records it. | mod-authz A20, risk 4; mod-repos R11; mod-workflows risk 5; mod-users U8, U14, U-X13 | **Resolved: folded into the plan** (owner decision; core decision D29). New mod-core phase 1 task `004-apiresp-action-required-error`, ordered before the phase-closing task `003-authz-contract`, adds `apiresp.ActionRequired` and `*apiresp.ActionRequiredError`, which `WriteError` renders as the action envelope (API surface 7.9). mod-authz 14 builds `ErrStepUpRequired` with it in place of its own rendering, and mod-users 6 and 8 return it for every step-up refusal (deadline O16). mod-core 5 task 003 closes `Uure`. Residual risk for mod-users: its engine runs the assurance gate before the grant arms (mod-users API surface 6.2), so an actor with a stale session but no grant gets the 409 step-up action for an existing target, while `entity.AuthorizeResolve` answers 403 for a missing one. That is an existence signal. It existed before as a plain 409 as well. mod-users can close it by evaluating the gate only after an arm permits; mod-core's `AuthorizeResolve` is unchanged. |
+| C10 | `core_is_operator_profile` returns true for the anonymous system actor's profile. mod-authz A11 excludes it explicitly in its triggers. mod-core followup `O75M` asks mod-core to exclude it in the function. | mod-authz A11, risk 5; mod-core API surface 4 | Compatible as planned, because mod-authz's explicit check runs first. **Decided: `O75M` stays an open followup, not in this plan** (owner decision). The API surface note is unchanged; mod-core 5 task 003 reports it as still open. |
 | C11 | mod-repos H2 leaves "mod-tasks' schema/contract phase" for the manager to confirm. | mod-repos H2 | It is mod-tasks 60, which holds both the schema (task 001) and the contract (task 002) (O11). |
 | C12 | mod-core's field-crypto key rotation emits audit op `rotate`, which mod-audit's `op` CHECK rejects under the `propagate` policy (mod-audit followup `DUf7`). No plan changes either side. | mod-audit 22 task 002; mod-core | Pre-existing and outside the identity model. mod-audit 22's sweep reports it against `DUf7`. No ordering impact. |
-| C13 | mod-tokens' notes (R3, R4, T13) now consume mod-billing's context-keyed `IsTeamManager(ctx, db, team)` and `ListCurrentSeatHolders(ctx, db, team) ([]SeatHolder, error)` (mod-billing B8). mod-billing B28 additionally adds profile-keyed `IsDerivedManager` and `ListCurrentSeatHoldersFor` for mod-tokens, and assumes the Authorizer can evaluate a grant for an explicit profile. | mod-tokens T13, R3, R4; mod-billing B8, B28 | Both plans were being edited when this note was written. Recommendation: since mod-tokens no longer calls them, drop B28's extra forms, and with them B28's halt-on-assumption risk in mod-billing 41 task 004. Otherwise keep them unused. Either way, mod-billing 41 must merge with the names mod-tokens 30's compile-time assertions use. |
+| C13 | mod-tokens' notes (R3, R4, T13) consume mod-billing's context-keyed `IsTeamManager(ctx, db, team)` and `ListCurrentSeatHolders(ctx, db, team) ([]SeatHolder, error)` (mod-billing B8). mod-billing B28 additionally added profile-keyed `IsDerivedManager` and `ListCurrentSeatHoldersFor` for mod-tokens, and assumed the Authorizer can evaluate a grant for an explicit profile. | mod-tokens T13, R3, R4; mod-billing B8, B28 | **Resolved: B28's profile-keyed forms are dropped** (owner decision), and with them B28's halt-on-assumption risk in mod-billing 41 task 004. mod-tokens uses the context-keyed `IsTeamManager` and `ListCurrentSeatHolders`; mod-billing 41 must merge with exactly those names, which mod-tokens 30's compile-time assertions use. |
 
-## Requests awaiting a manager decision
+## Manager decisions
 
-These come from the rows above. None changes the order, provided mod-users' reconciliation edits
-(C4 to C6) are committed:
+The owner's review of this plan settled these requests:
 
-1. Confirm that mod-users' reconciliation edits (U21 to U28, task `007-trusted-profile-admission`)
-   are committed on its plan branch. If they are not, O8 waits on a decision about `AdmitInTx`
-   (C4), and mod-tokens 30 and app-mfmanager 80 fall back as C5 and C6 describe.
-2. mod-users' open question: whether to offer a committed `EnsurePersonalParty` variant (C3).
-   mod-users recommends no.
-3. Whether `Uure` (C9) and `O75M` (C10) are folded into mod-core's phases 1 and 2. This note
-   recommends leaving `Uure` open. `O75M` is cheap to fold.
-4. mod-billing B28's redundant profile-keyed forms (C13).
-5. Relaying the "other five" wording fix to mod-billing (C7).
+1. **mod-billing B6, commit-first personal party (C3): accepted.** `EnsurePersonalParty` commits in
+   its own transaction before the purchase is authorized (D22). No committed variant
+   (`EnsurePersonalPartyCommitted`) was requested; mod-users recommends none.
+2. **mod-repos SSH refusals: accepted.** mod-repos R14 (a key not authorized for the owning party
+   stays inside the uniform SSH refusal, logged at debug level only) and R15 (no anonymous fallback
+   on SSH, even for public fetches) stand as planned.
+3. **Per-module SQLSTATE ranges: accepted** (D27).
+4. **`Uure` folded in (C9)**, as mod-core phase 1 task `004-apiresp-action-required-error` (D29,
+   O16).
+5. **`O75M` left open (C10)**, outside this plan.
+6. **mod-billing B28's profile-keyed forms dropped (C13).**
+7. **The "other five" wording (C7)** is being fixed in the mod-billing plan.
+
+Still open: confirm that mod-users' reconciliation edits (U21 to U28, task
+`007-trusted-profile-admission`) are committed on its plan branch. If they are not, O8 waits on a
+decision about `AdmitInTx` (C4), and mod-tokens 30 and app-mfmanager 80 fall back as C5 and C6
+describe.

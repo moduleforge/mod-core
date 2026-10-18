@@ -262,7 +262,9 @@ func WithSystemActor(ctx context.Context, principalID, profileID int64) context.
   and profile availability (including the party `min_acr`) are checked once per request by the
   host's authentication middleware (mod-users U5), and `Authorize` itself applies only the
   operation-level assurance gate (`op.min_acr`, `op.max_auth_age`), and only for contexts that carry
-  a `SessionID` or `CredentialID` (mod-users U14; decision D23).
+  a `SessionID` or `CredentialID` (mod-users U14; decision D23). An assurance-gate refusal is
+  returned as the shared `apiresp` action-required error (7.9), so `WriteError` renders it as an
+  action wherever it surfaces.
 - `TypeAuthorizer` / `AuthorizeType` unchanged.
 - **New** optional capability and helper:
 
@@ -376,6 +378,39 @@ func ResolveOwnershipSubject(ctx context.Context, q coredb.Querier) (*int64, err
 storage becomes per-tab (`sessionStorage`) and requests are sent with `credentials: 'omit'`; the
 API accepts only `Authorization: Bearer` (resolution (c)).
 
+### 7.9 `apiresp` (new action-required error; phase 1 task `004-apiresp-action-required-error`)
+
+The existing action-required writer stays as it is: `ActionCode{Code string; Status int}`,
+`ActionBody`, `ActionEnvelope` and
+`WriteActionRequired(w, r, action ActionCode, message, path string, data any)`. Added (decision D29,
+followup `Uure`):
+
+```go
+type ActionRequiredError struct{ /* unexported: action ActionCode; message, path string; data any */ }
+// ActionRequired builds the error. It panics when path is not application-relative
+// (the same open-redirect guard as WriteActionRequired).
+func ActionRequired(action ActionCode, message, path string, data any) error
+func (e *ActionRequiredError) Error() string      // "action required: <code>"; never sent to clients
+func (e *ActionRequiredError) Unwrap() error      // ErrConflict for a 409 action, ErrForbidden for 403, nil otherwise
+func (e *ActionRequiredError) Action() ActionCode
+```
+
+- `WriteError` checks `errors.As` against `*ActionRequiredError` before its sentinel mapping. On a match
+  it writes the `action` envelope through `WriteActionRequired` with `action.Status` verbatim (403,
+  409 or 503), never the `error` envelope. Wrapping with `%w` does not break the match.
+- The value is immutable, so a module may hold it in a package-level `var` and match it with
+  `errors.Is` by identity, or match the type with `errors.As`.
+- Action codes stay per-module; mod-core registers none. The step-up action is mod-users'
+  `users.step_up_required` (409, path `/step-up`).
+- **mod-authz** declares `ErrStepUpRequired = apiresp.ActionRequired(apiresp.ActionCode{Code:
+  "users.step_up_required", Status: http.StatusConflict}, <message>, "/step-up", nil)` in place of
+  its `fmt.Errorf("%w: ...", apiresp.ErrConflict)` value and its handler-local rendering.
+  `errors.Is(err, apiresp.ErrConflict)` still holds through `Unwrap`.
+- **mod-users** returns or wraps it for every step-up refusal: the engine's assurance gate
+  (`op.min_acr`, `op.max_auth_age`; U14) and self-service changes past
+  `AUTH_SELF_SERVICE_MAX_AUTH_AGE` (U8), built from its `useraction.StepUpRequired` code.
+- A conforming `Authorizer` (7.2) returns an assurance-gate refusal as this error.
+
 ## 8. Notes for specific consumers
 
 - **mod-users:** owns `users` (with `person_id`, `managing_party_id`, `is_guest`,
@@ -390,7 +425,8 @@ API accepts only `Authorization: Bearer` (resolution (c)).
   stands.
 - **mod-authz:** `grants` columns in 7.3, actor and member triggers use `is_profile`, the
   wildcard/type-entity grant trigger uses `core_is_operator_profile` plus its own group case, and the
-  operation-implication invariant in 7.3.
+  operation-implication invariant in 7.3. Its step-up error is built with
+  `apiresp.ActionRequired` (7.9).
 - **app-mfmanager:** the managed-mode shadow generator (`api/pgownership/entitywrite.go`) must
   shadow the new three-argument `core_create_entity` and drop `core_create_entity_with_owner`; the
   access-function rewriter (`accessfuncs.go`) must track the new canonical relation and function

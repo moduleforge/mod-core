@@ -1,13 +1,15 @@
-# Close Superseded Followups ygkL and rHzV
+# Close Superseded Followups ygkL, rHzV and Uure
 
 > **Ephemeral plan document.** This file is ephemeral and will be removed after the implementation is complete. Project documents must be updated or created to capture the context and information contained herein. Link only from other plan documents; do not link to this document from non-plan documents.
 
 ## Purpose and scope
 
-mod-core's `plan/followups.yaml` holds two followups that this plan supersedes:
+mod-core's `plan/followups.yaml` holds three followups that this plan supersedes:
 
 - `ygkL`: service account versus natural person handling.
 - `rHzV`: the per-operation ownership arm.
+- `Uure`: the shared `apiresp` action-required error for step-up refusals, folded into phase 1 at
+  the owner's plan review (decision D29, execution-order contradiction C9).
 
 This task checks that the work resolving them has merged. It then produces the exact
 `followups_remove` and `followups_reconcile` calls that close them. The task changes no code or
@@ -30,22 +32,35 @@ The task depends on tasks 001 and 002. Run it after both.
 
 1. **Verify the resolving work.** For each item below, cite evidence: the merged commit or branch,
    and file:line in that project's plan branch or main checkout.
-   - **mod-core**, which resolves `ygkL` and its part of `rHzV`:
+   - **mod-core**, which resolves `ygkL`, its part of `rHzV`, and `Uure`:
      - The owner-domain trigger (SQLSTATE `MF003`) is in `model/migrations/0001_baseline.sql`.
        It rejects a service account owned by NULL or by itself.
      - Service accounts are `principal` children with `app_id`, not legal entities.
      - The generator's per-operation own arm, restricted to users' personal profiles and testing
        `ownership_confers`, is in `api/authz/setup/grant_table.go`.
-     - Both are merged into the `plan/identity-model-impl` branch.
+     - `apiresp.ActionRequired` and `*apiresp.ActionRequiredError` are in
+       `api/apiresp/action_error.go`, and `WriteError` in `api/apiresp/writer.go` renders an
+       `ActionRequiredError` as the action envelope before its sentinel mapping, with tests in
+       `api/apiresp/action_error_test.go`. This resolves `Uure`.
+     - All three are merged into the `plan/identity-model-impl` branch.
    - **mod-authz**: `authz_operations.ownership_confers` exists. The invariant "an operation
      implying a non-conferring operation is non-conferring" is enforced (`MF503`). `impersonate` is
      non-conferring. Use the `rHzV` evidence row that mod-authz phase 16 task
      `003-reconcile-superseded-followups` produced (task 002 of this phase collects it). Re-check
      its file and test names against mod-authz's merged plan branch rather than trusting the row.
+   - **mod-authz**, for `Uure`: `ErrStepUpRequired` is built with `apiresp.ActionRequired` (action
+     `users.step_up_required`, 409), and its grant handlers no longer render the step-up action
+     themselves. Cite mod-authz phase 14 (`api/service` errors and `api/httpapi/grants.go`).
    - **mod-users**: the single-row own arm in its production `Authorizer` is op-aware through
      `ownership_confers`, so `checkGrantOrOwn` is no longer op-agnostic. A `users` row denotes a
      human user only; service accounts are not users. Cite mod-users phase 8 task
      `001-rewrite-authorization-engine` and its tests (task `002-authorization-engine-tests`).
+     For `Uure`: its assurance gate (U14) and self-service step-up refusals (U8) return or wrap the
+     shared error (mod-users phase 6 task `005-sessions-and-auth-routes`, phase 8 task
+     `001-rewrite-authorization-engine`).
+   - If mod-authz or mod-users still renders the step-up action locally instead of through the
+     shared error, `Uure`'s mod-core part is still resolved. Report the consumer gap against the
+     owning project (requirement 4) rather than withholding the removal.
    - **Remaining `ygkL` questions:**
      - The SSH-key registration case: the owner manages a service account's credentials through the
        `credentials` operation, which the own arm confers. Cite the ADR's "Machine principals"
@@ -60,6 +75,8 @@ The task depends on tasks 001 and 002. Run it after both.
      owner-domain trigger and the service-account placement).
    - `rHzV`: `phase-03-access-function-generator/002-generator-scope-aware-arms.md` (the generator's
      own arm).
+   - `Uure`: `phase-01-auth-context-and-authz-contract/004-apiresp-action-required-error.md` (the
+     shared action-required error).
    If the fix landed in a different task, use that task's path and say why. If no single task
    document can be identified, use the plan branch `plan/identity-model-impl` and say why. A branch
    reference is never re-pinned, so it is the fallback, not the default.
@@ -73,7 +90,8 @@ The task depends on tasks 001 and 002. Run it after both.
    ```text
    mcp__flow-mcp__followups_remove({project_root: "/Users/zane/playground/moduleforge/mod-core", id: "ygkL", resolved_by: "plan/phase-02-identity-schema-and-entity-services/001-rewrite-baseline-schema.md", plan_slug: "identity-model-impl", reason: "<one line, at most 500 characters: owner-domain trigger MF003 and service_account under principal, with file:line>"})
    mcp__flow-mcp__followups_remove({project_root: "/Users/zane/playground/moduleforge/mod-core", id: "rHzV", resolved_by: "plan/phase-03-access-function-generator/002-generator-scope-aware-arms.md", plan_slug: "identity-model-impl", reason: "<one line, at most 500 characters: generator own arm on ownership_confers, plus the mod-authz MF503 invariant and the mod-users op-aware own arm, with file:line>"})
-   mcp__flow-mcp__followups_reconcile({project_root: "/Users/zane/playground/moduleforge/mod-core", ids: ["ygkL", "rHzV"]})
+   mcp__flow-mcp__followups_remove({project_root: "/Users/zane/playground/moduleforge/mod-core", id: "Uure", resolved_by: "plan/phase-01-auth-context-and-authz-contract/004-apiresp-action-required-error.md", plan_slug: "identity-model-impl", reason: "<one line, at most 500 characters: apiresp.ActionRequired / ActionRequiredError rendered by WriteError, plus mod-authz ErrStepUpRequired and mod-users step-up refusals built on it, with file:line>"})
+   mcp__flow-mcp__followups_reconcile({project_root: "/Users/zane/playground/moduleforge/mod-core", ids: ["ygkL", "rHzV", "Uure"]})
    ```
 
    Replace each `resolved_by` with the path found in requirement 2 if it differs.
@@ -91,9 +109,9 @@ The task depends on tasks 001 and 002. Run it after both.
    title of at most 45 characters, tags, text). Removing only the item whose resolution is verified
    is acceptable.
 5. **Report the other identity-related mod-core followups; propose no removal.**
-   - `Uure` (`apiresp` action-required error for step-up) and `O75M` (`core_is_operator_profile`
-     counts the anonymous profile) are not resolved by this plan, unless the manager folded them in
-     (execution-order contradictions C9 and C10). Say which, with evidence if folded.
+   - `O75M` (`core_is_operator_profile` counts the anonymous profile) is not resolved by this plan:
+     the owner left it open (execution-order contradiction C10). Confirm it is still open and that
+     mod-authz's explicit exclusion (A11) is in place. (`Uure` is closed by requirement 3.)
    - These open followups name components this plan renamed or removed: `h416` and `C6w8`
      (corporations), `3T6R` (the corporation route), `ldm9` (`opctx.ActorEntityID`, corporations),
      `vLTf` (the instance arm wording) and `ogPn` (the Authorizer implementer list). For each one
@@ -104,9 +122,9 @@ The task depends on tasks 001 and 002. Run it after both.
 ## Validation
 
 - The report has a cited evidence line for each resolving component in requirement 1.
-- The report names, for each of `ygkL` and `rHzV`, the resolving task document with its `done`
+- The report names, for each of `ygkL`, `rHzV` and `Uure`, the resolving task document with its `done`
   state and commit list, or the stated reason for the branch fallback.
-- The report has the three calls verbatim, with `resolved_by`, `plan_slug` and a completed
+- The report has the four calls verbatim, with `resolved_by`, `plan_slug` and a completed
   `reason` (at most 500 characters, one line), or a stated reason why one of them is withheld.
 - The report covers every followup named in requirement 5.
 - `git status` in the task worktree shows no changes to `plan/followups.yaml` or to any other file.
@@ -115,7 +133,7 @@ The task depends on tasks 001 and 002. Run it after both.
 
 - Tasks 001 and 002 are complete, and every participant's last phase is done (task 002 confirmed
   this).
-- `ygkL` and `rHzV` are in mod-core's project-scope `plan/followups.yaml`, not in a plan findings
+- `ygkL`, `rHzV` and `Uure` are in mod-core's project-scope `plan/followups.yaml`, not in a plan findings
   store. They carry no `plan/slug:` tag, which is why the calls pass `plan_slug` explicitly instead
   of relying on auto-selection.
 - `followups_remove` accepts a task-document path with or without the `plan/` prefix.
@@ -127,7 +145,7 @@ The task depends on tasks 001 and 002. Run it after both.
 - `docs/architecture/identity-model.md`: its "Superseded followups" migration note and the "Machine
   principals" section.
 - [Migration note mapping](../notes/migration-note-mapping.md): the last row.
-- [Decisions and resolutions](../notes/decisions-and-resolutions.md): D2, D3, D6, D19.
+- [Decisions and resolutions](../notes/decisions-and-resolutions.md): D2, D3, D6, D19, D29.
 - [Execution order](../notes/execution-order.md): contradictions C9 and C10.
 - [The mod-core API surface](../notes/mod-core-api-surface.md): the owner domain and the generator
   own arm.

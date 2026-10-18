@@ -69,6 +69,15 @@ phase 5). None changes mod-core code or the API surface.
 | D27 | **SQLSTATE codes are allocated per module from its migration-number range**: mod-core `MF001` to `MF005` (`MF002` retired, never reused), mod-users `MF101` to `MF103`, mod-audit `MF401`, mod-authz `MF501` to `MF503`, mod-tasks `MF601`, mod-billing `MF901`. Modules whose migration range overlaps mod-core's mint no `MF` code and use standard codes: mod-repos raises `23514` (`check_violation`) for its container-owner triggers. mod-core's repository docs record this table (phase 4 task `002-review-repository-docs`). | Codes must not collide across composed schemas. mod-users U13, mod-authz A10, mod-audit D3, mod-tasks T11, mod-billing B26 and mod-repos R17 each chose their code on this rule. mod-core owns the lowest range and the existing convention, so its docs are the natural record. The shared standards are the long-term home (D28). |
 | D28 | **mod-core does not edit the `docs/mf-standards` submodule.** The shared standards' identity-model updates are tracked in docs-mf-standards followups `UFNq` (authorization design, entity typing, schema ownership, managed-app navigation, HTTP error precedence) and `HIaZ` (audit op vocabulary). Bumping mod-core's submodule pin afterwards is a separate change that needs the user's consent (mod-core followup `UfN7` sets the precedent). mod-core's scans exclude the submodule and report its state. | docs-mf-standards is its own repository, and every consuming repository pins a copy. Editing it from this plan would fork the standards. |
 
+### Decisions taken at the owner's plan review
+
+The owner accepted D22 (commit-first personal party, mod-billing B6) and D27 (per-module SQLSTATE
+ranges), and folded followup `Uure` into phase 1:
+
+| ID | Decision | Reason |
+|---|---|---|
+| D29 | **`apiresp` gains a shared action-required error**, `apiresp.ActionRequired(action, message, path, data) error` returning `*apiresp.ActionRequiredError`, which `WriteError` renders as the action envelope with the code's bound status (API surface 7.9). Its `Unwrap` returns `ErrConflict` for a 409 action and `ErrForbidden` for a 403 action. mod-authz builds `ErrStepUpRequired` with it, and mod-users returns it for every step-up refusal. Phase 1 task `004-apiresp-action-required-error` delivers it, and phase 5 task 003 closes `Uure`. | A step-up refusal raised by mod-users' engine inside another module's service otherwise reaches clients as a plain 409, 403 or 500, because only handlers that special-case it call `WriteActionRequired` (mod-authz A20 and risk 4, mod-repos R11, mod-workflows risk 5). The fields are unexported and the constructor applies the writer's path guard, so the open-redirect check runs where the error is built. `Unwrap` keeps the `errors.Is(err, apiresp.ErrConflict)` property mod-authz A20 relied on. |
+
 ## Components confirmed to belong to other projects
 
 Confirmed against the ADR and the code; mod-core does not plan them:
@@ -103,9 +112,9 @@ Confirmed against the ADR and the code; mod-core does not plan them:
   C10). Other participants requested `ProfileService.AdmitInTx` (mod-billing), a
   transaction-scoped principal read (mod-tokens) and a trusted OIDC-link helper (app-mfmanager) of
   mod-users. mod-users' reconciliation pass adds all three (its U22 to U24); those edits were
-  uncommitted when this was written. Two mod-core followups are not folded into this plan: the
-  shared `apiresp` action-required error (`Uure`) and excluding the anonymous profile from
-  `core_is_operator_profile` (`O75M`). Each needs a manager decision; none changes mod-core's
-  phases as planned.
+  uncommitted when this was written. Of the two mod-core followups the other plans raised, the
+  shared `apiresp` action-required error (`Uure`) is folded into phase 1 (D29). Excluding the
+  anonymous profile from `core_is_operator_profile` (`O75M`) stays an open followup outside this
+  plan; mod-authz's explicit check keeps it harmless.
 - **The doc-updates phase is registered among mod-core's phases**, before the final phase. A
   re-invocation of the planning procedure must not append a second, trailing doc-updates phase.

@@ -24,7 +24,10 @@ mod-audit, mod-tokens, mod-billing, mod-workflows, mod-tasks, mod-repos, app-mfm
 2. **Core Go API**: `opctx.AuthContext` replacing the actor and sudo accessors;
    `authz.AuthorizeTypeIn`; SQLSTATE helpers in `api/types`; entity types; an ownership-aware
    `service.CreateEntity`; organization, natural-person, service-account and system-actor services;
-   HTTP routes, OpenAPI, module manifest and GUI.
+   HTTP routes, OpenAPI, module manifest and GUI; and a shared `apiresp` action-required error
+   (`apiresp.ActionRequired`) that `WriteError` renders as the action envelope, so step-up
+   refusals reach clients as actions from any module (followup `Uure`, folded in at the owner's
+   review).
 3. **Access-function generator**: owned-scope grants with `include_subtypes`, and the
    per-operation own arm restricted to users' personal profiles (mod-core's share of followup
    `rHzV`).
@@ -32,7 +35,7 @@ mod-audit, mod-tokens, mod-billing, mod-workflows, mod-tasks, mod-repos, app-mfm
    docs, and the ADR's "Points to settle" section rewritten to the resolved decisions (with
    party-level `invite_only` removed).
 5. **Closure**: mod-core's slice of the documentation drift scan, a cross-project coordinating
-   scan, and the removal of followups `ygkL` and `rHzV` with `resolved_by` after merge.
+   scan, and the removal of followups `ygkL`, `rHzV` and `Uure` with `resolved_by` after merge.
 
 ### What must not change
 
@@ -60,7 +63,7 @@ mod-audit, mod-tokens, mod-billing, mod-workflows, mod-tasks, mod-repos, app-mfm
   the names it fixes, so the other participants' plans hold.
 - mod-core's docs describe the new model; the ADR's open points read as decisions.
 - Every row of [the migration note mapping](./notes/migration-note-mapping.md) is delivered by its
-  owning project, and `ygkL` and `rHzV` are closed.
+  owning project, and `ygkL`, `rHzV` and `Uure` are closed.
 
 ### Planning notes
 
@@ -68,7 +71,7 @@ mod-audit, mod-tokens, mod-billing, mod-workflows, mod-tasks, mod-repos, app-mfm
   participants (tables, triggers, functions, SQLSTATE codes, queries, Go packages, HTTP, GUI).
 - [Decisions and resolutions](./notes/decisions-and-resolutions.md): the adopted resolutions of the
   ADR's points to settle, decisions D1 to D20 with reasons, decisions D21 to D28 adopted from the
-  other participants' planning passes, components confirmed to belong to other projects, and
+  other participants' planning passes, decision D29 from the owner's review, components confirmed to belong to other projects, and
   coordination risks.
 - [Migration note mapping](./notes/migration-note-mapping.md): each ADR impact note mapped to its
   owner and mod-core phase.
@@ -95,6 +98,18 @@ links point at mod-core's plan worktree or the plan is merged. The
 [sibling-link repointing requirement](./notes/execution-order.md#sibling-link-repointing) states
 how every participant repoints them.
 
+**Concurrent plans.** Other plans active in participant repositories are ordered around this one,
+as the [external sequencing](./notes/execution-order.md#external-sequencing) table records. This
+identity plan runs first. mod-authz's `owned-groups-member-filter` does not run before mod-authz 12;
+its phase 2 is subsumed by mod-authz A14, and the plan is re-planned from scratch after this plan
+merges, against the profile-only actor-group model. mod-workflows' `failure-kind-payload-size` is
+independent. mod-workflows' `assignee-display-name` merges before mod-workflows 50 starts, or is
+deferred and re-planned afterwards. app-mfmanager's `group-revoke-ancestry` and
+`mfmanager-conformance` merge before app-mfmanager 80 and may run in parallel with the upstream
+phases. app-mfmanager's `mfmanager-postgres-disk` and `seccomp-ioctl-mask-fix` are treated as
+independent unless a check at the start of app-mfmanager 80 shows overlap; a read-only look found
+no `api/` file overlap, only possible textual overlap in `deploy/prod/`.
+
 The procedure's architectural-implications `doc-updates` phase is already registered as phase 4,
 before the final phase. A re-invocation of the planning procedure must add its
 `update-architecture-docs` task to that phase rather than registering a second, trailing
@@ -104,13 +119,15 @@ before the final phase. A re-invocation of the planning procedure must add its
 
 | # | Phase | Summary | Depends on |
 |---|---|---|---|
-| 1 | [Auth Context and Authorization Contract](./phases/auth-context-and-authz-contract.md) | `opctx.AuthContext`, `authz.AuthorizeTypeIn`, anonymous-aware 401 gate; the ADR's points to settle rewritten as decisions. Go-only. | none |
+| 1 | [Auth Context and Authorization Contract](./phases/auth-context-and-authz-contract.md) | `opctx.AuthContext`, `authz.AuthorizeTypeIn`, anonymous-aware 401 gate; the shared `apiresp` action-required error; the ADR's points to settle rewritten as decisions. Go-only. | none |
 | 2 | [Identity Schema and Entity Services](./phases/identity-schema-and-entity-services.md) | Baseline schema rewrite, queries, SQLSTATE helpers, entity types, services, HTTP, OpenAPI, manifest, GUI, and the DB- and service-level invariant tests. | 1 |
 | 3 | [Access Function Generator](./phases/access-function-generator.md) | Owned-scope and per-operation own arms in the generated list functions, with parity tests against stand-in grant tables. | 1, 2 |
 | 4 | [Documentation Updates](./phases/doc-updates.md) | Architecture docs (`entity-ownership.md` and others) and repository docs brought current. | 1 to 3 |
-| 5 | [Identity Final Coordination](./phases/identity-final-coordination.md) | mod-core drift-scan slice, cross-project coordinating scan, ADR marked implemented, `ygkL` and `rHzV` closed. | 4, and every other participant's final phase |
+| 5 | [Identity Final Coordination](./phases/identity-final-coordination.md) | mod-core drift-scan slice, cross-project coordinating scan, ADR marked implemented, `ygkL`, `rHzV` and `Uure` closed. | 4, and every other participant's final phase |
 
-Within phase 1, the ADR task is parallel with the code tasks. Within phase 2, the schema task comes
+Within phase 1, the ADR task (001) is parallel with the code tasks. The `apiresp` action-required
+error task (004) is independent of the others and is ordered before the phase-closing authz-contract
+task (003), which depends on tasks 002 and 004. Within phase 2, the schema task comes
 first and the queries task second; the service, organization, service-account and GUI work can then
 run in parallel; the invariant test suites close the phase. Phase 3 is sequential. Phase 4's two
 tasks are parallel. Phase 5's scans precede the followup closure. The
