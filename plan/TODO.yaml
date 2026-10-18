@@ -90,6 +90,16 @@ phases:
             branch: null
             commit: []
             merge: null
+        - number: 6
+          slug: manifest-and-gui
+          title: Manifest and GUI
+          path: phase-02-identity-schema-and-entity-services/006-manifest-and-gui.md
+          done: false
+          tier: sonnet-med
+          git:
+            branch: null
+            commit: []
+            merge: null
     - number: 3
       slug: access-function-generator
       title: Access Function Generator
