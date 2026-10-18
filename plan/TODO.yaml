@@ -54,6 +54,16 @@ phases:
             branch: null
             commit: []
             merge: null
+        - number: 2
+          slug: generator-scope-aware-arms
+          title: Generator Scope-Aware Arms
+          path: phase-03-access-function-generator/002-generator-scope-aware-arms.md
+          done: false
+          tier: opus-med
+          git:
+            branch: null
+            commit: []
+            merge: null
     - number: 4
       slug: doc-updates
       title: Documentation Updates
