@@ -110,6 +110,16 @@ phases:
             branch: null
             commit: []
             merge: null
+        - number: 8
+          slug: adapt-authorization-tests-to-new-schema
+          title: Adapt Authorization Tests to New Schema
+          path: phase-02-identity-schema-and-entity-services/008-adapt-authorization-tests-to-new-schema.md
+          done: false
+          tier: sonnet-med
+          git:
+            branch: null
+            commit: []
+            merge: null
     - number: 3
       slug: access-function-generator
       title: Access Function Generator
