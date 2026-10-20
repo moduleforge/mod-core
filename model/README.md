@@ -2,12 +2,24 @@
 
 Generic entity-identity foundation for the moduleforge platform. This module
 holds the goose versioned migrations and sqlc-generated Go queries for the
-base entity hierarchy: `entities`, `legal_entities`, `natural_persons`,
-`corporations`, `service_accounts`, and `apps`, together with the `types`
-registry in which every type is paired with an entity (`types.entity_id`; see
-[../docs/architecture/type-entities.md](../docs/architecture/type-entities.md)). It is extracted from mod-users so
-that any downstream module can depend on a stable, shared identity schema
-without pulling in mod-users application logic.
+base entity hierarchy and the identity model
+([../docs/architecture/identity-model.md](../docs/architecture/identity-model.md)):
+
+- `entities` (with the immutable `owner_id` and `created_by_profile_id`) and the `types` registry, in
+  which every type is paired with an entity (`types.entity_id`; see
+  [../docs/architecture/type-entities.md](../docs/architecture/type-entities.md));
+- parties: `legal_entities`, `natural_persons` and `organizations`;
+- principals: `principals`, `service_accounts` and `system_actors` (the `user` type is seeded here; its
+  `users` table belongs to mod-users);
+- `profiles`, the only authority subject, and `profile_policy_confirmations`;
+- `apps` and the singleton `platform_settings`.
+
+The baseline also enforces the database invariants (owner domain `MF003`, profile invariants `MF004`,
+platform settings `MF005`; `MF002` is retired), defines the SQL functions other modules call
+(`core_create_entity`, `core_ensure_system_actor`, `is_profile`, `profile_ownership_subject`,
+`profile_own_subject`, `core_is_operator_profile`, `core_claim_operator_party`) and seeds the
+`anonymous` system actor. It is extracted from mod-users so that any downstream module can depend on a
+stable, shared identity schema without pulling in mod-users application logic.
 
 See [../docs/mf-standards/architecture/db-considerations.md](../docs/mf-standards/architecture/db-considerations.md)
 for the rationale behind the Postgres + goose choices.
@@ -74,5 +86,7 @@ old versions as applied and skip the new baseline. Drop and recreate any develop
 applied the old chain, then let the migrations run again from empty. Do not try to roll it back with
 `goose down-to`; the old files and their Down sections no longer exist.
 
-The collapse also fixed the seeded `types.id` values (seeds 1-5, sentinel 6, `app` 7), so rows and foreign
-keys that refer to ids from an older database cannot be migrated forward either.
+The baseline was later rewritten in place, still pre-release, for the identity model; a database created
+from the earlier baseline must likewise be dropped and recreated. Seeded `types.id` values follow seed
+order and are not a contract: code and tests resolve types by slug, never by id. Rows and foreign keys
+that refer to ids from an older database cannot be migrated forward.
