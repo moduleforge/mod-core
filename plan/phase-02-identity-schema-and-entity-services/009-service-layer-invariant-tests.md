@@ -66,3 +66,11 @@ authorize with the stand-in authorizers in `api/internal/authztest`.
 - After the ownership-defaulting and explicit-owner tests.
 - After the service-account, natural-person and organization tests.
 - After the full phase gate is green.
+
+## Status
+
+- Outcome: succeeded (2026-10-20). No service defects found; no service code changed.
+- Added `api/service/identity_invariants_integration_test.go` and `api/httpapi/identity_invariants_integration_test.go` (both `//go:build integration`).
+- Requirement-to-test map: 1 `TestIdentityInvariants_OwnershipSubjectDefaulting`; 2 `TestIdentityInvariants_ExplicitOwnerRequiresPriorTypeAuthorization`, `TestIdentityInvariants_ExplicitOwnerWithoutTypeGrantDenied`; 3 `TestIdentityInvariants_ServiceAccount_CreatorMustBeHeldByUser`, `_NullOwnerRejected`, `_CreateIsAtomic`, `_CreateInTxSubtypeSlugs` (and HTTP `TestIdentityInvariantsHTTP_ServiceAccount_RequiresUserCreator`); 4 `TestIdentityInvariants_NaturalPersonOwnedByCreatorSubjectNeverSelf`; 5 `TestIdentityInvariants_ErrorMapping_OwnerDomain`, `_ProfileInvariant` (and HTTP `TestIdentityInvariantsHTTP_OwnerDomainViolationIsFixedInvalidInput`, `_ProfileInvariantViolationIsFixedInvalidInput`); 6 `TestIdentityInvariants_Organization_CreateValidation`, `_UpdateValidation`, `_TaxIDEncryptedAtRestLabeledTIN` (and HTTP `TestIdentityInvariantsHTTP_Organization_ValidationCodes`, `_TaxIDEncryptedAtRestLabeledTIN`).
+- Validation: `make build`, `make test`, `cd api && make lint`, `cd model && make verify`, `cd model && make lint` pass; full integration suite (`go test -tags=integration -p 1 -count=1 ./...` against a throwaway Postgres 16) passes including `api/authz/setup`; the TODO grep returns nothing.
+- Notes: the NULL-resolved-owner branch is unreachable through the real database (a user-held profile always has a non-NULL subject), so that test wraps the caller-supplied Querier to report a NULL subject over the otherwise real database. The authztest authorizers do not implement the owner-scoped capability, so requirement 2 uses a test-local owner-scoped authorizer plus the type-aware fallback.
