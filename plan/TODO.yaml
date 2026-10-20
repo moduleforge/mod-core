@@ -95,7 +95,7 @@ phases:
           tier: sonnet-high
           digest: Added api/entity types, service.EntityView, service.CreateEntity helper family, organization renames and TODO markers for organization-service-and-http and principal-services-and-apps. Whole api module compiles; unit tests pass; integration suites compile but were not run. Expected behavioral failures in integration tests are owned by tasks 004, 005, 008 and 007.
           git:
-            branch: null
+            branch: plan/identity-model-impl-02-003
             commit: []
             merge: null
         - number: 4
