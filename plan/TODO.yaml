@@ -165,6 +165,7 @@ phases:
           path: phase-02-identity-schema-and-entity-services/009-service-layer-invariant-tests.md
           done: false
           tier: sonnet-high
+          digest: Added identity invariant integration tests in api/service and api/httpapi covering ownership defaulting, explicit owner authorization, service-account creator rules and atomicity, natural-person ownership, error mapping and organization validation. Full integration suite passes; no service defects found.
           git:
             branch: null
             commit: []
