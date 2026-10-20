@@ -16,7 +16,8 @@ phases:
           digest: Rewrote the ADR's open points as resolved decisions (a) to (d) and aligned the cookie, invite_only, liveness, challenge-kind, foreign-key and relay-subject wording to D21 to D26. Documentation-only, one ADR file.
           git:
             branch: plan/identity-model-impl-01-001
-            commit: []
+            commit:
+                - a183626
             merge: null
         - number: 2
           slug: opctx-auth-context
