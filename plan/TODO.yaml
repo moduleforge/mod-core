@@ -110,7 +110,7 @@ phases:
             branch: plan/identity-model-impl-02-004
             commit:
                 - 3d46c49
-            merge: null
+            merge: 6400ef8
         - number: 5
           slug: principal-services-and-apps
           title: Principal Services and Apps
