@@ -91,3 +91,12 @@ implementer's.
 - After the query files and `make gen`.
 - After `api/types/owner.go` and its tests.
 - After the three test stub Queriers and the doc rows.
+
+## Status
+
+- Outcome: succeeded (2026-10-20), with one validation grep not fully clean (see below).
+- `cd model && make verify` passes; re-running `make gen` produces no diff. `cd api && go build` and `go test` over `./types/... ./entity/... ./display/...` pass.
+- Changed: `model/queries/` (new `organizations.sql`, `principals.sql`, `system_actors.sql`, `profiles.sql`, `platform_settings.sql`, `profile_policy_confirmations.sql`; edited `entities.sql`, `service_accounts.sql`, `apps.sql`; `corporations.sql` removed), regenerated `model/db/`, `api/types/owner.go` and `owner_test.go`, the three test stub Queriers, `AGENTS.md`, `model/README.md`.
+- `GetProfileOwnershipSubject` and `GetProfileOwnSubject` select through a LEFT JOIN onto `entities` so sqlc types the NULL-able result as `pgtype.Int8`.
+- Validation grep gap: `IsNaturalPersonOwnerError|CreateEntityWithOwner` still match in `api/types/natural_person_owner_integration_test.go` (deleted by `entity-types-and-service-core`) and `model/db/entities_owner_test.go`, `model/db/entities_write_functions_test.go` (rewritten by `schema-invariant-integration-tests`). They are integration-tagged files owned by those tasks and were left untouched.
+- Left uncompilable (expected): `api/service`, `api/httpapi`, `api/internal/authztest`, `api/authz/setup` tests, plus the `model/db` test package and the `api/types` integration-tagged files. `entity-types-and-service-core` restores them.
