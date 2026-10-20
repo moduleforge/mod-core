@@ -69,7 +69,7 @@ func TestAuthorizerWithNilTarget(t *testing.T) {
 // RequireAuthenticated must distinguish.
 func TestRequireAuthenticated(t *testing.T) {
 	t.Run("impersonating", func(t *testing.T) {
-		ctx := opctx.WithAuthContext(context.Background(), opctx.AuthContext{PrincipalID: 1, ProfileID: 2, ImpersonatorPrincipalID: 3})
+		ctx := opctx.WithAuthContext(context.Background(), opctx.AuthContext{PrincipalID: 1, ProfileID: 2, ImpersonatorPrincipalID: 3, SessionID: 9})
 
 		if err := authz.RequireAuthenticated(ctx); err != nil {
 			t.Fatalf("expected nil error, got: %v", err)
@@ -512,4 +512,38 @@ func TestAuthorizeTypeIn_FallbackNeverPassesNonNilTarget(t *testing.T) {
 			t.Fatalf("expected single nil-target call, got %+v", inner.authzCalls)
 		}
 	})
+}
+
+// TestRequireAuthenticatedTable covers the fail-closed ProfileID rule.
+func TestRequireAuthenticatedTable(t *testing.T) {
+	withAC := func(ac opctx.AuthContext) context.Context {
+		return opctx.WithAuthContext(context.Background(), ac)
+	}
+	tests := []struct {
+		name    string
+		ctx     context.Context
+		wantErr bool
+	}{
+		{"no context", context.Background(), true},
+		{"anonymous", withAC(opctx.AuthContext{PrincipalID: 1, ProfileID: 1, Anonymous: true}), true},
+		{"zero value", withAC(opctx.AuthContext{}), true},
+		{"negative profile", withAC(opctx.AuthContext{PrincipalID: 1, ProfileID: -1}), true},
+		{"normal", withAC(opctx.AuthContext{PrincipalID: 1, ProfileID: 2}), false},
+		{"impersonating", withAC(opctx.AuthContext{PrincipalID: 1, ProfileID: 2, ImpersonatorPrincipalID: 3, SessionID: 4}), false},
+		{"system actor", opctx.WithSystemActor(context.Background(), 5, 6), false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			err := authz.RequireAuthenticated(tc.ctx)
+			if tc.wantErr {
+				if !errors.Is(err, apiresp.ErrUnauthenticated) {
+					t.Fatalf("expected ErrUnauthenticated, got: %v", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("expected nil error, got: %v", err)
+			}
+		})
+	}
 }

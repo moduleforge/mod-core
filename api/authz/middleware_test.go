@@ -147,3 +147,15 @@ func TestRequireAuthChi(t *testing.T) {
 		t.Fatalf("public route: called=%v status=%d", public.called, rec.Code)
 	}
 }
+
+func TestRequireAuthZeroValueContext(t *testing.T) {
+	p := &probe{status: http.StatusOK}
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req = req.WithContext(opctx.WithAuthContext(req.Context(), opctx.AuthContext{}))
+	rec := httptest.NewRecorder()
+	authz.RequireAuth(p).ServeHTTP(rec, req)
+	assertUnauthenticated(t, rec)
+	if p.called {
+		t.Fatal("next invoked for a zero-value AuthContext")
+	}
+}

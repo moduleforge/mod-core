@@ -47,10 +47,13 @@ type AuthContext struct {
 	// ProfileID is the entities.id of the acting profile: the effective actor.
 	ProfileID int64
 	// ImpersonatorPrincipalID is 0 unless impersonating; otherwise the
-	// administrator's own principal.
+	// administrator's own principal. A non-zero value implies SessionID is
+	// also set: an impersonating context always carries a session and is never
+	// exempt from the operation-level assurance gate; only trusted system-actor
+	// contexts and the anonymous context skip it.
 	ImpersonatorPrincipalID int64
 	// SessionID is the sessions.id; 0 for non-interactive, system and
-	// anonymous contexts.
+	// anonymous contexts. Always non-zero when ImpersonatorPrincipalID is.
 	SessionID int64
 	// CredentialID is the credentials.id for non-interactive calls (API key,
 	// SSH); 0 otherwise.

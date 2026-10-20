@@ -28,3 +28,7 @@ architectural_impact: false
 
 - Finding OK6P (type:security) in this plan's `plan/findings.yaml`.
 - Finding 4GCM (type:security) in this plan's `plan/findings.yaml`.
+
+## Status
+
+Outcome: succeeded (2026-10-20). All validation passed (go test ./..., go doc Authorizer shows the impersonation sentence, make build, make test, api make lint). Changed: api/authz/authz.go, api/authz/middleware.go, api/opctx/opctx.go, api/authz/authz_test.go, api/authz/middleware_test.go. The existing impersonating test now carries a SessionID; no zero-ProfileID test needed changing.
