@@ -24,7 +24,26 @@ func WriteJSON(w http.ResponseWriter, status int, v any) {
 // field-level details err carries (see InvalidInput), logs 5xx responses
 // server-side with request context, and never leaks err's raw text to the
 // client on a 5xx.
+//
+// An error that is, or wraps, an *ActionRequiredError is not an error
+// outcome: WriteError renders it as the action-required envelope through
+// WriteActionRequired, with the action code's bound status, before any
+// sentinel classification. The outermost such error wins. A zero-value
+// *ActionRequiredError (not built by ActionRequired) is a programmer error
+// and is rendered as internal_error (500).
 func WriteError(w http.ResponseWriter, r *http.Request, err error) {
+	var are *ActionRequiredError
+	if errors.As(err, &are) {
+		if are != nil && are.action.Code != "" {
+			WriteActionRequired(w, r, are.action, are.message, are.path, are.data)
+			return
+		}
+		logServerError(r.Context(), err)
+		WriteJSON(w, http.StatusInternalServerError, Envelope{Error: ErrorBody{
+			Code: "internal_error", Message: publicMessage(err, "internal_error"),
+		}})
+		return
+	}
 	code, status := classify(err)
 	env := Envelope{Error: ErrorBody{Code: code, Message: publicMessage(err, code)}}
 	if fe, ok := fieldErrors(err); ok {

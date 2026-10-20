@@ -4,6 +4,12 @@
 // module's HTTP handlers use in place of a locally copy-pasted
 // jsonOK/jsonErr/writeServiceErr trio.
 //
+// A response has one of three outcomes: success (WriteJSON), error (a
+// sentinel or an error wrapping one, rendered by WriteError as the nested
+// error envelope), or action-required (a flow the client must complete,
+// carried by an ActionRequiredError that WriteError renders as the action
+// envelope via WriteActionRequired).
+//
 // See docs/mf-standards/architecture/api-response-design.md — the
 // "Go-layer ownership" section is the source of truth for the shape and
 // behaviour this package implements; the sentinel names, function
