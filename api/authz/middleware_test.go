@@ -52,6 +52,18 @@ func TestRequireAuthNoActor(t *testing.T) {
 	}
 }
 
+func TestRequireAuthAnonymousContext(t *testing.T) {
+	p := &probe{status: http.StatusOK}
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req = req.WithContext(opctx.WithAuthContext(req.Context(), opctx.AuthContext{PrincipalID: 1, ProfileID: 1, Anonymous: true}))
+	rec := httptest.NewRecorder()
+	authz.RequireAuth(p).ServeHTTP(rec, req)
+	assertUnauthenticated(t, rec)
+	if p.called {
+		t.Fatal("next invoked for an anonymous AuthContext")
+	}
+}
+
 func TestRequireAuthWithActor(t *testing.T) {
 	p := &probe{status: http.StatusTeapot}
 	req := httptest.NewRequest(http.MethodGet, "/", nil)

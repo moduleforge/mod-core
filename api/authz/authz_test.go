@@ -84,6 +84,23 @@ func TestRequireAuthenticated(t *testing.T) {
 		}
 	})
 
+	t.Run("system actor", func(t *testing.T) {
+		ctx := opctx.WithSystemActor(context.Background(), 5, 6)
+
+		if err := authz.RequireAuthenticated(ctx); err != nil {
+			t.Fatalf("expected nil error, got: %v", err)
+		}
+	})
+
+	t.Run("anonymous", func(t *testing.T) {
+		ctx := opctx.WithAuthContext(context.Background(), opctx.AuthContext{PrincipalID: 1, ProfileID: 1, Anonymous: true})
+
+		err := authz.RequireAuthenticated(ctx)
+		if !errors.Is(err, apiresp.ErrUnauthenticated) {
+			t.Fatalf("expected apiresp.ErrUnauthenticated, got: %v", err)
+		}
+	})
+
 	t.Run("no auth context", func(t *testing.T) {
 		err := authz.RequireAuthenticated(context.Background())
 
@@ -302,4 +319,197 @@ func TestAuthorizeType_HiddenByDecorator(t *testing.T) {
 	if len(inner.authzCalls) != 1 || inner.authzCalls[0].hasTarget || inner.authzCalls[0].operation != "create" {
 		t.Fatalf("expected single (create, nil) call, got %+v", inner.authzCalls)
 	}
+}
+
+// ownerStub implements Authorizer and OwnerScopedTypeAuthorizer.
+type ownerStub struct {
+	typeErr   error // result of AuthorizeType (only if the helper reaches it)
+	ownerErr  error // result of AuthorizeTypeIn
+	ownerCall []ownerCall
+	typeCalls []authzCall
+	authzCall []authzCall
+}
+
+type ownerCall struct {
+	operation string
+	typeID    int64
+	ownerID   int64
+}
+
+func (s *ownerStub) Authorize(_ context.Context, operation string, target *int64) error {
+	c := authzCall{operation: operation}
+	if target != nil {
+		c.hasTarget = true
+		c.target = *target
+	}
+	s.authzCall = append(s.authzCall, c)
+	return nil
+}
+
+func (s *ownerStub) AuthorizeType(_ context.Context, operation string, typeID int64) error {
+	s.typeCalls = append(s.typeCalls, authzCall{operation: operation, hasTarget: true, target: typeID})
+	return s.typeErr
+}
+
+func (s *ownerStub) AuthorizeTypeIn(_ context.Context, operation string, typeID, ownerID int64) error {
+	s.ownerCall = append(s.ownerCall, ownerCall{operation, typeID, ownerID})
+	return s.ownerErr
+}
+
+var _ authz.OwnerScopedTypeAuthorizer = (*ownerStub)(nil)
+
+func i64(v int64) *int64 { return &v }
+
+func TestAuthorizeTypeIn_NilOwnerDelegatesToAuthorizeType(t *testing.T) {
+	t.Run("type-aware", func(t *testing.T) {
+		stub := &ownerStub{}
+		if err := authz.AuthorizeTypeIn(context.Background(), stub, "create", 7, nil); err != nil {
+			t.Fatalf("expected nil, got: %v", err)
+		}
+		if len(stub.typeCalls) != 1 || stub.typeCalls[0].target != 7 || len(stub.ownerCall) != 0 || len(stub.authzCall) != 0 {
+			t.Fatalf("expected one AuthorizeType call only, got type=%+v owner=%+v authz=%+v", stub.typeCalls, stub.ownerCall, stub.authzCall)
+		}
+	})
+
+	t.Run("plain falls to nil-target Authorize", func(t *testing.T) {
+		stub := &plainStub{allowNil: true}
+		if err := authz.AuthorizeTypeIn(context.Background(), stub, "create", 7, nil); err != nil {
+			t.Fatalf("expected nil, got: %v", err)
+		}
+		if len(stub.calls) != 1 || stub.calls[0].hasTarget {
+			t.Fatalf("expected single nil-target call, got %+v", stub.calls)
+		}
+	})
+
+	t.Run("nil az and bad typeID fail closed", func(t *testing.T) {
+		if err := authz.AuthorizeTypeIn(context.Background(), nil, "create", 7, nil); !errors.Is(err, apiresp.ErrForbidden) {
+			t.Fatalf("nil az: expected ErrForbidden, got: %v", err)
+		}
+		if err := authz.AuthorizeTypeIn(context.Background(), &ownerStub{}, "create", 0, nil); !errors.Is(err, apiresp.ErrForbidden) {
+			t.Fatalf("typeID 0: expected ErrForbidden, got: %v", err)
+		}
+	})
+}
+
+func TestAuthorizeTypeIn_FailClosed(t *testing.T) {
+	var typedNil *ownerStub
+	var typedNilPlain *plainStub
+
+	cases := []struct {
+		name    string
+		az      authz.Authorizer
+		typeID  int64
+		ownerID int64
+	}{
+		{"nil az", nil, 7, 3},
+		{"typed-nil capable az", typedNil, 7, 3},
+		{"typed-nil plain az", typedNilPlain, 7, 3},
+		{"typeID zero", &ownerStub{}, 0, 3},
+		{"typeID negative", &ownerStub{}, -1, 3},
+		{"ownerID zero", &ownerStub{}, 7, 0},
+		{"ownerID negative", &ownerStub{}, 7, -5},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			err := authz.AuthorizeTypeIn(context.Background(), tc.az, "create", tc.typeID, i64(tc.ownerID))
+			if !errors.Is(err, apiresp.ErrForbidden) {
+				t.Fatalf("expected ErrForbidden, got: %v", err)
+			}
+			if s, ok := tc.az.(*ownerStub); ok && s != nil {
+				if len(s.ownerCall)+len(s.typeCalls)+len(s.authzCall) != 0 {
+					t.Fatalf("no authorizer method may be called: %+v", s)
+				}
+			}
+		})
+	}
+}
+
+func TestAuthorizeTypeIn_DispatchesToCapableAuthorizer(t *testing.T) {
+	owner := int64(42)
+	stub := &ownerStub{typeErr: errors.New("must not be reached")}
+
+	if err := authz.AuthorizeTypeIn(context.Background(), stub, "create", 7, &owner); err != nil {
+		t.Fatalf("expected nil, got: %v", err)
+	}
+	if len(stub.ownerCall) != 1 || stub.ownerCall[0] != (ownerCall{"create", 7, 42}) {
+		t.Fatalf("expected one AuthorizeTypeIn(create, 7, 42) call, got %+v", stub.ownerCall)
+	}
+	if len(stub.typeCalls) != 0 || len(stub.authzCall) != 0 {
+		t.Fatalf("no other method may be called, got type=%+v authz=%+v", stub.typeCalls, stub.authzCall)
+	}
+}
+
+func TestAuthorizeTypeIn_ErrorPropagation(t *testing.T) {
+	sentinel := errors.New("backend unavailable")
+	owner := int64(42)
+
+	t.Run("capable deny is final", func(t *testing.T) {
+		stub := &ownerStub{ownerErr: apiresp.ErrForbidden}
+		err := authz.AuthorizeTypeIn(context.Background(), stub, "create", 7, &owner)
+		if !errors.Is(err, apiresp.ErrForbidden) {
+			t.Fatalf("expected ErrForbidden, got: %v", err)
+		}
+		if len(stub.typeCalls) != 0 || len(stub.authzCall) != 0 {
+			t.Fatalf("a deny must not be retried, got type=%+v authz=%+v", stub.typeCalls, stub.authzCall)
+		}
+	})
+
+	t.Run("capable error", func(t *testing.T) {
+		stub := &ownerStub{ownerErr: sentinel}
+		if err := authz.AuthorizeTypeIn(context.Background(), stub, "create", 7, &owner); !errors.Is(err, sentinel) {
+			t.Fatalf("expected sentinel, got: %v", err)
+		}
+	})
+
+	t.Run("type-aware fallback error", func(t *testing.T) {
+		stub := &typedStub{typeErr: sentinel}
+		if err := authz.AuthorizeTypeIn(context.Background(), stub, "create", 7, &owner); !errors.Is(err, sentinel) {
+			t.Fatalf("expected sentinel, got: %v", err)
+		}
+	})
+
+	t.Run("plain fallback error", func(t *testing.T) {
+		stub := &plainStub{err: sentinel}
+		if err := authz.AuthorizeTypeIn(context.Background(), stub, "create", 7, &owner); !errors.Is(err, sentinel) {
+			t.Fatalf("expected sentinel, got: %v", err)
+		}
+	})
+}
+
+func TestAuthorizeTypeIn_FallbackNeverPassesNonNilTarget(t *testing.T) {
+	// The stub would allow target 42 (the owner id) or 7 (the type id): either
+	// reaching Authorize with a non-nil target would be an authorization bypass.
+	owner := int64(42)
+
+	t.Run("plain", func(t *testing.T) {
+		stub := &plainStub{allowTarget: owner}
+		err := authz.AuthorizeTypeIn(context.Background(), stub, "create", 7, &owner)
+		if !errors.Is(err, apiresp.ErrForbidden) {
+			t.Fatalf("expected ErrForbidden, got: %v", err)
+		}
+		if len(stub.calls) != 1 || stub.calls[0].hasTarget || stub.calls[0].operation != "create" {
+			t.Fatalf("expected single (create, nil) call, got %+v", stub.calls)
+		}
+	})
+
+	t.Run("type-aware without owner capability", func(t *testing.T) {
+		stub := &typedStub{authorizeErr: apiresp.ErrForbidden}
+		if err := authz.AuthorizeTypeIn(context.Background(), stub, "create", 7, &owner); err != nil {
+			t.Fatalf("expected nil from AuthorizeType, got: %v", err)
+		}
+		if len(stub.typeCalls) != 1 || stub.typeCalls[0].target != 7 || len(stub.authzCalls) != 0 {
+			t.Fatalf("expected one AuthorizeType(create, 7), got type=%+v authz=%+v", stub.typeCalls, stub.authzCalls)
+		}
+	})
+
+	t.Run("hidden by decorator", func(t *testing.T) {
+		inner := &typedStub{}
+		dec := hidingDecorator{inner: inner}
+		if err := authz.AuthorizeTypeIn(context.Background(), dec, "create", 7, &owner); err != nil {
+			t.Fatalf("expected nil, got: %v", err)
+		}
+		if len(inner.authzCalls) != 1 || inner.authzCalls[0].hasTarget {
+			t.Fatalf("expected single nil-target call, got %+v", inner.authzCalls)
+		}
+	})
 }

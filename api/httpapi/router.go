@@ -57,8 +57,8 @@ func NewRouter(d Deps) chi.Router {
 	r := chi.NewRouter()
 	h := &handlers{d: d}
 
-	// 401 gate for every route, before any handler: sudo-aware, so an
-	// identity carrying only a sudo actor still passes.
+	// 401 gate for every route, before any handler: a request with no
+	// AuthContext, or an Anonymous one, is answered 401.
 	r.Use(authz.RequireAuth)
 
 	r.Route("/entities", func(r chi.Router) {
