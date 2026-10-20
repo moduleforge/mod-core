@@ -23,12 +23,22 @@ func (q *Queries) ArchiveEntity(ctx context.Context, argUuid uuid.UUID) error {
 }
 
 const createEntity = `-- name: CreateEntity :one
-SELECT id, uuid, fundamental_type_id, created_at, updated_at, archived_at, owner_id
-FROM core_create_entity($1)
+SELECT id, uuid, fundamental_type_id, created_at, updated_at, archived_at, owner_id, created_by_profile_id
+FROM core_create_entity(
+  $1,
+  $2::BIGINT,
+  $3::BIGINT
+)
 `
 
-func (q *Queries) CreateEntity(ctx context.Context, fundamentalTypeID int64) (Entity, error) {
-	row := q.db.QueryRow(ctx, createEntity, fundamentalTypeID)
+type CreateEntityParams struct {
+	FundamentalTypeID  int64       `json:"fundamental_type_id"`
+	OwnerID            pgtype.Int8 `json:"owner_id"`
+	CreatedByProfileID pgtype.Int8 `json:"created_by_profile_id"`
+}
+
+func (q *Queries) CreateEntity(ctx context.Context, arg CreateEntityParams) (Entity, error) {
+	row := q.db.QueryRow(ctx, createEntity, arg.FundamentalTypeID, arg.OwnerID, arg.CreatedByProfileID)
 	var i Entity
 	err := row.Scan(
 		&i.ID,
@@ -38,31 +48,7 @@ func (q *Queries) CreateEntity(ctx context.Context, fundamentalTypeID int64) (En
 		&i.UpdatedAt,
 		&i.ArchivedAt,
 		&i.OwnerID,
-	)
-	return i, err
-}
-
-const createEntityWithOwner = `-- name: CreateEntityWithOwner :one
-SELECT id, uuid, fundamental_type_id, created_at, updated_at, archived_at, owner_id
-FROM core_create_entity_with_owner($1, $2)
-`
-
-type CreateEntityWithOwnerParams struct {
-	FundamentalTypeID int64       `json:"fundamental_type_id"`
-	OwnerID           pgtype.Int8 `json:"owner_id"`
-}
-
-func (q *Queries) CreateEntityWithOwner(ctx context.Context, arg CreateEntityWithOwnerParams) (Entity, error) {
-	row := q.db.QueryRow(ctx, createEntityWithOwner, arg.FundamentalTypeID, arg.OwnerID)
-	var i Entity
-	err := row.Scan(
-		&i.ID,
-		&i.Uuid,
-		&i.FundamentalTypeID,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-		&i.ArchivedAt,
-		&i.OwnerID,
+		&i.CreatedByProfileID,
 	)
 	return i, err
 }
@@ -71,7 +57,8 @@ const getEntityByID = `-- name: GetEntityByID :one
 SELECT
   e.id, e.uuid, e.fundamental_type_id,
   t.slug AS fundamental_type_slug,
-  e.created_at, e.updated_at, e.archived_at
+  e.created_at, e.updated_at, e.archived_at,
+  e.owner_id, e.created_by_profile_id
 FROM entities e
 JOIN types t ON e.fundamental_type_id = t.id
 WHERE e.id = $1
@@ -85,6 +72,8 @@ type GetEntityByIDRow struct {
 	CreatedAt           pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt           pgtype.Timestamptz `json:"updated_at"`
 	ArchivedAt          *time.Time         `json:"archived_at"`
+	OwnerID             pgtype.Int8        `json:"owner_id"`
+	CreatedByProfileID  pgtype.Int8        `json:"created_by_profile_id"`
 }
 
 func (q *Queries) GetEntityByID(ctx context.Context, id int64) (GetEntityByIDRow, error) {
@@ -98,6 +87,8 @@ func (q *Queries) GetEntityByID(ctx context.Context, id int64) (GetEntityByIDRow
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.ArchivedAt,
+		&i.OwnerID,
+		&i.CreatedByProfileID,
 	)
 	return i, err
 }
@@ -106,7 +97,8 @@ const getEntityByUUID = `-- name: GetEntityByUUID :one
 SELECT
   e.id, e.uuid, e.fundamental_type_id,
   t.slug AS fundamental_type_slug,
-  e.created_at, e.updated_at, e.archived_at
+  e.created_at, e.updated_at, e.archived_at,
+  e.owner_id, e.created_by_profile_id
 FROM entities e
 JOIN types t ON e.fundamental_type_id = t.id
 WHERE e.uuid = $1
@@ -120,6 +112,8 @@ type GetEntityByUUIDRow struct {
 	CreatedAt           pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt           pgtype.Timestamptz `json:"updated_at"`
 	ArchivedAt          *time.Time         `json:"archived_at"`
+	OwnerID             pgtype.Int8        `json:"owner_id"`
+	CreatedByProfileID  pgtype.Int8        `json:"created_by_profile_id"`
 }
 
 func (q *Queries) GetEntityByUUID(ctx context.Context, argUuid uuid.UUID) (GetEntityByUUIDRow, error) {
@@ -133,6 +127,8 @@ func (q *Queries) GetEntityByUUID(ctx context.Context, argUuid uuid.UUID) (GetEn
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.ArchivedAt,
+		&i.OwnerID,
+		&i.CreatedByProfileID,
 	)
 	return i, err
 }

@@ -15,7 +15,7 @@ import (
 
 const getAppBySlug = `-- name: GetAppBySlug :one
 SELECT
-  e.id, e.uuid, a.slug, a.name, e.created_at, a.updated_at, e.archived_at
+  e.id, e.uuid, a.slug, a.name, a.invite_only, e.created_at, a.updated_at, e.archived_at
 FROM apps a
 JOIN entities e ON a.id = e.id
 WHERE a.slug = $1
@@ -26,6 +26,7 @@ type GetAppBySlugRow struct {
 	Uuid       uuid.UUID          `json:"uuid"`
 	Slug       string             `json:"slug"`
 	Name       string             `json:"name"`
+	InviteOnly bool               `json:"invite_only"`
 	CreatedAt  pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt  pgtype.Timestamptz `json:"updated_at"`
 	ArchivedAt *time.Time         `json:"archived_at"`
@@ -39,6 +40,7 @@ func (q *Queries) GetAppBySlug(ctx context.Context, slug string) (GetAppBySlugRo
 		&i.Uuid,
 		&i.Slug,
 		&i.Name,
+		&i.InviteOnly,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.ArchivedAt,
@@ -48,7 +50,7 @@ func (q *Queries) GetAppBySlug(ctx context.Context, slug string) (GetAppBySlugRo
 
 const getAppByUUID = `-- name: GetAppByUUID :one
 SELECT
-  e.id, e.uuid, a.slug, a.name, e.created_at, a.updated_at, e.archived_at
+  e.id, e.uuid, a.slug, a.name, a.invite_only, e.created_at, a.updated_at, e.archived_at
 FROM apps a
 JOIN entities e ON a.id = e.id
 WHERE e.uuid = $1
@@ -59,6 +61,7 @@ type GetAppByUUIDRow struct {
 	Uuid       uuid.UUID          `json:"uuid"`
 	Slug       string             `json:"slug"`
 	Name       string             `json:"name"`
+	InviteOnly bool               `json:"invite_only"`
 	CreatedAt  pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt  pgtype.Timestamptz `json:"updated_at"`
 	ArchivedAt *time.Time         `json:"archived_at"`
@@ -72,6 +75,7 @@ func (q *Queries) GetAppByUUID(ctx context.Context, argUuid uuid.UUID) (GetAppBy
 		&i.Uuid,
 		&i.Slug,
 		&i.Name,
+		&i.InviteOnly,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.ArchivedAt,
@@ -81,38 +85,50 @@ func (q *Queries) GetAppByUUID(ctx context.Context, argUuid uuid.UUID) (GetAppBy
 
 const insertApp = `-- name: InsertApp :one
 
-INSERT INTO apps (id, slug, name)
-VALUES ($1, $2, $3)
-RETURNING id, slug, name
+INSERT INTO apps (id, slug, name, invite_only)
+VALUES ($1, $2, $3, $4)
+RETURNING id, slug, name, invite_only
 `
 
 type InsertAppParams struct {
-	ID   int64  `json:"id"`
-	Slug string `json:"slug"`
-	Name string `json:"name"`
+	ID         int64  `json:"id"`
+	Slug       string `json:"slug"`
+	Name       string `json:"name"`
+	InviteOnly bool   `json:"invite_only"`
 }
 
 type InsertAppRow struct {
-	ID   int64  `json:"id"`
-	Slug string `json:"slug"`
-	Name string `json:"name"`
+	ID         int64  `json:"id"`
+	Slug       string `json:"slug"`
+	Name       string `json:"name"`
+	InviteOnly bool   `json:"invite_only"`
 }
 
 // Entity creation (fundamental_type = 'app') and archival reuse the existing
 // generic entities.sql queries (GetTypeBySlug + CreateEntity to create,
 // ArchiveEntity to archive) — the same pattern every other entity subtype
-// (corporation, natural_person, service_account) already follows. Only the
+// (organization, natural_person, service_account) already follows. Only the
 // apps-table-specific operations are defined here.
 func (q *Queries) InsertApp(ctx context.Context, arg InsertAppParams) (InsertAppRow, error) {
-	row := q.db.QueryRow(ctx, insertApp, arg.ID, arg.Slug, arg.Name)
+	row := q.db.QueryRow(ctx, insertApp,
+		arg.ID,
+		arg.Slug,
+		arg.Name,
+		arg.InviteOnly,
+	)
 	var i InsertAppRow
-	err := row.Scan(&i.ID, &i.Slug, &i.Name)
+	err := row.Scan(
+		&i.ID,
+		&i.Slug,
+		&i.Name,
+		&i.InviteOnly,
+	)
 	return i, err
 }
 
 const listApps = `-- name: ListApps :many
 SELECT
-  e.id, e.uuid, a.slug, a.name, e.created_at, a.updated_at, e.archived_at
+  e.id, e.uuid, a.slug, a.name, a.invite_only, e.created_at, a.updated_at, e.archived_at
 FROM apps a
 JOIN entities e ON a.id = e.id
 WHERE e.archived_at IS NULL
@@ -124,6 +140,7 @@ type ListAppsRow struct {
 	Uuid       uuid.UUID          `json:"uuid"`
 	Slug       string             `json:"slug"`
 	Name       string             `json:"name"`
+	InviteOnly bool               `json:"invite_only"`
 	CreatedAt  pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt  pgtype.Timestamptz `json:"updated_at"`
 	ArchivedAt *time.Time         `json:"archived_at"`
@@ -143,6 +160,7 @@ func (q *Queries) ListApps(ctx context.Context) ([]ListAppsRow, error) {
 			&i.Uuid,
 			&i.Slug,
 			&i.Name,
+			&i.InviteOnly,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.ArchivedAt,
@@ -159,17 +177,23 @@ func (q *Queries) ListApps(ctx context.Context) ([]ListAppsRow, error) {
 
 const updateApp = `-- name: UpdateApp :exec
 UPDATE apps
-SET slug = $2, name = $3
+SET slug = $2, name = $3, invite_only = $4
 WHERE id = $1
 `
 
 type UpdateAppParams struct {
-	ID   int64  `json:"id"`
-	Slug string `json:"slug"`
-	Name string `json:"name"`
+	ID         int64  `json:"id"`
+	Slug       string `json:"slug"`
+	Name       string `json:"name"`
+	InviteOnly bool   `json:"invite_only"`
 }
 
 func (q *Queries) UpdateApp(ctx context.Context, arg UpdateAppParams) error {
-	_, err := q.db.Exec(ctx, updateApp, arg.ID, arg.Slug, arg.Name)
+	_, err := q.db.Exec(ctx, updateApp,
+		arg.ID,
+		arg.Slug,
+		arg.Name,
+		arg.InviteOnly,
+	)
 	return err
 }
