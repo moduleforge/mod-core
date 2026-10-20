@@ -244,9 +244,10 @@ func TestServiceAccountService_Create_WritesObserver(t *testing.T) {
 		obs:            observer.NewObserverGroup(rec),
 		newQuerier:     mockQuerierFactory(q),
 		entityResolver: testEntityResolver(),
-		typeResolver:   testTypeResolver(q),
 	}
-	sa, entityUUID, err := svc.Create(authedCtx(), q, CreateServiceAccountInput{Label: "my-service"})
+	created, err := svc.Create(authedCtx(), q, CreateServiceAccountInput{Label: "my-service"})
+	sa := created.ServiceAccount
+	entityUUID := created.UUID
 	if err != nil {
 		t.Fatalf("Create: unexpected error: %v", err)
 	}
@@ -270,10 +271,9 @@ func TestServiceAccountService_Create_AuthzDenied(t *testing.T) {
 		obs:            observer.NewObserverGroup(),
 		newQuerier:     mockQuerierFactory(q),
 		entityResolver: testEntityResolver(),
-		typeResolver:   testTypeResolver(q),
 	}
 
-	_, _, err := svc.Create(authedCtx(), q, CreateServiceAccountInput{Label: "x"})
+	_, err := svc.Create(authedCtx(), q, CreateServiceAccountInput{Label: "x"})
 	if !errors.Is(err, authzErr) {
 		t.Errorf("expected authz error, got %v", err)
 	}
@@ -282,7 +282,7 @@ func TestServiceAccountService_Create_AuthzDenied(t *testing.T) {
 func TestServiceAccountService_Create_EmptyLabel(t *testing.T) {
 	q := newMockQuerier()
 	svc := newSAService(q)
-	_, _, err := svc.Create(authedCtx(), q, CreateServiceAccountInput{Label: ""})
+	_, err := svc.Create(authedCtx(), q, CreateServiceAccountInput{Label: ""})
 	if !isErrInvalid(err) {
 		t.Errorf("expected ErrInvalidInput, got %v", err)
 	}

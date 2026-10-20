@@ -100,3 +100,33 @@ func TestAppsCreate_UnknownFieldAndOverCapRejected(t *testing.T) {
 		t.Errorf("over cap: got %d %s", rec.Code, rec.Body.String())
 	}
 }
+
+// A wrongly typed invite_only is a stateless 400 for an unauthorized caller on
+// create and on update (existing or missing app), before any authorization
+// or lookup.
+func TestApps_InviteOnlyWrongTypeIsStatelessBadRequest(t *testing.T) {
+	q := newAppsFakeQuerier()
+	appUUID := q.seedApp("demo", "Demo App")
+	az := &appsFakeAuthorizer{err: apiresp.ErrForbidden}
+
+	cases := []struct{ name, method, path, body string }{
+		{"create string", http.MethodPost, "/apps", `{"slug":"a","name":"b","invite_only":"true"}`},
+		{"create number", http.MethodPost, "/apps", `{"slug":"a","name":"b","invite_only":1}`},
+		{"update string existing", http.MethodPut, "/apps/" + appUUID.String(), `{"invite_only":"true"}`},
+		{"update number missing", http.MethodPut, "/apps/00000000-0000-0000-0000-000000000abc", `{"invite_only":1}`},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			rec := serveApps(t, q, az, adminReq(c.method, c.path, bytes.NewBufferString(c.body)))
+			if rec.Code != http.StatusBadRequest {
+				t.Fatalf("status: got %d, want 400 - %s", rec.Code, rec.Body.String())
+			}
+			if q.getAppByUUIDCalls != 0 {
+				t.Errorf("GetAppByUUID calls: got %d, want 0", q.getAppByUUIDCalls)
+			}
+			if len(az.calls) != 0 {
+				t.Errorf("Authorize calls before shape rejection: got %d, want 0", len(az.calls))
+			}
+		})
+	}
+}

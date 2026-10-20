@@ -186,7 +186,7 @@ var typeLevelPaths = []typeLevelPath{
 	{
 		name: "service_account",
 		create: func(ctx context.Context, s *service.Services, marker string) error {
-			_, _, err := s.ServiceAccount.Create(ctx, s.Querier(), service.CreateServiceAccountInput{Label: marker})
+			_, err := s.ServiceAccount.Create(ctx, s.Querier(), service.CreateServiceAccountInput{Label: marker})
 			return err
 		},
 		count: func(ctx context.Context, p *pgxpool.Pool, marker string) (n int, err error) {

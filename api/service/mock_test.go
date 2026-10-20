@@ -186,6 +186,8 @@ type mockQuerier struct {
 	updateNaturalPersonErr error
 	archiveEntityErr       error
 	ownershipSubject       pgtype.Int8
+	createProfileErr       error
+	systemActorBySlugErr   error
 	nextID                 int64
 }
 
@@ -204,6 +206,7 @@ func newMockQuerier() *mockQuerier {
 	}
 	// Pre-seed core types so service Create calls work.
 	m.seedTypes()
+	m.seedActingUser()
 	return m
 }
 
@@ -218,7 +221,13 @@ func (m *mockQuerier) seedTypes() {
 		{2, "legal_entity", pgtype.Int8{Int64: 1, Valid: true}, false},
 		{3, "natural_person", pgtype.Int8{Int64: 2, Valid: true}, true},
 		{4, "organization", pgtype.Int8{Int64: 2, Valid: true}, true},
-		{5, "service_account", pgtype.Int8{Int64: 1, Valid: true}, true},
+		{5, "service_account", pgtype.Int8{Int64: 6, Valid: true}, true},
+		{6, "principal", pgtype.Int8{Int64: 1, Valid: true}, false},
+		{7, "user", pgtype.Int8{Int64: 6, Valid: true}, true},
+		{8, "profile", pgtype.Int8{Int64: 1, Valid: true}, true},
+		{9, "system_actor", pgtype.Int8{Int64: 6, Valid: true}, true},
+		{10, "app_service_identity", pgtype.Int8{Int64: 5, Valid: true}, true},
+		{11, "app", pgtype.Int8{Int64: 1, Valid: true}, true},
 	}
 	for _, tr := range typeRows {
 		m.types[tr.slug] = coredb.Type{
@@ -229,6 +238,39 @@ func (m *mockQuerier) seedTypes() {
 			Name:     tr.slug,
 		}
 	}
+}
+
+// Ids of the acting user fixture seeded by newMockQuerier. authedCtx acts as
+// actingProfileID; the entity ids sit far above nextSeq's range so they never
+// collide with generated ids.
+const (
+	actingUserID    int64 = 9000
+	actingProfileID int64 = 1
+)
+
+// seedActingUser seeds the user that authedCtx acts as: a user entity, and a
+// personal profile (id actingProfileID) held by it. The ownership subject of
+// that profile is the user, as profile_ownership_subject computes it.
+func (m *mockQuerier) seedActingUser() {
+	now := pgtype.Timestamptz{Time: time.Now(), Valid: true}
+	userRow := coredb.GetEntityByUUIDRow{
+		ID:                  actingUserID,
+		Uuid:                uuid.New(),
+		FundamentalTypeID:   m.types["user"].ID,
+		FundamentalTypeSlug: "user",
+		CreatedAt:           now,
+		UpdatedAt:           now,
+		OwnerID:             pgtype.Int8{Int64: actingUserID, Valid: true},
+	}
+	m.entities[userRow.Uuid] = userRow
+	m.entitiesByID[actingUserID] = userRow
+	m.profiles[actingProfileID] = coredb.Profile{
+		EntityID: actingProfileID,
+		HolderID: actingUserID,
+		Status:   "active",
+		Source:   "manual",
+	}
+	m.ownershipSubject = pgtype.Int8{Int64: actingUserID, Valid: true}
 }
 
 func (m *mockQuerier) nextSeq() int64 {
@@ -420,6 +462,43 @@ func (m *mockQuerier) GetNaturalPersonByEntityID(_ context.Context, entityID int
 	return coredb.GetNaturalPersonByEntityIDRow{}, pgx.ErrNoRows
 }
 
+func (m *mockQuerier) CreatePrincipal(_ context.Context, entityID int64) (coredb.Principal, error) {
+	p := coredb.Principal{EntityID: entityID}
+	m.principals[entityID] = p
+	return p, nil
+}
+
+func (m *mockQuerier) CreateProfile(_ context.Context, arg coredb.CreateProfileParams) (coredb.Profile, error) {
+	if m.createProfileErr != nil {
+		return coredb.Profile{}, m.createProfileErr
+	}
+	p := coredb.Profile{
+		EntityID:           arg.EntityID,
+		HolderID:           arg.HolderID,
+		PartyID:            arg.PartyID,
+		Status:             arg.Status,
+		Source:             arg.Source,
+		InvitedByProfileID: arg.InvitedByProfileID,
+		StartedAt:          arg.StartedAt,
+	}
+	m.profiles[arg.EntityID] = p
+	return p, nil
+}
+
+func (m *mockQuerier) GetSystemActorBySlug(_ context.Context, slug string) (coredb.GetSystemActorBySlugRow, error) {
+	if m.systemActorBySlugErr != nil {
+		return coredb.GetSystemActorBySlugRow{}, m.systemActorBySlugErr
+	}
+	for _, a := range m.systemActors {
+		if a.Slug == slug {
+			return coredb.GetSystemActorBySlugRow{
+				EntityID: a.EntityID, Slug: a.Slug, Name: a.Name, PersonalProfileID: a.PersonalProfileID,
+			}, nil
+		}
+	}
+	return coredb.GetSystemActorBySlugRow{}, pgx.ErrNoRows
+}
+
 func (m *mockQuerier) GetPrincipalByEntityID(_ context.Context, entityID int64) (coredb.Principal, error) {
 	if p, ok := m.principals[entityID]; ok {
 		return p, nil
@@ -483,14 +562,15 @@ func (m *mockQuerier) InsertApp(_ context.Context, arg coredb.InsertAppParams) (
 		entityUUID = e.Uuid
 	}
 	m.apps[arg.ID] = coredb.GetAppByUUIDRow{
-		ID:        arg.ID,
-		Uuid:      entityUUID,
-		Slug:      arg.Slug,
-		Name:      arg.Name,
-		CreatedAt: now,
-		UpdatedAt: now,
+		ID:         arg.ID,
+		Uuid:       entityUUID,
+		Slug:       arg.Slug,
+		Name:       arg.Name,
+		InviteOnly: arg.InviteOnly,
+		CreatedAt:  now,
+		UpdatedAt:  now,
 	}
-	return coredb.InsertAppRow{ID: arg.ID, Slug: arg.Slug, Name: arg.Name}, nil
+	return coredb.InsertAppRow{ID: arg.ID, Slug: arg.Slug, Name: arg.Name, InviteOnly: arg.InviteOnly}, nil
 }
 
 func (m *mockQuerier) InsertActiveFieldCryptoKey(_ context.Context, _ []byte) (coredb.FieldCryptoKey, error) {
@@ -551,6 +631,7 @@ func (m *mockQuerier) UpdateApp(_ context.Context, arg coredb.UpdateAppParams) e
 	if a, ok := m.apps[arg.ID]; ok {
 		a.Slug = arg.Slug
 		a.Name = arg.Name
+		a.InviteOnly = arg.InviteOnly
 		m.apps[arg.ID] = a
 	}
 	return nil

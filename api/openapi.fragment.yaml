@@ -108,8 +108,11 @@ paths:
       summary: Create a natural-person entity (admin)
       description: |
         Creates a new Entity of kind `natural_person`, a LegalEntity record,
-        and the associated NaturalPerson subtype record. Requires admin
-        privileges.
+        and the associated NaturalPerson subtype record. The person is owned
+        by the creating profile's ownership subject (a user, or the party of a
+        party profile), never by itself; the request takes no explicit owner.
+        The caller must be authorized to create natural persons within that
+        owner (a type-level check scoped to the owner).
       requestBody:
         required: true
         content:
@@ -297,10 +300,22 @@ paths:
     post:
       tags: [Entities]
       operationId: createServiceAccount
-      summary: Create a service-account entity (admin)
+      summary: Create a service-account entity
       description: |
-        Creates a new Entity of kind `service_account` and the associated
-        ServiceAccount subtype record. Requires admin privileges.
+        Creates a new Entity of kind `service_account`, its principal, the
+        ServiceAccount subtype record and the account's personal profile, in
+        one transaction.
+
+        The acting profile must be held by a user; any other caller (a
+        service account, a system actor) is refused with 403. The owner is
+        `owner_uuid` when given, otherwise the acting profile's ownership
+        subject, which must exist (a NULL subject is a 400). The caller must
+        be authorized to create service accounts within that owner. `app_uuid`
+        optionally binds the account to an app; an `app_uuid` that names no
+        live app is a 422 (`service_accounts.app_not_found`). An `owner_uuid`
+        that names nothing is reported as 403, like an owner the caller may not
+        use, and an owner outside the owner domain (not a user or legal
+        entity) is a 400.
       requestBody:
         required: true
         content:
@@ -309,17 +324,26 @@ paths:
               $ref: "#/components/schemas/CreateServiceAccountRequest"
       responses:
         "201":
-          description: Service-account entity created.
+          description: Service-account entity and its personal profile created.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Profile"
+                $ref: "#/components/schemas/CreateServiceAccountResponse"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "422":
+          description: |
+            `app_uuid` is well formed and the caller is authorized, but names no
+            live app (`service_accounts.app_not_found`). Only returned after
+            authorization.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /entities/service-accounts/{uuid}:
     get:
@@ -503,6 +527,140 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+
+  # --------------------------------------------------------------------------
+  # /apps — application registry (admin)
+  #
+  # Apps are entities of kind `app`: platform content with no owner. An app
+  # never owns anything and is not a principal. Mounted at the host's /v1.
+  # --------------------------------------------------------------------------
+  /apps:
+    get:
+      tags: [Apps]
+      operationId: listApps
+      summary: List apps (admin)
+      description: Lists non-archived apps, ordered by name.
+      responses:
+        "200":
+          description: The apps.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [apps]
+                properties:
+                  apps:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/App"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+    post:
+      tags: [Apps]
+      operationId: createApp
+      summary: Create an app (admin)
+      description: |
+        Creates an app entity (unowned) and its apps row. `invite_only`
+        defaults to false. A duplicate slug is a 409 (`apps.slug_taken`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAppRequest"
+      responses:
+        "201":
+          description: App created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/App"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /apps/{uuid}:
+    get:
+      tags: [Apps]
+      operationId: getApp
+      summary: Read an app (admin)
+      parameters:
+        - $ref: "#/components/parameters/EntityUUID"
+      responses:
+        "200":
+          description: The app.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/App"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+    put:
+      tags: [Apps]
+      operationId: updateApp
+      summary: Update an app (admin)
+      description: |
+        A blank or absent `slug` or `name`, and an absent or null
+        `invite_only`, leave the stored value unchanged. A duplicate slug is a
+        409 (`apps.slug_taken`).
+      parameters:
+        - $ref: "#/components/parameters/EntityUUID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAppRequest"
+      responses:
+        "200":
+          description: The updated app.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/App"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+    delete:
+      tags: [Apps]
+      operationId: archiveApp
+      summary: Archive an app (admin)
+      parameters:
+        - $ref: "#/components/parameters/EntityUUID"
+      responses:
+        "204":
+          description: App archived.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   # --------------------------------------------------------------------------
   # /field-crypto-keys — admin field-encryption-key rotation
@@ -1016,11 +1174,43 @@ components:
     CreateServiceAccountRequest:
       type: object
       required: [label]
-      description: Request body for admin creation of a service-account entity.
+      description: Request body for creation of a service-account entity.
       properties:
         label:
           type: string
           description: Short human-readable identifier for the service account.
+        app_uuid:
+          type: string
+          format: uuid
+          nullable: true
+          description: |
+            Optional app to bind the account to. Omit or null for an unbound
+            account. A malformed value is a 400.
+        owner_uuid:
+          type: string
+          format: uuid
+          nullable: true
+          description: |
+            Optional owner (a user or legal entity). Omit or null to use the
+            acting profile's ownership subject. A malformed value is a 400.
+
+    CreateServiceAccountResponse:
+      type: object
+      required: [uuid, label, profile_uuid]
+      description: |
+        A newly created service account. Internal ids are never exposed.
+      properties:
+        uuid:
+          type: string
+          format: uuid
+          description: Public UUID of the service-account entity.
+        label:
+          type: string
+          description: The stored (trimmed) label.
+        profile_uuid:
+          type: string
+          format: uuid
+          description: Public UUID of the account's personal profile.
 
     UpdateServiceAccountRequest:
       type: object
@@ -1031,6 +1221,57 @@ components:
         label:
           type: string
           description: Replacement label for the service account.
+
+    # -- Apps ------------------------------------------------------------------
+
+    App:
+      type: object
+      required: [uuid, slug, name, invite_only, created_at]
+      description: An application in the registry. Internal ids are never exposed.
+      properties:
+        uuid:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        name:
+          type: string
+        invite_only:
+          type: boolean
+          description: |
+            When true, starting a session for the app requires a `login` grant
+            on the app entity (enforced by mod-users). There is no party-level
+            equivalent.
+        created_at:
+          type: string
+          format: date-time
+
+    CreateAppRequest:
+      type: object
+      required: [slug, name]
+      properties:
+        slug:
+          type: string
+          description: Unique slug; blank is a 400 (`apps.slug_required`).
+        name:
+          type: string
+          description: Display name; blank is a 400 (`apps.name_required`).
+        invite_only:
+          type: boolean
+          default: false
+
+    UpdateAppRequest:
+      type: object
+      description: Every member is optional; an omitted member is left unchanged.
+      properties:
+        slug:
+          type: string
+        name:
+          type: string
+        invite_only:
+          type: boolean
+          nullable: true
+          description: Absent or null leaves the flag unchanged.
 
     # -- Field-crypto-key rotation admin API -----------------------------------
 

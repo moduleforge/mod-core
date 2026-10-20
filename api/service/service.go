@@ -64,7 +64,7 @@ func New(
 		Entity:         &EntityService{db: db, az: az, obs: obs, newQuerier: newQ, entityResolver: entityResolver},
 		NaturalPerson:  &NaturalPersonService{db: db, az: az, obs: obs, cipher: rc, newQuerier: newQ, entityResolver: entityResolver, typeResolver: typeResolver},
 		Organization:   &OrganizationService{db: db, az: az, obs: obs, cipher: rc, newQuerier: newQ, entityResolver: entityResolver, typeResolver: typeResolver},
-		ServiceAccount: &ServiceAccountService{db: db, az: az, obs: obs, newQuerier: newQ, entityResolver: entityResolver, typeResolver: typeResolver},
+		ServiceAccount: &ServiceAccountService{db: db, az: az, obs: obs, newQuerier: newQ, entityResolver: entityResolver},
 		q:              q,
 	}
 }

@@ -98,3 +98,21 @@ architectural_impact: true
 - After natural-person ownership and the system-actor helper.
 - After apps `invite_only`, HTTP routes and handler tests.
 - After the OpenAPI fragment and docs rows.
+
+## Status
+
+Outcome: succeeded (2026-10-20).
+
+Validation summary: `cd api && go build ./... && go vet ./...` and `make lint` pass; `go test ./service/... ./httpapi/...` passes (full `go test ./...` also green); the new integration suite `api/internal/principalit` passes against a throwaway Postgres 16 (service-account creation end to end with the deferred one-personal-profile check, the check's negative case, `CreateServiceAccountInTx` on a descendant type, non-user creator refused, natural-person ownership, `SystemActorProfileID`, apps `invite_only` round trip); the `invite_only|owner_uuid|profile_uuid` grep finds the new fields in `api/openapi.fragment.yaml`; `grep -rn "TODO(principal-services-and-apps)" api` returns nothing.
+
+Changed (repo-relative): `api/service/service_account.go`, `api/service/natural_person.go`, `api/service/system_actor.go` (new), `api/service/entity_owner.go` (new `WithCreatedBy` option), `api/service/service.go`, `api/httpapi/service_accounts.go`, `api/httpapi/apps.go`, `api/openapi.fragment.yaml`, `README.md`, `AGENTS.md`, plus tests (`api/service/principal_services_test.go`, `api/service/entity_owner_test.go`, `api/service/mock_test.go`, updated service-account call sites, `api/httpapi/apps_test.go`, `apps_decode_order_test.go`, `handlers_create_test.go`, `entities_order_test.go`, `masked_lookup_test.go`, `mock_test.go`, `order_helpers_test.go`, and `api/internal/principalit/`).
+
+Decisions and notes:
+
+- `ServiceAccountServicer.Create` now returns `CreatedServiceAccount{ServiceAccount, UUID, EntityID, ProfileUUID}` (was `(ServiceAccount, uuid, error)`); `CreateServiceAccountInTx` is a method on the servicer (so app-mfmanager reaches it through `Services.ServiceAccount`) and authorizes against the created type's own id.
+- `Create` settles every precondition and the authorization with the caller-supplied querier before opening the transaction, so an unauthorized caller never reaches the persistence layer (keeps the 401, 400, 403 order tests green).
+- `CreateNaturalPersonInput` gains `OwnerID *int64` and `CreatedByProfileID *int64`, read by `CreateInTx` only; `Create` ignores them. `service.WithCreatedBy` was added to support `CreatedByProfileID`.
+- Apps are created unowned (`WithoutOwner`): platform content, per the removed TODO.
+- `PUT /apps/{uuid}` treats an absent or null `invite_only` as unchanged.
+- An unknown `app_uuid` is `422` `service_accounts.app_not_found`, after authorization.
+- The pre-existing `//go:build integration` suites in `api/service`, `api/httpapi`, `api/types` and `api/authz/setup` already fail on the schema rewrite (stale fixtures such as the `corporation` type); they belong to the invariant-integration-tests task and were not touched beyond one compile fix in `api/service/type_level_authz_integration_test.go`.

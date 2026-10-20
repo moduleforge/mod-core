@@ -25,6 +25,19 @@ type CreateNaturalPersonInput struct {
 	FamilyName string
 	// DisplayName is no longer stored; display is derived via the display registry.
 	SSN string // optional plaintext; "" means not recorded
+
+	// OwnerID and CreatedByProfileID are read by CreateInTx only; Create
+	// always owns the person by the acting profile's ownership subject and
+	// ignores both.
+	//
+	// OwnerID is the entity id that owns the new person. Nil means the acting
+	// profile's ownership subject (NULL when that subject is NULL). It is never
+	// the person itself. CreateInTx does not authorize, so the caller must have
+	// authorized creation against this owner (authz.AuthorizeTypeIn).
+	OwnerID *int64
+	// CreatedByProfileID is the profile stamped as created_by_profile_id. Nil
+	// means the acting profile on ctx (opctx.ProfileID).
+	CreatedByProfileID *int64
 }
 
 // UpdateNaturalPersonInput carries the fields that may be updated on a natural person.
@@ -40,7 +53,9 @@ type UpdateNaturalPersonInput struct {
 type NaturalPersonServicer interface {
 	Create(ctx context.Context, q coredb.Querier, in CreateNaturalPersonInput) (coredb.CreateNaturalPersonRow, uuid.UUID, error)
 	// CreateInTx creates a natural person within an already-open transaction.
-	// It does not call Authorize; the caller authorizes at its own level.
+	// It does not call Authorize; the caller authorizes at its own level,
+	// against in.OwnerID (authz.AuthorizeTypeIn). in.OwnerID and
+	// in.CreatedByProfileID select the owner and creator.
 	// Returns the new record, the entity's public UUID, the entity's internal ID,
 	// and any error. The caller must call ObserveAfterCommit after the tx commits.
 	CreateInTx(ctx context.Context, tx pgx.Tx, in CreateNaturalPersonInput) (coredb.CreateNaturalPersonRow, uuid.UUID, int64, error)
@@ -76,11 +91,14 @@ func (s *NaturalPersonService) querier(tx pgx.Tx) coredb.Querier {
 // the transaction boundary). The in-tx observer (Observe) is called before the
 // function returns so the audit row participates in the same transaction.
 //
+// opts select the owner and creator passed to CreateEntity.
+//
 // Returns the new record, the entity's public UUID, and any error.
 func (s *NaturalPersonService) createNaturalPersonInTx(
 	ctx context.Context,
 	tx pgx.Tx,
 	in CreateNaturalPersonInput,
+	opts ...CreateOption,
 ) (coredb.CreateNaturalPersonRow, uuid.UUID, int64, error) {
 	q := s.querier(tx)
 
@@ -90,10 +108,7 @@ func (s *NaturalPersonService) createNaturalPersonInTx(
 		return coredb.CreateNaturalPersonRow{}, uuid.UUID{}, 0, fmt.Errorf("natural_person.createInTx resolve type: %w", err)
 	}
 
-	// TODO(principal-services-and-apps): natural persons take an explicit owner
-	// and creator (CreateInTx input OwnerID/CreatedByProfileID); until then the
-	// acting profile's ownership subject owns the record.
-	ent, err := CreateEntity(ctx, q, t.ID)
+	ent, err := CreateEntity(ctx, q, t.ID, opts...)
 	if err != nil {
 		return coredb.CreateNaturalPersonRow{}, uuid.UUID{}, 0, fmt.Errorf("natural_person.createInTx entity: %w", err)
 	}
@@ -170,26 +185,38 @@ func (s *NaturalPersonService) CreateInTx(
 			Message: "family_name is required",
 		})
 	}
-	return s.createNaturalPersonInTx(ctx, tx, in)
+	var opts []CreateOption
+	if in.OwnerID != nil {
+		opts = append(opts, WithOwner(*in.OwnerID))
+	}
+	if in.CreatedByProfileID != nil {
+		opts = append(opts, WithCreatedBy(*in.CreatedByProfileID))
+	}
+	return s.createNaturalPersonInTx(ctx, tx, in, opts...)
 }
 
 // Create inserts entity → legal_entity → natural_person rows atomically inside
-// a transaction. The caller-supplied q parameter is accepted for interface
-// compatibility but the service opens its own transaction via s.db.
-// Returns the new record and the entity's public UUID. Requires admin authorization.
+// a transaction. The caller-supplied q reads the creator's ownership subject
+// for the pre-create authorization; the mutation runs in a transaction the
+// service opens via s.db. The person is owned by that subject (never itself).
+// Returns the new record and the entity's public UUID.
 func (s *NaturalPersonService) Create(
 	ctx context.Context,
-	_ coredb.Querier,
+	q coredb.Querier,
 	in CreateNaturalPersonInput,
 ) (coredb.CreateNaturalPersonRow, uuid.UUID, error) {
-	// 1. Type-level authorization: creating a resource of this type is a
-	// type-level question, answered through the type-level helper. Today that
-	// is wildcard-only authority. The type id is a types.id, never an
-	// entities.id, so it must NEVER be passed to Authorize as an entity
-	// target: an entity-semantic Authorizer would match it against an
-	// unrelated entity and grant create to its owner or a targeted grantee.
+	// 1. Type-level authorization against the owner the person will have: the
+	// creator's ownership subject, never the person itself (decision D3). The
+	// type id is a types.id, never an entities.id, so it must NEVER be passed
+	// to Authorize as an entity target: an entity-semantic Authorizer would
+	// match it against an unrelated entity and grant create to its owner or a
+	// targeted grantee.
+	owner, err := ResolveOwnershipSubject(ctx, q)
+	if err != nil {
+		return coredb.CreateNaturalPersonRow{}, uuid.UUID{}, err
+	}
 	typeID := s.typeResolver.IDForSlugMust("natural_person")
-	if err := authz.AuthorizeType(ctx, s.az, "create", typeID); err != nil {
+	if err := authz.AuthorizeTypeIn(ctx, s.az, "create", typeID, owner); err != nil {
 		return coredb.CreateNaturalPersonRow{}, uuid.UUID{}, err
 	}
 
@@ -211,15 +238,21 @@ func (s *NaturalPersonService) Create(
 	}
 
 	// 2. Mutate inside a transaction; observers participate in the same tx.
+	// The owner is passed explicitly so the row is owned by the subject that
+	// was just authorized.
+	ownerOpt := WithoutOwner()
+	if owner != nil {
+		ownerOpt = WithOwner(*owner)
+	}
 	var (
 		np         coredb.CreateNaturalPersonRow
 		entityUUID uuid.UUID
 		entityID   int64
 	)
 
-	err := txhelper.Run(ctx, s.db, func(ctx context.Context, tx pgx.Tx) error {
+	err = txhelper.Run(ctx, s.db, func(ctx context.Context, tx pgx.Tx) error {
 		var err error
-		np, entityUUID, entityID, err = s.createNaturalPersonInTx(ctx, tx, in)
+		np, entityUUID, entityID, err = s.createNaturalPersonInTx(ctx, tx, in, ownerOpt)
 		return err
 	})
 	if err != nil {

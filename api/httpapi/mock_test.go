@@ -102,14 +102,33 @@ func (f *fakeOrganizationService) UpdateByEntityUUID(_ context.Context, _ coredb
 var _ service.OrganizationServicer = (*fakeOrganizationService)(nil)
 
 type fakeServiceAccountService struct {
-	profile    service.EntityView
-	createSA   coredb.ServiceAccount
-	createUUID uuid.UUID
-	err        error
+	profile           service.EntityView
+	createSA          coredb.ServiceAccount
+	createUUID        uuid.UUID
+	createProfileUUID uuid.UUID
+	err               error
+
+	// gotCreate records the input of the last Create call.
+	gotCreate service.CreateServiceAccountInput
+	calls     int
 }
 
-func (f *fakeServiceAccountService) Create(_ context.Context, _ coredb.Querier, _ service.CreateServiceAccountInput) (coredb.ServiceAccount, uuid.UUID, error) {
-	return f.createSA, f.createUUID, f.err
+func (f *fakeServiceAccountService) Create(_ context.Context, _ coredb.Querier, in service.CreateServiceAccountInput) (service.CreatedServiceAccount, error) {
+	f.calls++
+	f.gotCreate = in
+	if f.err != nil {
+		return service.CreatedServiceAccount{}, f.err
+	}
+	return service.CreatedServiceAccount{ServiceAccount: f.createSA, UUID: f.createUUID, ProfileUUID: f.createProfileUUID}, nil
+}
+
+func (f *fakeServiceAccountService) CreateServiceAccountInTx(_ context.Context, _ pgx.Tx, _ string, in service.CreateServiceAccountInput) (service.CreatedServiceAccount, error) {
+	f.calls++
+	f.gotCreate = in
+	if f.err != nil {
+		return service.CreatedServiceAccount{}, f.err
+	}
+	return service.CreatedServiceAccount{ServiceAccount: f.createSA, UUID: f.createUUID, ProfileUUID: f.createProfileUUID}, nil
 }
 
 func (f *fakeServiceAccountService) GetByEntityUUID(_ context.Context, _ coredb.Querier, _ uuid.UUID) (service.EntityView, error) {

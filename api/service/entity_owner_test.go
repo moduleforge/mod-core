@@ -165,3 +165,44 @@ func TestResolveOwnershipSubject(t *testing.T) {
 		t.Fatalf("got %v, %v; want nil for a NULL subject", got, err)
 	}
 }
+
+func TestCreateEntity_WithCreatedBy(t *testing.T) {
+	q := &ownerStubQuerier{subject: pgtype.Int8{Int64: 55, Valid: true}}
+	if _, err := CreateEntity(actingCtx(9), q, 3, WithCreatedBy(12)); err != nil {
+		t.Fatal(err)
+	}
+	want := coredb.CreateEntityParams{
+		FundamentalTypeID:  3,
+		OwnerID:            pgtype.Int8{Int64: 55, Valid: true}, // still the acting profile's subject
+		CreatedByProfileID: pgtype.Int8{Int64: 12, Valid: true},
+	}
+	if q.got != want {
+		t.Errorf("CreateEntity params = %+v; want %+v", q.got, want)
+	}
+	if q.subjectFor != 9 {
+		t.Errorf("ownership subject looked up for profile %d; want the acting profile 9", q.subjectFor)
+	}
+}
+
+func TestCreateEntity_WithCreatedByNeedsNoAuthContextWithExplicitOwner(t *testing.T) {
+	q := &ownerStubQuerier{}
+	if _, err := CreateEntity(context.Background(), q, 3, WithOwner(4), WithCreatedBy(12)); err != nil {
+		t.Fatalf("explicit owner and creator: %v", err)
+	}
+	if q.got.OwnerID.Int64 != 4 || q.got.CreatedByProfileID.Int64 != 12 {
+		t.Errorf("params = %+v", q.got)
+	}
+	for name, opts := range map[string][]CreateOption{
+		"creator only": {WithCreatedBy(12)},
+		"owner only":   {WithOwner(4)},
+		"neither":      nil,
+	} {
+		q := &ownerStubQuerier{}
+		if _, err := CreateEntity(context.Background(), q, 3, opts...); !errors.Is(err, ErrForbidden) {
+			t.Errorf("%s: err = %v; want ErrForbidden", name, err)
+		}
+		if q.created {
+			t.Errorf("%s: an entity was created without an acting profile", name)
+		}
+	}
+}

@@ -131,7 +131,20 @@ func newEntityOrderFixture() *entityOrderFixture {
 		serviceAccountsByEntityID: map[int64]coredb.ServiceAccount{
 			13: {EntityID: 13, Label: "ci-bot"},
 		},
+		// Service-account creation needs the acting profile to be held by a
+		// user and a non-NULL ownership subject. Both actors act as
+		// personal profiles of the same user.
+		ownershipSubject: pgtype.Int8{Int64: orderUserID, Valid: true},
+		profilesByID: map[int64]coredb.Profile{
+			orderOwnerID:    {EntityID: orderOwnerID, HolderID: orderUserID, Status: "active"},
+			orderStrangerID: {EntityID: orderStrangerID, HolderID: orderUserID, Status: "active"},
+		},
+		typesBySlug: map[string]coredb.Type{
+			"service_account": {ID: 103, Slug: "service_account", Concrete: true},
+			"user":            {ID: 104, Slug: "user", Concrete: true},
+		},
 	}
+	q.entitiesByID[orderUserID] = coredb.GetEntityByIDRow{ID: orderUserID, Uuid: uuid.New(), FundamentalTypeID: 104, FundamentalTypeSlug: "user"}
 	// The natural-person profile read decrypts the (empty) SSN blob, so the
 	// service needs a real cipher.
 	cipher, err := fieldcrypto.NewFromKey(bytes.Repeat([]byte{7}, 32))
@@ -461,4 +474,53 @@ func TestEntityRoutes_MaskedMissProbesAuthorizerOnceWithTargetZero(t *testing.T)
 			t.Errorf("Authorize calls: got %d, want 0", n)
 		}
 	})
+}
+
+// TestServiceAccountCreate_UUIDFieldsErrorOrder pins 401 -> 400 -> 403 -> 500
+// (persistence reached) for the optional app_uuid and owner_uuid members of
+// POST /entities/service-accounts, over the real service.
+func TestServiceAccountCreate_UUIDFieldsErrorOrder(t *testing.T) {
+	f := newEntityOrderFixture()
+	const path = "/entities/service-accounts"
+	do := func(body string, actor int64) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		if actor != 0 {
+			req = withActor(req, actor)
+		}
+		rec := httptest.NewRecorder()
+		f.router.ServeHTTP(rec, req)
+		return rec
+	}
+	appUUID := uuid.New().String()
+	malformed := `{"label":"bot","app_uuid":"nope"}`
+	good := `{"label":"bot","app_uuid":"` + appUUID + `"}`
+	unknownOwner := `{"label":"bot","owner_uuid":"` + uuid.New().String() + `"}`
+
+	f.az.reset()
+	if rec := do(malformed, 0); rec.Code != http.StatusUnauthorized {
+		t.Errorf("anonymous+malformed: got %d, want 401", rec.Code)
+	}
+	if rec := do(malformed, orderStrangerID); rec.Code != http.StatusBadRequest {
+		t.Errorf("unauthorized+malformed: got %d, want 400 - %s", rec.Code, rec.Body.String())
+	}
+	if n := len(f.az.snapshot()); n != 0 {
+		t.Errorf("Authorize calls before shape rejection: got %d, want 0", n)
+	}
+	if rec := do(good, orderStrangerID); rec.Code != http.StatusForbidden {
+		t.Errorf("unauthorized+good: got %d, want 403 - %s", rec.Code, rec.Body.String())
+	}
+	// An owner uuid that names nothing is masked the same as a forbidden one.
+	if rec := do(unknownOwner, orderOwnerID); rec.Code != http.StatusForbidden {
+		t.Errorf("authorized+unknown owner: got %d, want 403 - %s", rec.Code, rec.Body.String())
+	}
+	// An authorized, well-formed request clears every gate and stops at the
+	// refused transaction.
+	before := f.db.begins()
+	if rec := do(good, orderOwnerID); rec.Code != http.StatusInternalServerError {
+		t.Errorf("authorized+good: got %d, want 500 (persistence refused) - %s", rec.Code, rec.Body.String())
+	}
+	if f.db.begins() != before+1 {
+		t.Errorf("transaction begins = %d, want %d: the gates were not all cleared", f.db.begins(), before+1)
+	}
 }
