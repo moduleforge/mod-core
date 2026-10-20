@@ -133,7 +133,7 @@ const COLOR_THEME_MAP = [
   ['mf-border', '--color-border'],
   ['mf-input', '--color-input'],
   ['mf-ring', '--color-ring'],
-  // Added by task-002 (primitive audit): ProfileEditor's success banner used raw
+  // Added by task-002 (primitive audit): AccountEditor's success banner used raw
   // `green-*` Tailwind palette classes because `--mf-success`/`--mf-success-foreground`
   // were defined (tokens/semantic/color.{light,dark}.json) but never wired to a Tailwind
   // color utility. Wiring them here — mirroring every other semantic color role — lets the

@@ -1,6 +1,6 @@
 # @moduleforge/core-gui
 
-React component library for entity editing UIs. Provides `<ProfileEditor>` and related entity-form components for use in consumer Next.js applications.
+React component library for entity editing UIs. Provides `<AccountEditor>`, `<OrganizationForm>` and related entity-form components for use in consumer Next.js applications.
 
 ## Build
 
@@ -193,6 +193,14 @@ items, allowed origins and `home` node from the app and knows nothing about the 
 A future identity-bound header (a user menu, or a combined user menu plus switcher) belongs in
 `users-gui`, and should compose core-gui's `HomeAppSwitcher` rather than own it, so this package
 never grows identity logic.
+
+### Token storage
+
+The default auth handler keeps the bearer token per tab: it reads and clears the `auth_token` key in
+`sessionStorage` (guarded to no-op during SSR), never `localStorage`. Every request sends
+`credentials: 'omit'`, so no cookie rides along, and the token travels only as
+`Authorization: Bearer <token>`. An app that stores its token elsewhere supplies its own `getToken`
+and `onUnauthenticated` through `configureApiClient`.
 
 ### Unauthenticated redirect
 

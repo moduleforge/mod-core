@@ -72,3 +72,13 @@ Go or SQL task to have landed. Parallel-eligible with every other task in the ph
 - After the manifest edit.
 - After `OrganizationForm` and `AccountEditor` renames with `index.ts`.
 - After the api-client change and its tests.
+
+## Status
+
+Outcome: succeeded (2026-10-20). Validation: gui tests (132 pass), typecheck and build pass; the
+rename, `localStorage`, `credentials: 'omit'` and manifest `corporation` greps give the expected
+results. Changed: `moduleforge.module.yaml` (comment), `gui/src/OrganizationForm*.tsx`,
+`gui/src/AccountEditor*.tsx`, `gui/src/index.ts`, `gui/src/lib/api-client.ts` and its test,
+`gui/README.md`, `gui/tokens/CONTRACT.md`, `gui/tokens/semantic/layout.json`,
+`gui/style-dictionary/build-tokens.mjs`. `AGENTS.md` needed no change (no gui row names the renamed
+components). `ServiceAccountForm` left unchanged. Token rebuild produced no tracked output change.

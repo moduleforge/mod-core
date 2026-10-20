@@ -4,24 +4,22 @@ import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
-import { Badge } from './ui/badge';
 
-export interface ProfileData {
+export interface AccountData {
   email: string;
   given_name: string;
   family_name: string;
-  is_admin: boolean;
   is_email_verified: boolean;
   created_at?: string;
 }
 
-export interface ProfileEditorProps {
-  initial: ProfileData;
-  onSave: (patch: Pick<ProfileData, 'given_name' | 'family_name'>) => Promise<void>;
+export interface AccountEditorProps {
+  initial: AccountData;
+  onSave: (patch: Pick<AccountData, 'given_name' | 'family_name'>) => Promise<void>;
   readOnly?: boolean;
 }
 
-export function ProfileEditor({ initial, onSave, readOnly = false }: ProfileEditorProps) {
+export function AccountEditor({ initial, onSave, readOnly = false }: AccountEditorProps) {
   const [givenName, setGivenName] = useState(initial.given_name);
   const [familyName, setFamilyName] = useState(initial.family_name);
   const [error, setError] = useState<string | null>(null);
@@ -66,7 +64,7 @@ export function ProfileEditor({ initial, onSave, readOnly = false }: ProfileEdit
       style={{ ['--mf-max-content-width' as string]: '36rem' } as CSSProperties}
     >
       <div className="mb-6">
-        <h1 className="text-2xl font-semibold">Profile</h1>
+        <h1 className="text-2xl font-semibold">Account</h1>
         <p className="text-sm text-muted-foreground mt-1">Manage your account details</p>
       </div>
 
@@ -77,9 +75,6 @@ export function ProfileEditor({ initial, onSave, readOnly = false }: ProfileEdit
               <CardTitle>{initial.given_name} {initial.family_name}</CardTitle>
               <CardDescription>{initial.email}</CardDescription>
             </div>
-            {initial.is_admin && (
-              <Badge>Admin</Badge>
-            )}
           </div>
         </CardHeader>
         <CardContent>
@@ -92,7 +87,7 @@ export function ProfileEditor({ initial, onSave, readOnly = false }: ProfileEdit
             {success && (
               <div className="flex items-center gap-2 rounded-lg border border-success/50 bg-success/10 px-3 py-2 text-sm text-success">
                 <CheckCircle2 className="size-4" />
-                Profile updated successfully.
+                Account updated successfully.
               </div>
             )}
             <div className="flex flex-col gap-1.5">
