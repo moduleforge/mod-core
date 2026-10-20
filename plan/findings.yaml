@@ -108,6 +108,15 @@ items:
         - priority:unspecified
         - effort:unspecified
       text: 'Merge note: this task and organization-service-and-http both touch api/httpapi/router.go and api/openapi.fragment.yaml; router.go was not edited by this task.'
+    - title: 'Behaviour: service-account creator can learn'
+      id: 4s1w
+      date: "2026-10-20"
+      tags:
+        - type:ambiguity
+        - plan/phase:identity-schema-and-entity-services
+        - priority:unspecified
+        - effort:unspecified
+      text: 'Behaviour: service-account creator can learn whether an app_uuid exists via 422 vs 201.'
 closed:
     - id: 3RbA
       title: docs/architecture/identity-model-er.mmd and .
