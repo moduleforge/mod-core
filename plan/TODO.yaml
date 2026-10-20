@@ -143,7 +143,7 @@ phases:
           tier: sonnet-high
           digest: Added integration coverage for owner domain, immutability, profiles, deferred machine-profile check, ensure/claim functions, platform settings, organization legal_form and file-level test rewrites; all pass against throwaway Postgres; 20 mutation breaks each caught.
           git:
-            branch: null
+            branch: plan/identity-model-impl-02-007
             commit: []
             merge: null
         - number: 8
