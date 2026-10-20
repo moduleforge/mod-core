@@ -38,6 +38,7 @@ items:
           The invariant (ImpersonatorPrincipalID != 0 implies SessionID != 0) is documentation only. AuthContext is a plain struct and WithAuthContext does not validate, so any host code can build an impersonating context without a session that a session-gated assurance check would skip. Authorize here is interface-only, so no in-repo implementation was found to be exploitable; reachability depends on host implementations.
         recommendation:
           Consider enforcing the invariant: have WithAuthContext or a constructor reject or normalize impersonating contexts lacking SessionID, and/or have Authorizer implementations key assurance exemption on explicit system/anonymous markers rather than on absence of a session.
+        open question (evaluator, quoted data): Should mod-core enforce the AuthContext invariant in code, and if so, how? Options: (1) keep documentation-only (status quo; recommended); (2) panic in WithAuthContext on a violating context; (3) add a validating constructor returning an error; (4) amend D23 so Authorizers exempt only explicit system-actor/anonymous markers. Option 4 changes the Authorize contract that mod-users, mod-workflows, mod-repos and mod-tasks rely on. Not resolved autonomously because internal_escalation.certainty could not be resolved (stale flow-mcp binary).
 closed:
     - id: 3RbA
       title: docs/architecture/identity-model-er.mmd and .
