@@ -74,7 +74,7 @@ phases:
             branch: plan/identity-model-impl-02-001
             commit:
                 - ddb4d6a
-            merge: null
+            merge: 5b3e5c9
         - number: 2
           slug: regenerate-queries-and-sqlstate-helpers
           title: Regenerate Queries and SQLSTATE Helpers
