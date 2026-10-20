@@ -18,4 +18,13 @@ items:
         - priority:unspecified
         - effort:unspecified
       text: The ADR data-model prose does not describe login_handoff rows beyond the kind name.
+    - title: 'Requirement 7: file a followup for docs-mf-st'
+      id: S25w
+      date: "2026-10-20"
+      tags:
+        - type:ambiguity
+        - plan/phase:auth-context-and-authz-contract
+        - priority:unspecified
+        - effort:unspecified
+      text: 'Requirement 7: file a followup for docs-mf-standards. Target project: docs-mf-standards. Title: ''WriteError delegates ActionRequiredError''. Tags: type:documentation. Text: ''api-response-design.md, section Go-layer ownership, describes WriteActionRequired as the only action-required path and says WriteError never emits the action envelope. mod-core apiresp now has ActionRequired(...) / *ActionRequiredError, and WriteError delegates it to WriteActionRequired (wrapped errors included, outermost wins; 403 and 409 actions unwrap to ErrForbidden and ErrConflict). Update the standard so it records that WriteError renders an ActionRequiredError as the action envelope and that WriteActionRequired remains the only place that builds an ActionEnvelope.'''
 closed: []
