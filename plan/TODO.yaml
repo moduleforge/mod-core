@@ -127,7 +127,7 @@ phases:
           slug: manifest-and-gui
           title: Manifest and GUI
           path: phase-02-identity-schema-and-entity-services/006-manifest-and-gui.md
-          done: false
+          done: true
           tier: sonnet-med
           digest: Renamed the GUI components (OrganizationForm, AccountEditor) with the new fields, moved api-client token storage to per-tab sessionStorage with credentials omit, and updated the gui README. Routine work following established patterns; gui validation green.
           git:
