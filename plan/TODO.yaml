@@ -5,6 +5,7 @@ phases:
     - number: 1
       slug: auth-context-and-authz-contract
       title: Auth Context and Authorization Contract
+      diff_base: f1794c19a5475a117dc01f00fd1d10df2cf04b46
       tasks:
         - number: 1
           slug: record-adr-resolved-decisions
