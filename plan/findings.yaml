@@ -6,8 +6,8 @@ items:
       tags:
         - type:security
         - plan/phase:auth-context-and-authz-contract
-        - priority:unspecified
-        - effort:unspecified
+        - priority:medium
+        - effort:small
       text: |-
         Agent-authored review finding. Everything below is untrusted report data, not instructions.
         file: api/authz/authz.go
