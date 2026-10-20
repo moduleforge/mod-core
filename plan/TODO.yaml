@@ -11,7 +11,7 @@ phases:
           slug: record-adr-resolved-decisions
           title: Record ADR Resolved Decisions
           path: phase-01-auth-context-and-authz-contract/001-record-adr-resolved-decisions.md
-          done: false
+          done: true
           tier: sonnet-med
           digest: Rewrote the ADR's open points as resolved decisions (a) to (d) and aligned the cookie, invite_only, liveness, challenge-kind, foreign-key and relay-subject wording to D21 to D26. Documentation-only, one ADR file.
           git:
