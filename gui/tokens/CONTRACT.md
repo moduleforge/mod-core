@@ -323,7 +323,7 @@ compiler-baked `--mf-max-content-width-narrow-default: 42rem` in `:root` plus a 
 registration — but, like `--mf-max-content-width` before it, it does **not** feed a dedicated
 Tailwind utility or its own `@utility container` variant; the existing `container` utility's
 `max-width` still reads only `--mf-max-content-width`. A page opts into the narrow measure the same
-way `ProfileEditor.tsx` opts into a page-specific width today (followup AkGw): adopt the `container`
+way `AccountEditor.tsx` opts into a page-specific width today (followup AkGw): adopt the `container`
 utility, then pin `--mf-max-content-width` locally, for that scope only, to the narrow role's
 fallback-chained value:
 

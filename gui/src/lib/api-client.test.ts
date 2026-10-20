@@ -74,6 +74,59 @@ describe('request()', () => {
   });
 });
 
+describe('default token storage and credentials', () => {
+  afterEach(() => {
+    window.sessionStorage.removeItem('auth_token');
+    window.localStorage.removeItem('auth_token');
+    global.fetch = originalFetch;
+  });
+
+  function captureInit(): { init: () => RequestInit } {
+    let captured: RequestInit = {};
+    global.fetch = mock((_input: unknown, init?: RequestInit) => {
+      captured = init ?? {};
+      return Promise.resolve(jsonResponse(200, {}));
+    }) as unknown as typeof fetch;
+    return { init: () => captured };
+  }
+
+  test('sends the sessionStorage token as an Authorization: Bearer header', async () => {
+    window.sessionStorage.setItem('auth_token', 'tab-token');
+    const cap = captureInit();
+
+    await request('/api/widgets/1');
+
+    const headers = cap.init().headers as Record<string, string>;
+    expect(headers['Authorization']).toBe('Bearer tab-token');
+  });
+
+  test('ignores a token left in localStorage', async () => {
+    window.localStorage.setItem('auth_token', 'persisted-token');
+    const cap = captureInit();
+
+    await request('/api/widgets/1');
+
+    const headers = cap.init().headers as Record<string, string>;
+    expect(headers['Authorization']).toBeUndefined();
+  });
+
+  test('sends credentials: omit on every request', async () => {
+    const cap = captureInit();
+
+    await request('/api/widgets/1');
+
+    expect(cap.init().credentials).toBe('omit');
+  });
+
+  test('credentials: omit cannot be overridden by the caller', async () => {
+    const cap = captureInit();
+
+    await request('/api/widgets/1', { credentials: 'include' });
+
+    expect(cap.init().credentials).toBe('omit');
+  });
+});
+
 describe('unauthenticatedRedirectUrl', () => {
   const originalLocation = window.location;
   let hrefAssignments: string[];
@@ -103,13 +156,13 @@ describe('unauthenticatedRedirectUrl', () => {
         },
       },
     });
-    window.localStorage.setItem('auth_token', 'tok');
+    window.sessionStorage.setItem('auth_token', 'tok');
   });
 
   afterEach(() => {
     configureApiClient({ unauthenticatedRedirectUrl: '/auth/login' });
     Object.defineProperty(window, 'location', { configurable: true, value: originalLocation });
-    window.localStorage.removeItem('auth_token');
+    window.sessionStorage.removeItem('auth_token');
     global.fetch = originalFetch;
   });
 
@@ -117,7 +170,7 @@ describe('unauthenticatedRedirectUrl', () => {
     await fire401();
 
     expect(hrefAssignments).toEqual(['/auth/login']);
-    expect(window.localStorage.getItem('auth_token')).toBeNull();
+    expect(window.sessionStorage.getItem('auth_token')).toBeNull();
   });
 
   test('navigates to a configured same-origin path', async () => {
@@ -125,7 +178,7 @@ describe('unauthenticatedRedirectUrl', () => {
     await fire401();
 
     expect(hrefAssignments).toEqual(['/login']);
-    expect(window.localStorage.getItem('auth_token')).toBeNull();
+    expect(window.sessionStorage.getItem('auth_token')).toBeNull();
   });
 
   test('navigates to a configured absolute https URL', async () => {
@@ -155,7 +208,7 @@ describe('unauthenticatedRedirectUrl', () => {
       // The origin guard has no reset API (omitting allowedOrigins keeps the
       // value); 'http://localhost' matches the stubbed window.location origin,
       // so later relative requests in this file stay allowed.
-      configureApiClient({ getToken: () => window.localStorage.getItem('auth_token') });
+      configureApiClient({ getToken: () => window.sessionStorage.getItem('auth_token') });
     }
   });
 
@@ -202,7 +255,7 @@ describe('unauthenticatedRedirectUrl', () => {
       // the URL and would mask later unauthenticatedRedirectUrl changes.
       configureApiClient({
         onUnauthenticated: () => {
-          window.localStorage.removeItem('auth_token');
+          window.sessionStorage.removeItem('auth_token');
           window.location.href = '/auth/login';
         },
       });

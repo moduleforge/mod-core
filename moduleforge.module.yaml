@@ -77,7 +77,7 @@ provides:
     # displayRegistry is the single shared *display.Registry every module's
     # renderer registration targets. NewDisplayRegistry both builds the
     # registry and registers mod-core's own builtin renderers (natural_person,
-    # corporation, service_account) as a side effect of construction — the
+    # organization, service_account) as a side effect of construction — the
     # manifest spec's provides.services[] section explicitly sanctions a
     # side-effecting constructor, citing this module's own
     # fieldcrypto.NewFromEnvOrGenerate as the shipped precedent.
