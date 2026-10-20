@@ -122,7 +122,7 @@ phases:
             branch: plan/identity-model-impl-02-005
             commit:
                 - dfb5e21
-            merge: null
+            merge: 2c3238e
         - number: 6
           slug: manifest-and-gui
           title: Manifest and GUI
