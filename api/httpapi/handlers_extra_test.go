@@ -275,11 +275,11 @@ func TestGetServiceAccount_200(t *testing.T) {
 	}
 }
 
-// --- profileResponse SA branch ---
+// --- entityViewResponse SA branch ---
 
 func TestProfileResponse_ServiceAccount(t *testing.T) {
 	profile := buildSAProfile()
-	resp := profileResponse(profile)
+	resp := entityViewResponse(profile)
 	if resp["kind"] != "service_account" {
 		t.Errorf("kind: got %v", resp["kind"])
 	}
@@ -288,7 +288,7 @@ func TestProfileResponse_ServiceAccount(t *testing.T) {
 	}
 }
 
-// --- profileResponse type branch ---
+// --- entityViewResponse type branch ---
 
 func TestProfileResponse_Type(t *testing.T) {
 	dep := time.Date(2026, 3, 4, 5, 6, 7, 0, time.UTC)
@@ -300,7 +300,7 @@ func TestProfileResponse_Type(t *testing.T) {
 			ParentID: &parent, Concrete: true, DeprecatedAt: &dep, EntityID: 99,
 		},
 	}
-	resp := profileResponse(profile)
+	resp := entityViewResponse(profile)
 	want := map[string]any{
 		"kind": "type", "type_slug": "widget", "type_name": "Widget",
 		"type_description": "a widget", "concrete": true, "deprecated_at": "2026-03-04T05:06:07Z",
@@ -320,7 +320,7 @@ func TestProfileResponse_Type(t *testing.T) {
 	}
 
 	profile.Type.DeprecatedAt = nil
-	if _, ok := profileResponse(profile)["deprecated_at"]; ok {
+	if _, ok := entityViewResponse(profile)["deprecated_at"]; ok {
 		t.Error("deprecated_at must be omitted when NULL")
 	}
 }

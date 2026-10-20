@@ -44,7 +44,7 @@ type NaturalPersonServicer interface {
 	// Returns the new record, the entity's public UUID, the entity's internal ID,
 	// and any error. The caller must call ObserveAfterCommit after the tx commits.
 	CreateInTx(ctx context.Context, tx pgx.Tx, in CreateNaturalPersonInput) (coredb.CreateNaturalPersonRow, uuid.UUID, int64, error)
-	GetByEntityUUID(ctx context.Context, q coredb.Querier, entityUUID uuid.UUID) (Profile, error)
+	GetByEntityUUID(ctx context.Context, q coredb.Querier, entityUUID uuid.UUID) (EntityView, error)
 	UpdateByEntityUUID(ctx context.Context, q coredb.Querier, entityUUID uuid.UUID, in UpdateNaturalPersonInput) error
 }
 
@@ -90,7 +90,10 @@ func (s *NaturalPersonService) createNaturalPersonInTx(
 		return coredb.CreateNaturalPersonRow{}, uuid.UUID{}, 0, fmt.Errorf("natural_person.createInTx resolve type: %w", err)
 	}
 
-	ent, err := q.CreateEntity(ctx, t.ID)
+	// TODO(principal-services-and-apps): natural persons take an explicit owner
+	// and creator (CreateInTx input OwnerID/CreatedByProfileID); until then the
+	// acting profile's ownership subject owns the record.
+	ent, err := CreateEntity(ctx, q, t.ID)
 	if err != nil {
 		return coredb.CreateNaturalPersonRow{}, uuid.UUID{}, 0, fmt.Errorf("natural_person.createInTx entity: %w", err)
 	}
@@ -234,28 +237,28 @@ func (s *NaturalPersonService) Create(
 	return np, entityUUID, nil
 }
 
-// GetByEntityUUID resolves the entity by UUID and returns its full Profile.
+// GetByEntityUUID resolves the entity by UUID and returns its full EntityView.
 // Returns ErrForbidden (masked 404) if the entity does not exist, or
 // ErrNotFound if the resolver has been configured to surface 404s for this resource.
-// The cipher stored on the service is forwarded to ResolveProfileByEntityID so
+// The cipher stored on the service is forwarded to ResolveEntityView so
 // that TaxID/TaxIDType are always populated when the cipher is configured.
-func (s *NaturalPersonService) GetByEntityUUID(ctx context.Context, q coredb.Querier, entityUUID uuid.UUID) (Profile, error) {
+func (s *NaturalPersonService) GetByEntityUUID(ctx context.Context, q coredb.Querier, entityUUID uuid.UUID) (EntityView, error) {
 	// 1. Resolve UUID → internal ID; default policy masks missing as 403.
 	id, err := s.entityResolver.Resolve(ctx, q, entityUUID, "natural_person")
 	if err != nil {
-		return Profile{}, err
+		return EntityView{}, err
 	}
 
 	// 2. Authorize against the resolved entity ID.
 	if err := s.az.Authorize(ctx, "read", &id); err != nil {
-		return Profile{}, err
+		return EntityView{}, err
 	}
 
-	profile, err := ResolveProfileByEntityID(ctx, q, id, s.cipher)
+	view, err := ResolveEntityView(ctx, q, id, s.cipher)
 	if err != nil {
-		return Profile{}, fmt.Errorf("natural_person.GetByEntityUUID profile: %w", err)
+		return EntityView{}, fmt.Errorf("natural_person.GetByEntityUUID view: %w", err)
 	}
-	return profile, nil
+	return view, nil
 }
 
 // UpdateByEntityUUID updates natural_person fields for the given entity UUID.

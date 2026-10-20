@@ -17,6 +17,7 @@ import (
 	"github.com/moduleforge/core-api/authz"
 	"github.com/moduleforge/core-api/entity"
 	"github.com/moduleforge/core-api/observer"
+	"github.com/moduleforge/core-api/service"
 	"github.com/moduleforge/core-api/txhelper"
 	"github.com/moduleforge/core-api/types"
 	coredb "github.com/moduleforge/core-model/db"
@@ -35,7 +36,7 @@ import (
 // Now that apps are entities, mutations carry the app's entity id as the
 // observer target.
 //
-// Unlike the natural-person/corporation/service-account handlers in this
+// Unlike the natural-person/organization/service-account handlers in this
 // package, AppsHandler does not sit on the service.Services aggregate: apps
 // have no Profile-shaped read model and no encrypted fields, so a
 // dedicated, lighter-weight handler (mirroring mod-users' original
@@ -60,7 +61,7 @@ type AppsHandler struct {
 	entityResolver *entity.Resolver
 	// typeResolver resolves the 'app' type slug to its internal type id so
 	// Create can make its type-level authorization check
-	// (authz.AuthorizeType), matching CorporationService.Create/
+	// (authz.AuthorizeType), matching OrganizationService.Create/
 	// NaturalPersonService.Create/ServiceAccountService.Create in
 	// api/service/. The type id is never an Authorize target.
 	typeResolver *types.Resolver
@@ -155,7 +156,7 @@ func (h *AppsHandler) Create(w http.ResponseWriter, r *http.Request) {
 	// Authorize: create is admin-only. Creating an app is a type-level
 	// question, answered through the type-level helper (wildcard-only
 	// authority today), matching the sibling entity-subtype services
-	// (CorporationService.Create et al.). The app type id is a types.id,
+	// (OrganizationService.Create et al.). The app type id is a types.id,
 	// never an entities.id, so it must NEVER be passed to Authorize as an
 	// entity target: an entity-semantic Authorizer would match it against an
 	// unrelated entity and grant create to its owner or a targeted grantee.
@@ -182,7 +183,10 @@ func (h *AppsHandler) Create(w http.ResponseWriter, r *http.Request) {
 			return fmt.Errorf("apps.create resolve type: %w", err)
 		}
 
-		ent, err := q.CreateEntity(ctx, t.ID)
+		// TODO(principal-services-and-apps): decide the app owner (apps are
+		// platform content); until then the acting profile's ownership subject
+		// owns the app.
+		ent, err := service.CreateEntity(ctx, q, t.ID)
 		if err != nil {
 			return fmt.Errorf("apps.create entity: %w", err)
 		}

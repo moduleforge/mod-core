@@ -32,7 +32,7 @@ type UpdateServiceAccountInput struct {
 // ServiceAccountServicer defines service account operations available to httpapi handlers.
 type ServiceAccountServicer interface {
 	Create(ctx context.Context, q coredb.Querier, in CreateServiceAccountInput) (coredb.ServiceAccount, uuid.UUID, error)
-	GetByEntityUUID(ctx context.Context, q coredb.Querier, entityUUID uuid.UUID) (Profile, error)
+	GetByEntityUUID(ctx context.Context, q coredb.Querier, entityUUID uuid.UUID) (EntityView, error)
 	UpdateByEntityUUID(ctx context.Context, q coredb.Querier, entityUUID uuid.UUID, in UpdateServiceAccountInput) error
 }
 
@@ -103,7 +103,11 @@ func (s *ServiceAccountService) Create(
 			return fmt.Errorf("service_account.Create resolve type: %w", err)
 		}
 
-		ent, err := q.CreateEntity(ctx, t.ID)
+		// TODO(principal-services-and-apps): the owner must be non-NULL and not the
+		// account itself, and the principal, personal profile and app binding are
+		// created in this transaction; until then the acting profile's ownership
+		// subject owns the account.
+		ent, err := CreateEntity(ctx, q, t.ID)
 		if err != nil {
 			return fmt.Errorf("service_account.Create entity: %w", err)
 		}
@@ -139,25 +143,25 @@ func (s *ServiceAccountService) Create(
 	return sa, entityUUID, nil
 }
 
-// GetByEntityUUID resolves the entity by UUID and returns its full Profile.
+// GetByEntityUUID resolves the entity by UUID and returns its full EntityView.
 // Returns ErrForbidden (masked 404) if the entity does not exist.
-func (s *ServiceAccountService) GetByEntityUUID(ctx context.Context, q coredb.Querier, entityUUID uuid.UUID) (Profile, error) {
+func (s *ServiceAccountService) GetByEntityUUID(ctx context.Context, q coredb.Querier, entityUUID uuid.UUID) (EntityView, error) {
 	// 1. Resolve UUID → internal ID; default policy masks missing as 403.
 	id, err := s.entityResolver.Resolve(ctx, q, entityUUID, "service_account")
 	if err != nil {
-		return Profile{}, err
+		return EntityView{}, err
 	}
 
 	// 2. Authorize against the resolved entity ID.
 	if err := s.az.Authorize(ctx, "read", &id); err != nil {
-		return Profile{}, err
+		return EntityView{}, err
 	}
 
-	profile, err := ResolveProfileByEntityID(ctx, q, id)
+	view, err := ResolveEntityView(ctx, q, id)
 	if err != nil {
-		return Profile{}, fmt.Errorf("service_account.GetByEntityUUID profile: %w", err)
+		return EntityView{}, fmt.Errorf("service_account.GetByEntityUUID view: %w", err)
 	}
-	return profile, nil
+	return view, nil
 }
 
 // UpdateByEntityUUID updates service_account fields for the given entity UUID.

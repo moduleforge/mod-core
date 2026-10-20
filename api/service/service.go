@@ -17,7 +17,7 @@ import (
 type Services struct {
 	Entity         EntityServicer
 	NaturalPerson  NaturalPersonServicer
-	Corporation    CorporationServicer
+	Organization   OrganizationServicer
 	ServiceAccount ServiceAccountServicer
 
 	// q is the base Querier backed by the pool, exposed so handlers can
@@ -39,7 +39,7 @@ type Services struct {
 // obs receives in-tx and post-commit notifications for every mutation;
 // pass observer.NewObserverGroup() for a no-op group.
 //
-// cipher is used to encrypt and decrypt SSN and EIN fields; it must not be nil.
+// cipher is used to encrypt and decrypt SSN and organization tax id fields; it must not be nil.
 // New wraps it internally in a RotatingCipher (write-back handle db, default
 // logger) so every decrypt of a blob written under a retired key re-encrypts
 // and persists it under the active key on read; callers of New are unaffected.
@@ -63,7 +63,7 @@ func New(
 	return &Services{
 		Entity:         &EntityService{db: db, az: az, obs: obs, newQuerier: newQ, entityResolver: entityResolver},
 		NaturalPerson:  &NaturalPersonService{db: db, az: az, obs: obs, cipher: rc, newQuerier: newQ, entityResolver: entityResolver, typeResolver: typeResolver},
-		Corporation:    &CorporationService{db: db, az: az, obs: obs, cipher: rc, newQuerier: newQ, entityResolver: entityResolver, typeResolver: typeResolver},
+		Organization:   &OrganizationService{db: db, az: az, obs: obs, cipher: rc, newQuerier: newQ, entityResolver: entityResolver, typeResolver: typeResolver},
 		ServiceAccount: &ServiceAccountService{db: db, az: az, obs: obs, newQuerier: newQ, entityResolver: entityResolver, typeResolver: typeResolver},
 		q:              q,
 	}

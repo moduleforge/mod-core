@@ -235,13 +235,13 @@ func TestCreateCorporation_WithEIN_AdminSeesTaxID(t *testing.T) {
 	}
 }
 
-// --- profileResponse gate unit tests ---
+// --- entityViewResponse gate unit tests ---
 
 func TestProfileResponse_IncludesTaxIDWhenNonEmpty(t *testing.T) {
 	const entityID = int64(10)
 	profile := buildNPProfileWithSSN(entityID, "Joe", "Doe", "999-88-7777")
 
-	resp := profileResponse(profile)
+	resp := entityViewResponse(profile)
 
 	if resp["tax_id"] != "999-88-7777" {
 		t.Errorf("expected tax_id in response, got %v", resp["tax_id"])
@@ -269,7 +269,7 @@ func TestProfileResponse_OmitsTaxIDWhenEmpty(t *testing.T) {
 		TaxIDType: "SSN",
 	}
 
-	resp := profileResponse(profile)
+	resp := entityViewResponse(profile)
 
 	if _, present := resp["tax_id"]; present {
 		t.Errorf("empty tax_id should be omitted, got %v", resp["tax_id"])

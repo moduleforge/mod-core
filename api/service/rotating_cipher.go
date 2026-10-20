@@ -8,8 +8,8 @@
 // core, rather than once per call site. Every decrypt call site becomes a
 // one-line call carrying no policy logic at all.
 //
-// A write-back updates the subtype row (natural_persons / corporations), so
-// natural_persons.updated_at and corporations.updated_at now mean "row last
+// A write-back updates the subtype row (natural_persons / organizations), so
+// natural_persons.updated_at and organizations.updated_at now mean "row last
 // written", which includes a re-encryption that changed no domain field.
 // Nothing in mod-core reads those columns, and the only client-observable
 // timestamp — entities.updated_at, which the write-back never touches — still
@@ -161,9 +161,9 @@ func (rc *RotatingCipher) DecryptSSN(ctx context.Context, entityID int64, blob [
 	return rc.decryptRotating(ctx, ssnColumn, entityID, blob)
 }
 
-// DecryptEIN is the corporations.ein equivalent of DecryptSSN.
-func (rc *RotatingCipher) DecryptEIN(ctx context.Context, entityID int64, blob []byte) (string, error) {
-	return rc.decryptRotating(ctx, einColumn, entityID, blob)
+// DecryptOrganizationTaxID is the organizations.tax_id equivalent of DecryptSSN.
+func (rc *RotatingCipher) DecryptOrganizationTaxID(ctx context.Context, entityID int64, blob []byte) (string, error) {
+	return rc.decryptRotating(ctx, organizationTaxIDColumn, entityID, blob)
 }
 
 // blobColumn is everything the rotation core needs to know about one encrypted
@@ -199,16 +199,16 @@ var ssnColumn = blobColumn{
 	},
 }
 
-var einColumn = blobColumn{
-	name: "corporations.ein",
+var organizationTaxIDColumn = blobColumn{
+	name: "organizations.tax_id",
 	swap: func(ctx context.Context, q coredb.Querier, entityID int64, oldBlob, newBlob []byte) (int64, error) {
-		return q.UpdateCorporationEINBlob(ctx, coredb.UpdateCorporationEINBlobParams{
-			EntityID: entityID, OldEin: oldBlob, NewEin: newBlob,
+		return q.UpdateOrganizationTaxIDBlob(ctx, coredb.UpdateOrganizationTaxIDBlobParams{
+			EntityID: entityID, OldTaxID: oldBlob, NewTaxID: newBlob,
 		})
 	},
 	current: func(ctx context.Context, q coredb.Querier, entityID int64) ([]byte, error) {
-		corp, err := q.GetCorporationByEntityID(ctx, entityID)
-		return corp.Ein, err
+		org, err := q.GetOrganizationByEntityID(ctx, entityID)
+		return org.TaxID, err
 	},
 }
 

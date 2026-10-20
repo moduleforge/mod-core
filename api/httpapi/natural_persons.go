@@ -78,13 +78,13 @@ func (h *handlers) getNaturalPerson(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	profile, err := h.d.Services.NaturalPerson.GetByEntityUUID(r.Context(), h.d.Services.Querier(), entityUUID)
+	view, err := h.d.Services.NaturalPerson.GetByEntityUUID(r.Context(), h.d.Services.Querier(), entityUUID)
 	if err != nil {
 		apiresp.WriteError(w, r, err)
 		return
 	}
 
-	apiresp.WriteJSON(w, http.StatusOK, profileResponse(profile))
+	apiresp.WriteJSON(w, http.StatusOK, entityViewResponse(view))
 }
 
 // updateNaturalPersonRequest is the body for PUT /entities/natural-persons/{uuid}.
@@ -145,11 +145,11 @@ func (h *handlers) updateNaturalPerson(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	profile, err := h.d.Services.NaturalPerson.GetByEntityUUID(r.Context(), h.d.Services.Querier(), entityUUID)
+	view, err := h.d.Services.NaturalPerson.GetByEntityUUID(r.Context(), h.d.Services.Querier(), entityUUID)
 	if err != nil {
 		apiresp.WriteError(w, r, err)
 		return
 	}
 
-	apiresp.WriteJSON(w, http.StatusOK, profileResponse(profile))
+	apiresp.WriteJSON(w, http.StatusOK, entityViewResponse(view))
 }

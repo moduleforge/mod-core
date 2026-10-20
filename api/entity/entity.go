@@ -22,7 +22,7 @@ package entity
 // invoking Authorize.
 type Entity interface {
 	// Resource returns the stable, snake_case singular resource name for this
-	// entity kind. Examples: "natural_person", "corporation", "service_account".
+	// entity kind. Examples: "natural_person", "organization", "service_account".
 	// The value is fixed per concrete type and corresponds to the
 	// fundamental_type_slug used in the entity-typing registry.
 	Resource() string
@@ -44,7 +44,7 @@ type Entity interface {
 }
 
 // LegalEntity is the service-layer representation of a legal_entity row.
-// Both NaturalPerson and Corporation embed a LegalEntity via the DB hierarchy,
+// Both NaturalPerson and Organization embed a LegalEntity via the DB hierarchy,
 // but LegalEntity may also be used directly when only the legal-entity level
 // is known.
 type LegalEntity struct {
@@ -82,8 +82,8 @@ func (e NaturalPerson) EntityID() *int64 { return e.ID }
 // PublicUUID implements Entity.
 func (e NaturalPerson) PublicUUID() string { return e.UUID }
 
-// Corporation is the service-layer representation of a corporation entity.
-type Corporation struct {
+// Organization is the service-layer representation of an organization entity.
+type Organization struct {
 	// ID is the internal entity ID. Nil when the entity has not yet been
 	// persisted (pre-create).
 	ID *int64
@@ -92,13 +92,13 @@ type Corporation struct {
 }
 
 // Resource implements Entity.
-func (e Corporation) Resource() string { return "corporation" }
+func (e Organization) Resource() string { return "organization" }
 
 // EntityID implements Entity.
-func (e Corporation) EntityID() *int64 { return e.ID }
+func (e Organization) EntityID() *int64 { return e.ID }
 
 // PublicUUID implements Entity.
-func (e Corporation) PublicUUID() string { return e.UUID }
+func (e Organization) PublicUUID() string { return e.UUID }
 
 // ServiceAccount is the service-layer representation of a service_account
 // entity. Note that service accounts do not have a legal_entity row; they
@@ -119,3 +119,57 @@ func (e ServiceAccount) EntityID() *int64 { return e.ID }
 
 // PublicUUID implements Entity.
 func (e ServiceAccount) PublicUUID() string { return e.UUID }
+
+// Principal is the service-layer representation of a principal entity, the abstract authenticatable root.
+type Principal struct {
+	// ID is the internal entity ID. Nil when the entity has not yet been
+	// persisted (pre-create).
+	ID *int64
+	// UUID is the public UUID. Empty for not-yet-persisted entities.
+	UUID string
+}
+
+// Resource implements Entity.
+func (e Principal) Resource() string { return "principal" }
+
+// EntityID implements Entity.
+func (e Principal) EntityID() *int64 { return e.ID }
+
+// PublicUUID implements Entity.
+func (e Principal) PublicUUID() string { return e.UUID }
+
+// SystemActor is the service-layer representation of a system_actor entity.
+type SystemActor struct {
+	// ID is the internal entity ID. Nil when the entity has not yet been
+	// persisted (pre-create).
+	ID *int64
+	// UUID is the public UUID. Empty for not-yet-persisted entities.
+	UUID string
+}
+
+// Resource implements Entity.
+func (e SystemActor) Resource() string { return "system_actor" }
+
+// EntityID implements Entity.
+func (e SystemActor) EntityID() *int64 { return e.ID }
+
+// PublicUUID implements Entity.
+func (e SystemActor) PublicUUID() string { return e.UUID }
+
+// Profile is the service-layer representation of a profile entity, the only authority subject.
+type Profile struct {
+	// ID is the internal entity ID. Nil when the entity has not yet been
+	// persisted (pre-create).
+	ID *int64
+	// UUID is the public UUID. Empty for not-yet-persisted entities.
+	UUID string
+}
+
+// Resource implements Entity.
+func (e Profile) Resource() string { return "profile" }
+
+// EntityID implements Entity.
+func (e Profile) EntityID() *int64 { return e.ID }
+
+// PublicUUID implements Entity.
+func (e Profile) PublicUUID() string { return e.UUID }
