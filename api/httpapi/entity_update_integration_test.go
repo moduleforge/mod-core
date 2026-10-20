@@ -30,16 +30,30 @@ import (
 	"github.com/moduleforge/core-api/entity"
 	"github.com/moduleforge/core-api/fieldcrypto"
 	"github.com/moduleforge/core-api/httpapi"
+	"github.com/moduleforge/core-api/internal/authztest"
 	"github.com/moduleforge/core-api/observer"
 	"github.com/moduleforge/core-api/opctx"
 	"github.com/moduleforge/core-api/service"
 	"github.com/moduleforge/core-api/types"
 )
 
-const (
-	updateAllowedActor int64 = 7001
-	updateDeniedActor  int64 = 7002
-)
+// updateAllowedActor is the personal-profile entity id of a seeded user; the
+// create routes resolve the new entity's owner from the acting profile, so the
+// allowed actor must be a real user-held profile. It is set by
+// seedUpdateAllowedActor before the router is driven. updateDeniedActor only
+// has to differ from it.
+var updateAllowedActor int64
+
+const updateDeniedActor int64 = 7002
+
+func seedUpdateAllowedActor(t *testing.T) {
+	t.Helper()
+	id, err := authztest.SeedUserProfile(context.Background(), pool)
+	if err != nil {
+		t.Fatalf("seed allowed actor: %v", err)
+	}
+	updateAllowedActor = id
+}
 
 // updateAuthorizer allows updateAllowedActor on any real target and denies
 // everyone else, and every caller on the target-0 masked-miss probe.
@@ -108,6 +122,7 @@ func updateReq(h http.Handler, method, path, body string, actor int64) *httptest
 }
 
 func TestEntityUpdateRoutes_Integration_UntrimmedValuesStoredTrimmed(t *testing.T) {
+	seedUpdateAllowedActor(t)
 	uobs := &updateObserver{}
 	h := newEntityUpdateRouter(t, observer.NewObserverGroup(uobs))
 

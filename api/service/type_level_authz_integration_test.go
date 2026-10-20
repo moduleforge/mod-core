@@ -84,11 +84,11 @@ func grantActors(t *testing.T, targets []int64) map[string]int64 {
 	t.Helper()
 	ctx := context.Background()
 
-	ugrant, err := authztest.SeedNaturalPerson(ctx, pool, "Direct", "Grantee")
+	ugrant, err := authztest.SeedUserProfile(ctx, pool)
 	if err != nil {
 		t.Fatalf("seed Ugrant: %v", err)
 	}
-	ugroup, err := authztest.SeedNaturalPerson(ctx, pool, "Group", "Grantee")
+	ugroup, err := authztest.SeedUserProfile(ctx, pool)
 	if err != nil {
 		t.Fatalf("seed Ugroup: %v", err)
 	}
@@ -140,7 +140,7 @@ func typeLevelActors(t *testing.T) map[string]int64 {
 func wildcardHolder(t *testing.T, opID int32) int64 {
 	t.Helper()
 	ctx := context.Background()
-	id, err := authztest.SeedNaturalPerson(ctx, pool, "Wildcard", "Holder")
+	id, err := authztest.SeedUserProfile(ctx, pool)
 	if err != nil {
 		t.Fatalf("seed wildcard holder: %v", err)
 	}
