@@ -2,7 +2,7 @@ slug: identity-model-impl
 version: 1
 title: ""
 remediation:
-    rounds: 1
+    rounds: 2
     tasks_added: 1
 phases:
     - number: 1
@@ -268,3 +268,9 @@ phases:
             commit:
                 - f7a57cb
             merge: 8455439dbd1f4d3fb9514e67c5882070e4d6ebc7
+    - number: 7
+      slug: remediation-02
+      title: Remediation Round 2
+      kind: remediation
+      remediates_phase: 1
+      tasks: []
