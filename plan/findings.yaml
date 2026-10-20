@@ -90,6 +90,15 @@ items:
         - priority:unspecified
         - effort:unspecified
       text: api/types integration tests fail on core_create_entity signature and seed type id drift; not confirmed as pre-existing.
+    - title: Confirm which task owns the pre-existing //go
+      id: dRS6
+      date: "2026-10-20"
+      tags:
+        - type:ambiguity
+        - plan/phase:identity-schema-and-entity-services
+        - priority:unspecified
+        - effort:unspecified
+      text: Confirm which task owns the pre-existing //go:build integration suites in api/service, api/httpapi, api/types and api/authz/setup that fail on the schema rewrite (expected schema-invariant-integration-tests or service-layer-invariant-tests).
 closed:
     - id: 3RbA
       title: docs/architecture/identity-model-er.mmd and .
