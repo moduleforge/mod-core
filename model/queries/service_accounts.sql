@@ -1,10 +1,10 @@
 -- name: CreateServiceAccount :one
-INSERT INTO service_accounts (entity_id, label)
-VALUES ($1, $2)
-RETURNING id, entity_id, label, created_at, updated_at;
+INSERT INTO service_accounts (entity_id, label, app_id)
+VALUES ($1, $2, $3)
+RETURNING entity_id, label, app_id, created_at, updated_at;
 
 -- name: GetServiceAccountByEntityID :one
-SELECT id, entity_id, label, created_at, updated_at
+SELECT entity_id, label, app_id, created_at, updated_at
 FROM service_accounts
 WHERE entity_id = $1;
 
@@ -13,4 +13,4 @@ WHERE entity_id = $1;
 UPDATE service_accounts
 SET label = $2
 WHERE entity_id = $1
-RETURNING id, entity_id, label, created_at, updated_at;
+RETURNING entity_id, label, app_id, created_at, updated_at;

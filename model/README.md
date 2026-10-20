@@ -28,6 +28,17 @@ for the rationale behind the Postgres + goose choices.
 
 - `migrations/` — goose versioned migration files (`.sql`)
 - `queries/` — sqlc query files (`.sql`), one per concept
+  - `entities.sql` — `CreateEntity`, `GetEntityByUUID`, `GetEntityByID`, `ArchiveEntity`, `UnarchiveEntity`
+  - `types.sql` — `GetTypeBySlug`, `GetTypeByID`, `ListAllTypes`
+  - `legal_entities.sql`, `natural_persons.sql`, `organizations.sql` — subtype tables (organization: `CreateOrganization`, `GetOrganizationByEntityID`, `UpdateOrganization`, `UpdateOrganizationTaxIDBlob`)
+  - `principals.sql` — `CreatePrincipal`, `GetPrincipalByEntityID`, `SetPrincipalDisabled`, `ClearPrincipalDisabled`
+  - `service_accounts.sql` — keyed by `entity_id`; `CreateServiceAccount(entity_id, label, app_id)`
+  - `system_actors.sql` — `GetSystemActorBySlug`, `ListSystemActors`
+  - `profiles.sql` — `CreateProfile`, `GetProfileByEntityID`, `GetProfileByUUID`, `GetPersonalProfileByHolder`, `ListProfilesByHolder`, `ListProfilesByParty`, `UpdateProfileStatus`, `GetProfileOwnershipSubject`, `GetProfileOwnSubject`, `IsProfile`
+  - `platform_settings.sql` — `GetPlatformSettings`, `ClaimOperatorParty`, `UpdatePlatformFlags`
+  - `profile_policy_confirmations.sql` — `UpsertProfilePolicyConfirmation`, `GetProfilePolicyConfirmation`, `DeleteProfilePolicyConfirmation`
+  - `apps.sql` — `InsertApp`, `UpdateApp`, `GetAppByUUID`, `GetAppBySlug`, `ListApps` (all carry `invite_only`)
+  - `field_crypto_keys.sql` — field-encryption key management
 - `db/` — sqlc-generated Go code (do not edit)
 - `scripts/shadow-db-lint.sh` — ephemeral-Postgres lint runner
 - `sqlc.yaml` — sqlc v2 configuration

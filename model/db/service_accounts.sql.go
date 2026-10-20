@@ -7,26 +7,29 @@ package db
 
 import (
 	"context"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const createServiceAccount = `-- name: CreateServiceAccount :one
-INSERT INTO service_accounts (entity_id, label)
-VALUES ($1, $2)
-RETURNING id, entity_id, label, created_at, updated_at
+INSERT INTO service_accounts (entity_id, label, app_id)
+VALUES ($1, $2, $3)
+RETURNING entity_id, label, app_id, created_at, updated_at
 `
 
 type CreateServiceAccountParams struct {
-	EntityID int64  `json:"entity_id"`
-	Label    string `json:"label"`
+	EntityID int64       `json:"entity_id"`
+	Label    string      `json:"label"`
+	AppID    pgtype.Int8 `json:"app_id"`
 }
 
 func (q *Queries) CreateServiceAccount(ctx context.Context, arg CreateServiceAccountParams) (ServiceAccount, error) {
-	row := q.db.QueryRow(ctx, createServiceAccount, arg.EntityID, arg.Label)
+	row := q.db.QueryRow(ctx, createServiceAccount, arg.EntityID, arg.Label, arg.AppID)
 	var i ServiceAccount
 	err := row.Scan(
-		&i.ID,
 		&i.EntityID,
 		&i.Label,
+		&i.AppID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -34,7 +37,7 @@ func (q *Queries) CreateServiceAccount(ctx context.Context, arg CreateServiceAcc
 }
 
 const getServiceAccountByEntityID = `-- name: GetServiceAccountByEntityID :one
-SELECT id, entity_id, label, created_at, updated_at
+SELECT entity_id, label, app_id, created_at, updated_at
 FROM service_accounts
 WHERE entity_id = $1
 `
@@ -43,9 +46,9 @@ func (q *Queries) GetServiceAccountByEntityID(ctx context.Context, entityID int6
 	row := q.db.QueryRow(ctx, getServiceAccountByEntityID, entityID)
 	var i ServiceAccount
 	err := row.Scan(
-		&i.ID,
 		&i.EntityID,
 		&i.Label,
+		&i.AppID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -56,7 +59,7 @@ const updateServiceAccountLabel = `-- name: UpdateServiceAccountLabel :one
 UPDATE service_accounts
 SET label = $2
 WHERE entity_id = $1
-RETURNING id, entity_id, label, created_at, updated_at
+RETURNING entity_id, label, app_id, created_at, updated_at
 `
 
 type UpdateServiceAccountLabelParams struct {
@@ -69,9 +72,9 @@ func (q *Queries) UpdateServiceAccountLabel(ctx context.Context, arg UpdateServi
 	row := q.db.QueryRow(ctx, updateServiceAccountLabel, arg.EntityID, arg.Label)
 	var i ServiceAccount
 	err := row.Scan(
-		&i.ID,
 		&i.EntityID,
 		&i.Label,
+		&i.AppID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)

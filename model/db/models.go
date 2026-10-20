@@ -12,30 +12,22 @@ import (
 )
 
 type App struct {
-	ID        int64              `json:"id"`
-	Slug      string             `json:"slug"`
-	Name      string             `json:"name"`
-	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
-}
-
-type Corporation struct {
-	ID           int64              `json:"id"`
-	EntityID     int64              `json:"entity_id"`
-	LegalName    string             `json:"legal_name"`
-	Jurisdiction pgtype.Text        `json:"jurisdiction"`
-	Ein          []byte             `json:"ein"`
-	CreatedAt    pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
+	ID         int64              `json:"id"`
+	Slug       string             `json:"slug"`
+	Name       string             `json:"name"`
+	InviteOnly bool               `json:"invite_only"`
+	UpdatedAt  pgtype.Timestamptz `json:"updated_at"`
 }
 
 type Entity struct {
-	ID                int64              `json:"id"`
-	Uuid              uuid.UUID          `json:"uuid"`
-	FundamentalTypeID int64              `json:"fundamental_type_id"`
-	CreatedAt         pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt         pgtype.Timestamptz `json:"updated_at"`
-	ArchivedAt        *time.Time         `json:"archived_at"`
-	OwnerID           pgtype.Int8        `json:"owner_id"`
+	ID                 int64              `json:"id"`
+	Uuid               uuid.UUID          `json:"uuid"`
+	FundamentalTypeID  int64              `json:"fundamental_type_id"`
+	CreatedAt          pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt          pgtype.Timestamptz `json:"updated_at"`
+	ArchivedAt         *time.Time         `json:"archived_at"`
+	OwnerID            pgtype.Int8        `json:"owner_id"`
+	CreatedByProfileID pgtype.Int8        `json:"created_by_profile_id"`
 }
 
 type FieldCryptoKey struct {
@@ -62,12 +54,67 @@ type NaturalPerson struct {
 	UpdatedAt  pgtype.Timestamptz `json:"updated_at"`
 }
 
+type Organization struct {
+	EntityID           int64              `json:"entity_id"`
+	LegalName          string             `json:"legal_name"`
+	LegalForm          string             `json:"legal_form"`
+	Jurisdiction       pgtype.Text        `json:"jurisdiction"`
+	RegistrationNumber pgtype.Text        `json:"registration_number"`
+	TaxID              []byte             `json:"tax_id"`
+	CreatedAt          pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt          pgtype.Timestamptz `json:"updated_at"`
+}
+
+type PlatformSetting struct {
+	ID                  int16              `json:"id"`
+	OperatorPartyID     pgtype.Int8        `json:"operator_party_id"`
+	AllowByoIdentity    bool               `json:"allow_byo_identity"`
+	AllowPlatformGrants bool               `json:"allow_platform_grants"`
+	UpdatedAt           pgtype.Timestamptz `json:"updated_at"`
+}
+
+type Principal struct {
+	EntityID       int64              `json:"entity_id"`
+	DisabledAt     *time.Time         `json:"disabled_at"`
+	DisabledReason pgtype.Text        `json:"disabled_reason"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
+type Profile struct {
+	EntityID           int64              `json:"entity_id"`
+	HolderID           int64              `json:"holder_id"`
+	PartyID            pgtype.Int8        `json:"party_id"`
+	Status             string             `json:"status"`
+	Source             string             `json:"source"`
+	InvitedByProfileID pgtype.Int8        `json:"invited_by_profile_id"`
+	StartedAt          *time.Time         `json:"started_at"`
+	EndedAt            *time.Time         `json:"ended_at"`
+	EndReason          pgtype.Text        `json:"end_reason"`
+	CreatedAt          pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt          pgtype.Timestamptz `json:"updated_at"`
+}
+
+type ProfilePolicyConfirmation struct {
+	ProfileID            int64              `json:"profile_id"`
+	PartyID              int64              `json:"party_id"`
+	ConfirmedByProfileID int64              `json:"confirmed_by_profile_id"`
+	ConfirmedAt          pgtype.Timestamptz `json:"confirmed_at"`
+}
+
 type ServiceAccount struct {
-	ID        int64              `json:"id"`
 	EntityID  int64              `json:"entity_id"`
 	Label     string             `json:"label"`
+	AppID     pgtype.Int8        `json:"app_id"`
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+}
+
+type SystemActor struct {
+	EntityID  int64              `json:"entity_id"`
+	Slug      string             `json:"slug"`
+	Name      string             `json:"name"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
 }
 
 type Type struct {

@@ -29,13 +29,7 @@ func (s *stubQuerier) GetEntityByID(_ context.Context, _ int64) (coredb.GetEntit
 // interface. Only GetEntityByID is exercised by the display registry.
 
 func (s *stubQuerier) ArchiveEntity(_ context.Context, _ uuid.UUID) error { return nil }
-func (s *stubQuerier) CreateCorporation(_ context.Context, _ coredb.CreateCorporationParams) (coredb.CreateCorporationRow, error) {
-	return coredb.CreateCorporationRow{}, nil
-}
-func (s *stubQuerier) CreateEntity(_ context.Context, _ int64) (coredb.Entity, error) {
-	return coredb.Entity{}, nil
-}
-func (s *stubQuerier) CreateEntityWithOwner(_ context.Context, _ coredb.CreateEntityWithOwnerParams) (coredb.Entity, error) {
+func (s *stubQuerier) CreateEntity(_ context.Context, _ coredb.CreateEntityParams) (coredb.Entity, error) {
 	return coredb.Entity{}, nil
 }
 func (s *stubQuerier) CreateLegalEntity(_ context.Context, _ int64) (int64, error) { return 0, nil }
@@ -50,9 +44,6 @@ func (s *stubQuerier) GetAppBySlug(_ context.Context, _ string) (coredb.GetAppBy
 }
 func (s *stubQuerier) GetAppByUUID(_ context.Context, _ uuid.UUID) (coredb.GetAppByUUIDRow, error) {
 	return coredb.GetAppByUUIDRow{}, nil
-}
-func (s *stubQuerier) GetCorporationByEntityID(_ context.Context, _ int64) (coredb.GetCorporationByEntityIDRow, error) {
-	return coredb.GetCorporationByEntityIDRow{}, nil
 }
 func (s *stubQuerier) GetEntityByUUID(_ context.Context, _ uuid.UUID) (coredb.GetEntityByUUIDRow, error) {
 	return coredb.GetEntityByUUIDRow{}, nil
@@ -109,12 +100,6 @@ func (s *stubQuerier) UnarchiveEntity(_ context.Context, _ uuid.UUID) error { re
 func (s *stubQuerier) UpdateApp(_ context.Context, _ coredb.UpdateAppParams) error {
 	return nil
 }
-func (s *stubQuerier) UpdateCorporation(_ context.Context, _ coredb.UpdateCorporationParams) error {
-	return nil
-}
-func (s *stubQuerier) UpdateCorporationEINBlob(_ context.Context, _ coredb.UpdateCorporationEINBlobParams) (int64, error) {
-	return 0, nil
-}
 func (s *stubQuerier) UpdateNaturalPerson(_ context.Context, _ coredb.UpdateNaturalPersonParams) error {
 	return nil
 }
@@ -124,6 +109,85 @@ func (s *stubQuerier) UpdateNaturalPersonSSNBlob(_ context.Context, _ coredb.Upd
 
 func (s *stubQuerier) UpdateServiceAccountLabel(_ context.Context, _ coredb.UpdateServiceAccountLabelParams) (coredb.ServiceAccount, error) {
 	return coredb.ServiceAccount{}, nil
+}
+
+func (s *stubQuerier) ClaimOperatorParty(_ context.Context, _ int64) (bool, error) {
+	return false, nil
+}
+func (s *stubQuerier) ClearPrincipalDisabled(_ context.Context, _ int64) (coredb.Principal, error) {
+	return coredb.Principal{}, nil
+}
+func (s *stubQuerier) CreateOrganization(_ context.Context, _ coredb.CreateOrganizationParams) (coredb.Organization, error) {
+	return coredb.Organization{}, nil
+}
+func (s *stubQuerier) CreatePrincipal(_ context.Context, _ int64) (coredb.Principal, error) {
+	return coredb.Principal{}, nil
+}
+func (s *stubQuerier) CreateProfile(_ context.Context, _ coredb.CreateProfileParams) (coredb.Profile, error) {
+	return coredb.Profile{}, nil
+}
+func (s *stubQuerier) DeleteProfilePolicyConfirmation(_ context.Context, _ coredb.DeleteProfilePolicyConfirmationParams) error {
+	return nil
+}
+func (s *stubQuerier) GetOrganizationByEntityID(_ context.Context, _ int64) (coredb.Organization, error) {
+	return coredb.Organization{}, nil
+}
+func (s *stubQuerier) GetPersonalProfileByHolder(_ context.Context, _ int64) (coredb.Profile, error) {
+	return coredb.Profile{}, nil
+}
+func (s *stubQuerier) GetPlatformSettings(_ context.Context) (coredb.PlatformSetting, error) {
+	return coredb.PlatformSetting{}, nil
+}
+func (s *stubQuerier) GetPrincipalByEntityID(_ context.Context, _ int64) (coredb.Principal, error) {
+	return coredb.Principal{}, nil
+}
+func (s *stubQuerier) GetProfileByEntityID(_ context.Context, _ int64) (coredb.Profile, error) {
+	return coredb.Profile{}, nil
+}
+func (s *stubQuerier) GetProfileByUUID(_ context.Context, _ uuid.UUID) (coredb.Profile, error) {
+	return coredb.Profile{}, nil
+}
+func (s *stubQuerier) GetProfileOwnSubject(_ context.Context, _ int64) (pgtype.Int8, error) {
+	return pgtype.Int8{}, nil
+}
+func (s *stubQuerier) GetProfileOwnershipSubject(_ context.Context, _ int64) (pgtype.Int8, error) {
+	return pgtype.Int8{}, nil
+}
+func (s *stubQuerier) GetProfilePolicyConfirmation(_ context.Context, _ coredb.GetProfilePolicyConfirmationParams) (coredb.ProfilePolicyConfirmation, error) {
+	return coredb.ProfilePolicyConfirmation{}, nil
+}
+func (s *stubQuerier) GetSystemActorBySlug(_ context.Context, _ string) (coredb.GetSystemActorBySlugRow, error) {
+	return coredb.GetSystemActorBySlugRow{}, nil
+}
+func (s *stubQuerier) IsProfile(_ context.Context, _ int64) (bool, error) {
+	return false, nil
+}
+func (s *stubQuerier) ListProfilesByHolder(_ context.Context, _ int64) ([]coredb.Profile, error) {
+	return nil, nil
+}
+func (s *stubQuerier) ListProfilesByParty(_ context.Context, _ pgtype.Int8) ([]coredb.Profile, error) {
+	return nil, nil
+}
+func (s *stubQuerier) ListSystemActors(_ context.Context) ([]coredb.ListSystemActorsRow, error) {
+	return nil, nil
+}
+func (s *stubQuerier) SetPrincipalDisabled(_ context.Context, _ coredb.SetPrincipalDisabledParams) (coredb.Principal, error) {
+	return coredb.Principal{}, nil
+}
+func (s *stubQuerier) UpdateOrganization(_ context.Context, _ coredb.UpdateOrganizationParams) error {
+	return nil
+}
+func (s *stubQuerier) UpdateOrganizationTaxIDBlob(_ context.Context, _ coredb.UpdateOrganizationTaxIDBlobParams) (int64, error) {
+	return 0, nil
+}
+func (s *stubQuerier) UpdatePlatformFlags(_ context.Context, _ coredb.UpdatePlatformFlagsParams) (coredb.PlatformSetting, error) {
+	return coredb.PlatformSetting{}, nil
+}
+func (s *stubQuerier) UpdateProfileStatus(_ context.Context, _ coredb.UpdateProfileStatusParams) (coredb.Profile, error) {
+	return coredb.Profile{}, nil
+}
+func (s *stubQuerier) UpsertProfilePolicyConfirmation(_ context.Context, _ coredb.UpsertProfilePolicyConfirmationParams) (coredb.ProfilePolicyConfirmation, error) {
+	return coredb.ProfilePolicyConfirmation{}, nil
 }
 
 var _ coredb.Querier = (*stubQuerier)(nil)
@@ -192,13 +256,13 @@ func TestRegistry_Render_EntityNotFound(t *testing.T) {
 }
 
 func TestRegistry_Register_Overwrite(t *testing.T) {
-	q := &stubQuerier{entity: entityRow("corporation")}
+	q := &stubQuerier{entity: entityRow("organization")}
 	reg := display.NewRegistry(q)
 
-	reg.Register("corporation", display.FieldName, func(_ context.Context, _ pgx.Tx, _ int64) (string, error) {
+	reg.Register("organization", display.FieldName, func(_ context.Context, _ pgx.Tx, _ int64) (string, error) {
 		return "old name", nil
 	})
-	reg.Register("corporation", display.FieldName, func(_ context.Context, _ pgx.Tx, _ int64) (string, error) {
+	reg.Register("organization", display.FieldName, func(_ context.Context, _ pgx.Tx, _ int64) (string, error) {
 		return "new name", nil
 	})
 
@@ -217,7 +281,7 @@ func TestRegistry_Render_MultipleTypes(t *testing.T) {
 		want     string
 	}{
 		{"natural_person", "Alice Smith"},
-		{"corporation", "Acme Corp"},
+		{"organization", "Acme Corp"},
 		{"service_account", "svc-robot"},
 	}
 
