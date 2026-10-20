@@ -265,7 +265,7 @@ func TestAppsTypeLevelAuthz_TypeAwareWiring_ExactTypeEntityGrantAllowed(t *testi
 
 // An actor granted create on a DIFFERENT type's entity (corporation's) is denied.
 func TestAppsTypeLevelAuthz_TypeAwareWiring_OtherTypeEntityGrantDenied(t *testing.T) {
-	other, err := coreQ.GetTypeBySlug(context.Background(), "corporation")
+	other, err := coreQ.GetTypeBySlug(context.Background(), "organization")
 	if err != nil {
 		t.Fatalf("resolve corporation: %v", err)
 	}

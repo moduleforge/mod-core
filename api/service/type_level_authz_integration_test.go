@@ -4,14 +4,14 @@ package service_test
 
 // type_level_authz_integration_test.go reproduces, against a real Postgres
 // database, the type-id-as-entity-target authorization bypass in
-// NaturalPersonService.Create, CorporationService.Create and
+// NaturalPersonService.Create, OrganizationService.Create and
 // ServiceAccountService.Create, and pins the fix.
 //
 // The bug: these methods authorized `create` by passing a types.id as the
 // Authorize target. The production Authorizer reads every non-nil target as an
 // entities.id, and entities.id / types.id are independent sequences that both
 // start at 1. So an actor that held a targeted grant over the entity whose id
-// equals the type id could create natural persons, corporations and service
+// equals the type id could create natural persons, organizations and service
 // accounts. The tests here use the entity-semantic and type-aware test
 // authorizers in api/internal/authztest, which MODEL the production
 // authorizer; they are not production code.
@@ -59,7 +59,7 @@ import (
 
 // typeLevelSlugs are the types whose ids this package's fixture collides with
 // entity ids.
-var typeLevelSlugs = []string{"natural_person", "corporation", "service_account"}
+var typeLevelSlugs = []string{"natural_person", "organization", "service_account"}
 
 // typeLevelFx is populated by seedTypeLevelFixture from TestMain.
 var typeLevelFx authztest.Fixture
@@ -173,13 +173,13 @@ var typeLevelPaths = []typeLevelPath{
 		},
 	},
 	{
-		name: "corporation",
+		name: "organization",
 		create: func(ctx context.Context, s *service.Services, marker string) error {
-			_, _, err := s.Corporation.Create(ctx, s.Querier(), service.CreateCorporationInput{LegalName: marker})
+			_, _, err := s.Organization.Create(ctx, s.Querier(), service.CreateOrganizationInput{LegalName: marker})
 			return err
 		},
 		count: func(ctx context.Context, p *pgxpool.Pool, marker string) (n int, err error) {
-			err = p.QueryRow(ctx, `SELECT count(*) FROM corporations WHERE legal_name = $1`, marker).Scan(&n)
+			err = p.QueryRow(ctx, `SELECT count(*) FROM organizations WHERE legal_name = $1`, marker).Scan(&n)
 			return
 		},
 	},
@@ -339,7 +339,7 @@ func TestTypeLevelAuthz_TypeAwareWiring_ExactTypeEntityGrantAllowed(t *testing.T
 }
 
 // An actor granted create on a DIFFERENT type's entity is denied on every
-// path. legal_entity is the parent of natural_person and corporation, so this
+// path. legal_entity is the parent of natural_person and organization, so this
 // also pins that a parent type's grant is not inherited by its subtypes.
 func TestTypeLevelAuthz_TypeAwareWiring_OtherTypeEntityGrantDenied(t *testing.T) {
 	legal, err := coreQ.GetTypeBySlug(context.Background(), "legal_entity")

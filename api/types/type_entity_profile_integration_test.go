@@ -13,7 +13,7 @@ import (
 )
 
 // TestResolveProfileForRealTypeEntity reads a freshly registered type's entity
-// through service.ResolveProfileByEntityID end to end, and checks that List
+// through service.ResolveEntityView end to end, and checks that List
 // hides the type once deprecated unless the override is set.
 func TestResolveProfileForRealTypeEntity(t *testing.T) {
 	ctx := context.Background()
@@ -22,7 +22,7 @@ func TestResolveProfileForRealTypeEntity(t *testing.T) {
 	entityID := typeEntityID(t, slug)
 	q := coredb.New(pool)
 
-	profile, err := service.ResolveProfileByEntityID(ctx, q, entityID)
+	profile, err := service.ResolveEntityView(ctx, q, entityID)
 	if err != nil {
 		t.Fatalf("resolve profile: %v", err)
 	}
@@ -51,7 +51,7 @@ func TestResolveProfileForRealTypeEntity(t *testing.T) {
 	if !found {
 		t.Fatal("deprecated type missing with IncludeDeprecated")
 	}
-	if p, err := service.ResolveProfileByEntityID(ctx, q, entityID); err != nil || p.Type == nil || p.Type.DeprecatedAt == nil {
+	if p, err := service.ResolveEntityView(ctx, q, entityID); err != nil || p.Type == nil || p.Type.DeprecatedAt == nil {
 		t.Fatalf("deprecated type entity must stay readable: %v %+v", err, p.Type)
 	}
 }

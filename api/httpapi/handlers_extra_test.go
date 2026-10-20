@@ -16,23 +16,23 @@ import (
 	coredb "github.com/moduleforge/core-model/db"
 )
 
-func buildCorpProfile() service.Profile {
+func buildCorpProfile() service.EntityView {
 	entityUUID := uuid.New()
-	corp := &coredb.GetCorporationByEntityIDRow{
+	corp := &coredb.Organization{
 		LegalName:    "Acme Corp",
 		Jurisdiction: pgtype.Text{String: "DE", Valid: true},
 	}
-	return service.Profile{
-		Entity:      coredb.GetEntityByUUIDRow{Uuid: entityUUID, FundamentalTypeSlug: "corporation"},
-		Kind:        "corporation",
-		Corporation: corp,
+	return service.EntityView{
+		Entity:       coredb.GetEntityByUUIDRow{Uuid: entityUUID, FundamentalTypeSlug: "organization"},
+		Kind:         "organization",
+		Organization: corp,
 	}
 }
 
-func buildSAProfile() service.Profile {
+func buildSAProfile() service.EntityView {
 	entityUUID := uuid.New()
-	sa := &coredb.ServiceAccount{Label: "my-svc"}
-	return service.Profile{
+	sa := &service.ServiceAccountView{Label: "my-svc"}
+	return service.EntityView{
 		Entity:         coredb.GetEntityByUUIDRow{Uuid: entityUUID, FundamentalTypeSlug: "service_account"},
 		Kind:           "service_account",
 		ServiceAccount: sa,
@@ -152,7 +152,7 @@ func TestUpdateNaturalPerson_400_BadJSON(t *testing.T) {
 // --- GET /entities/corporations/{uuid} ---
 
 func TestGetCorporation_401(t *testing.T) {
-	d := buildTestDeps(nil, nil, &fakeCorporationService{}, nil)
+	d := buildTestDeps(nil, nil, &fakeOrganizationService{}, nil)
 	router := NewRouter(d)
 
 	req := httptest.NewRequest(http.MethodGet, "/entities/corporations/"+uuid.New().String(), nil)
@@ -166,7 +166,7 @@ func TestGetCorporation_401(t *testing.T) {
 
 func TestGetCorporation_200(t *testing.T) {
 	profile := buildCorpProfile()
-	corpSvc := &fakeCorporationService{profile: profile}
+	corpSvc := &fakeOrganizationService{profile: profile}
 	d := buildTestDeps(nil, nil, corpSvc, nil)
 	router := NewRouter(d)
 
@@ -183,7 +183,7 @@ func TestGetCorporation_200(t *testing.T) {
 // --- PUT /entities/corporations/{uuid} ---
 
 func TestUpdateCorporation_401(t *testing.T) {
-	d := buildTestDeps(nil, nil, &fakeCorporationService{}, nil)
+	d := buildTestDeps(nil, nil, &fakeOrganizationService{}, nil)
 	router := NewRouter(d)
 
 	body, _ := json.Marshal(map[string]string{"legal_name": "X"})
@@ -197,7 +197,7 @@ func TestUpdateCorporation_401(t *testing.T) {
 }
 
 func TestUpdateCorporation_403_NonAdmin(t *testing.T) {
-	corpSvc := &fakeCorporationService{err: service.ErrForbidden}
+	corpSvc := &fakeOrganizationService{err: service.ErrForbidden}
 	d := buildTestDeps(nil, nil, corpSvc, nil)
 	router := NewRouter(d)
 
@@ -214,7 +214,7 @@ func TestUpdateCorporation_403_NonAdmin(t *testing.T) {
 
 func TestUpdateCorporation_200(t *testing.T) {
 	profile := buildCorpProfile()
-	corpSvc := &fakeCorporationService{profile: profile}
+	corpSvc := &fakeOrganizationService{profile: profile}
 	d := buildTestDeps(nil, nil, corpSvc, nil)
 	router := NewRouter(d)
 
@@ -293,7 +293,7 @@ func TestProfileResponse_ServiceAccount(t *testing.T) {
 func TestProfileResponse_Type(t *testing.T) {
 	dep := time.Date(2026, 3, 4, 5, 6, 7, 0, time.UTC)
 	parent := int64(3)
-	profile := service.Profile{
+	profile := service.EntityView{
 		Kind: "type",
 		Type: &types.TypeInfo{
 			ID: 7, Slug: "widget", Name: "Widget", Description: "a widget",

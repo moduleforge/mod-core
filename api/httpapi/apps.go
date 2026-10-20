@@ -348,9 +348,10 @@ func (h *AppsHandler) UpdateApp(w http.ResponseWriter, r *http.Request) {
 	txErr := txhelper.Run(r.Context(), h.pool, func(ctx context.Context, tx pgx.Tx) error {
 		q := h.querier(tx)
 		if err := q.UpdateApp(ctx, coredb.UpdateAppParams{
-			ID:   app.ID,
-			Slug: newSlug,
-			Name: newName,
+			ID:         app.ID,
+			Slug:       newSlug,
+			Name:       newName,
+			InviteOnly: app.InviteOnly,
 		}); err != nil {
 			return fmt.Errorf("apps.update app: %w", err)
 		}

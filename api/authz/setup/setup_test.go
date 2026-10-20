@@ -150,7 +150,7 @@ func TestPermissiveGenerator_MultipleResources(t *testing.T) {
 	t.Parallel()
 	tableMap := map[string]string{
 		"natural_person": "natural_persons",
-		"corporation":    "corporations",
+		"organization":   "organizations",
 		"tag":            "tags",
 	}
 	gen := setup.PermissiveGenerator(tableMap)
@@ -172,7 +172,7 @@ func TestPermissiveGenerator_MultipleResources(t *testing.T) {
 func TestDenyingGenerator_Body(t *testing.T) {
 	t.Parallel()
 	gen := setup.DenyingGenerator()
-	cases := []string{"natural_person", "corporation", "tag", "service_account", "any_slug"}
+	cases := []string{"natural_person", "organization", "tag", "service_account", "any_slug"}
 	for _, slug := range cases {
 		t.Run(slug, func(t *testing.T) {
 			t.Parallel()
@@ -289,10 +289,10 @@ func TestGrantTableGenerator_NaturalPerson(t *testing.T) {
 	}
 }
 
-func TestGrantTableGenerator_Corporation(t *testing.T) {
+func TestGrantTableGenerator_Organization(t *testing.T) {
 	t.Parallel()
 	gen := setup.NewGrantTableGenerator()
-	body, err := gen.GenerateForResource("corporation")
+	body, err := gen.GenerateForResource("organization")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -301,7 +301,7 @@ func TestGrantTableGenerator_Corporation(t *testing.T) {
 	// self-access" invariant now lives in the ownership data model — corporation
 	// entities keep a NULL owner_id, so the own-arm matches nothing — and is
 	// verified by DB/integration tests, not by SQL-text inspection here.
-	if !strings.Contains(body, "type_is_or_descends_from(e.fundamental_type_id, 'corporation')") {
+	if !strings.Contains(body, "type_is_or_descends_from(e.fundamental_type_id, 'organization')") {
 		t.Errorf("corporation body missing type predicate; got:\n%s", body)
 	}
 	// Must still include the grants CTE path.
@@ -381,7 +381,7 @@ var downstreamTableRefPatterns = []string{
 	"FROM authz_actor_groups",
 	"FROM authz_target_groups",
 	"accessible_natural_person_ids_for_actor",
-	"accessible_corporation_ids_for_actor",
+	"accessible_organization_ids_for_actor",
 }
 
 // TestGrantTableGenerator_NoDownstreamTableRefs is the machine-checkable
@@ -393,7 +393,7 @@ func TestGrantTableGenerator_NoDownstreamTableRefs(t *testing.T) {
 	t.Parallel()
 	slugs := []string{
 		"natural_person",
-		"corporation",
+		"organization",
 		"service_account",
 		"legal_entity",
 		"tag",
@@ -477,7 +477,7 @@ func instanceArmClause(slug string) string {
 func TestGrantTableGenerator_InstanceArm(t *testing.T) {
 	t.Parallel()
 	slugs := []string{
-		"natural_person", "corporation", "service_account", "legal_entity",
+		"natural_person", "organization", "service_account", "legal_entity",
 		"tag", "task", "authz_actor_group", "authz_target_group", "type",
 	}
 	gen := setup.NewGrantTableGenerator()

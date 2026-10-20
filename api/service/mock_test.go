@@ -163,12 +163,20 @@ func (o *recordingObserver) ObserveAfterCommit(_ context.Context, op, resource s
 
 // --- mock coredb.Querier ---
 
+// mockQuerier embeds coredb.Querier so methods a test never exercises (the
+// principal, profile and platform-settings queries) need no stub; calling one
+// panics on the nil embedded interface, which flags an unexpected query.
 type mockQuerier struct {
+	coredb.Querier
+
 	entities       map[uuid.UUID]coredb.GetEntityByUUIDRow
 	entitiesByID   map[int64]coredb.GetEntityByUUIDRow
 	legalEntities  map[int64]int64 // entity_id -> entity_id (anchor)
 	naturalPersons map[int64]coredb.GetNaturalPersonByEntityIDRow
-	corporations   map[int64]coredb.GetCorporationByEntityIDRow
+	organizations  map[int64]coredb.Organization
+	principals     map[int64]coredb.Principal
+	systemActors   []coredb.ListSystemActorsRow
+	profiles       map[int64]coredb.Profile
 	serviceAccts   map[int64]coredb.ServiceAccount
 	apps           map[int64]coredb.GetAppByUUIDRow // entity_id -> app row (id == entity_id)
 	types          map[string]coredb.Type
@@ -177,6 +185,7 @@ type mockQuerier struct {
 	createNaturalPersonFn  func(ctx context.Context, arg coredb.CreateNaturalPersonParams) (coredb.CreateNaturalPersonRow, error)
 	updateNaturalPersonErr error
 	archiveEntityErr       error
+	ownershipSubject       pgtype.Int8
 	nextID                 int64
 }
 
@@ -186,7 +195,9 @@ func newMockQuerier() *mockQuerier {
 		entitiesByID:   make(map[int64]coredb.GetEntityByUUIDRow),
 		legalEntities:  make(map[int64]int64),
 		naturalPersons: make(map[int64]coredb.GetNaturalPersonByEntityIDRow),
-		corporations:   make(map[int64]coredb.GetCorporationByEntityIDRow),
+		organizations:  make(map[int64]coredb.Organization),
+		principals:     make(map[int64]coredb.Principal),
+		profiles:       make(map[int64]coredb.Profile),
 		serviceAccts:   make(map[int64]coredb.ServiceAccount),
 		apps:           make(map[int64]coredb.GetAppByUUIDRow),
 		types:          make(map[string]coredb.Type),
@@ -206,7 +217,7 @@ func (m *mockQuerier) seedTypes() {
 		{1, "entity", pgtype.Int8{Valid: false}, false},
 		{2, "legal_entity", pgtype.Int8{Int64: 1, Valid: true}, false},
 		{3, "natural_person", pgtype.Int8{Int64: 2, Valid: true}, true},
-		{4, "corporation", pgtype.Int8{Int64: 2, Valid: true}, true},
+		{4, "organization", pgtype.Int8{Int64: 2, Valid: true}, true},
 		{5, "service_account", pgtype.Int8{Int64: 1, Valid: true}, true},
 	}
 	for _, tr := range typeRows {
@@ -247,53 +258,23 @@ func (m *mockQuerier) ArchiveEntity(_ context.Context, argUuid uuid.UUID) error 
 	return nil
 }
 
-func (m *mockQuerier) CreateCorporation(_ context.Context, arg coredb.CreateCorporationParams) (coredb.CreateCorporationRow, error) {
-	id := m.nextSeq()
-	row := coredb.CreateCorporationRow{
-		ID:           id,
-		EntityID:     arg.EntityID,
-		LegalName:    arg.LegalName,
-		Jurisdiction: arg.Jurisdiction,
-		Ein:          arg.Ein,
+func (m *mockQuerier) CreateOrganization(_ context.Context, arg coredb.CreateOrganizationParams) (coredb.Organization, error) {
+	org := coredb.Organization{
+		EntityID:           arg.EntityID,
+		LegalName:          arg.LegalName,
+		LegalForm:          arg.LegalForm,
+		Jurisdiction:       arg.Jurisdiction,
+		RegistrationNumber: arg.RegistrationNumber,
+		TaxID:              arg.TaxID,
 	}
-	// Store a GetCorporationByEntityIDRow for subsequent lookups.
-	m.corporations[arg.EntityID] = coredb.GetCorporationByEntityIDRow{
-		ID:           id,
-		EntityID:     arg.EntityID,
-		LegalName:    arg.LegalName,
-		Jurisdiction: arg.Jurisdiction,
-		Ein:          arg.Ein,
-	}
-	return row, nil
+	m.organizations[arg.EntityID] = org
+	return org, nil
 }
 
-func (m *mockQuerier) CreateEntity(_ context.Context, fundamentalTypeID int64) (coredb.Entity, error) {
+func (m *mockQuerier) CreateEntity(_ context.Context, arg coredb.CreateEntityParams) (coredb.Entity, error) {
 	if m.createEntityFn != nil {
-		return m.createEntityFn(context.Background(), fundamentalTypeID)
+		return m.createEntityFn(context.Background(), arg.FundamentalTypeID)
 	}
-	id := m.nextSeq()
-	slug := m.slugForTypeID(fundamentalTypeID)
-	now := pgtype.Timestamptz{Time: time.Now(), Valid: true}
-	row := coredb.GetEntityByUUIDRow{
-		ID:                  id,
-		Uuid:                uuid.New(),
-		FundamentalTypeID:   fundamentalTypeID,
-		FundamentalTypeSlug: slug,
-		CreatedAt:           now,
-		UpdatedAt:           now,
-	}
-	m.entities[row.Uuid] = row
-	m.entitiesByID[id] = row
-	return coredb.Entity{
-		ID:                id,
-		Uuid:              row.Uuid,
-		FundamentalTypeID: fundamentalTypeID,
-		CreatedAt:         now,
-		UpdatedAt:         now,
-	}, nil
-}
-
-func (m *mockQuerier) CreateEntityWithOwner(_ context.Context, arg coredb.CreateEntityWithOwnerParams) (coredb.Entity, error) {
 	id := m.nextSeq()
 	slug := m.slugForTypeID(arg.FundamentalTypeID)
 	now := pgtype.Timestamptz{Time: time.Now(), Valid: true}
@@ -304,17 +285,26 @@ func (m *mockQuerier) CreateEntityWithOwner(_ context.Context, arg coredb.Create
 		FundamentalTypeSlug: slug,
 		CreatedAt:           now,
 		UpdatedAt:           now,
+		OwnerID:             arg.OwnerID,
+		CreatedByProfileID:  arg.CreatedByProfileID,
 	}
 	m.entities[row.Uuid] = row
 	m.entitiesByID[id] = row
 	return coredb.Entity{
-		ID:                id,
-		Uuid:              row.Uuid,
-		FundamentalTypeID: arg.FundamentalTypeID,
-		CreatedAt:         now,
-		UpdatedAt:         now,
-		OwnerID:           arg.OwnerID,
+		ID:                 id,
+		Uuid:               row.Uuid,
+		FundamentalTypeID:  arg.FundamentalTypeID,
+		CreatedAt:          now,
+		UpdatedAt:          now,
+		OwnerID:            arg.OwnerID,
+		CreatedByProfileID: arg.CreatedByProfileID,
 	}, nil
+}
+
+// GetProfileOwnershipSubject returns the configured ownership subject for any
+// profile (NULL by default), standing in for profile_ownership_subject.
+func (m *mockQuerier) GetProfileOwnershipSubject(_ context.Context, _ int64) (pgtype.Int8, error) {
+	return m.ownershipSubject, nil
 }
 
 func (m *mockQuerier) CreateLegalEntity(_ context.Context, entityID int64) (int64, error) {
@@ -346,13 +336,17 @@ func (m *mockQuerier) CreateNaturalPerson(_ context.Context, arg coredb.CreateNa
 }
 
 func (m *mockQuerier) CreateServiceAccount(_ context.Context, arg coredb.CreateServiceAccountParams) (coredb.ServiceAccount, error) {
-	id := m.nextSeq()
 	sa := coredb.ServiceAccount{
-		ID:       id,
 		EntityID: arg.EntityID,
 		Label:    arg.Label,
+		AppID:    arg.AppID,
 	}
 	m.serviceAccts[arg.EntityID] = sa
+	// The service_accounts row references principals(entity_id); mirror it so a
+	// created account resolves to a view.
+	if _, ok := m.principals[arg.EntityID]; !ok {
+		m.principals[arg.EntityID] = coredb.Principal{EntityID: arg.EntityID}
+	}
 	return sa, nil
 }
 
@@ -360,7 +354,7 @@ func (m *mockQuerier) GetAppBySlug(_ context.Context, slug string) (coredb.GetAp
 	for _, a := range m.apps {
 		if a.Slug == slug {
 			return coredb.GetAppBySlugRow{
-				ID: a.ID, Uuid: a.Uuid, Slug: a.Slug, Name: a.Name,
+				ID: a.ID, Uuid: a.Uuid, Slug: a.Slug, Name: a.Name, InviteOnly: a.InviteOnly,
 				CreatedAt: a.CreatedAt, UpdatedAt: a.UpdatedAt, ArchivedAt: a.ArchivedAt,
 			}, nil
 		}
@@ -377,11 +371,11 @@ func (m *mockQuerier) GetAppByUUID(_ context.Context, argUuid uuid.UUID) (coredb
 	return coredb.GetAppByUUIDRow{}, pgx.ErrNoRows
 }
 
-func (m *mockQuerier) GetCorporationByEntityID(_ context.Context, entityID int64) (coredb.GetCorporationByEntityIDRow, error) {
-	if corp, ok := m.corporations[entityID]; ok {
-		return corp, nil
+func (m *mockQuerier) GetOrganizationByEntityID(_ context.Context, entityID int64) (coredb.Organization, error) {
+	if org, ok := m.organizations[entityID]; ok {
+		return org, nil
 	}
-	return coredb.GetCorporationByEntityIDRow{}, pgx.ErrNoRows
+	return coredb.Organization{}, pgx.ErrNoRows
 }
 
 func (m *mockQuerier) GetEntityByUUID(_ context.Context, argUuid uuid.UUID) (coredb.GetEntityByUUIDRow, error) {
@@ -405,6 +399,8 @@ func (m *mockQuerier) GetEntityByID(_ context.Context, id int64) (coredb.GetEnti
 			CreatedAt:           e.CreatedAt,
 			UpdatedAt:           e.UpdatedAt,
 			ArchivedAt:          e.ArchivedAt,
+			OwnerID:             e.OwnerID,
+			CreatedByProfileID:  e.CreatedByProfileID,
 		}, nil
 	}
 	return coredb.GetEntityByIDRow{}, pgx.ErrNoRows
@@ -424,6 +420,24 @@ func (m *mockQuerier) GetNaturalPersonByEntityID(_ context.Context, entityID int
 	return coredb.GetNaturalPersonByEntityIDRow{}, pgx.ErrNoRows
 }
 
+func (m *mockQuerier) GetPrincipalByEntityID(_ context.Context, entityID int64) (coredb.Principal, error) {
+	if p, ok := m.principals[entityID]; ok {
+		return p, nil
+	}
+	return coredb.Principal{}, pgx.ErrNoRows
+}
+
+func (m *mockQuerier) ListSystemActors(_ context.Context) ([]coredb.ListSystemActorsRow, error) {
+	return m.systemActors, nil
+}
+
+func (m *mockQuerier) GetProfileByEntityID(_ context.Context, entityID int64) (coredb.Profile, error) {
+	if p, ok := m.profiles[entityID]; ok {
+		return p, nil
+	}
+	return coredb.Profile{}, pgx.ErrNoRows
+}
+
 func (m *mockQuerier) GetServiceAccountByEntityID(_ context.Context, entityID int64) (coredb.ServiceAccount, error) {
 	if sa, ok := m.serviceAccts[entityID]; ok {
 		return sa, nil
@@ -438,6 +452,11 @@ func (m *mockQuerier) UpdateServiceAccountLabel(_ context.Context, arg coredb.Up
 	}
 	sa.Label = arg.Label
 	m.serviceAccts[arg.EntityID] = sa
+	// The service_accounts row references principals(entity_id); mirror it so a
+	// created account resolves to a view.
+	if _, ok := m.principals[arg.EntityID]; !ok {
+		m.principals[arg.EntityID] = coredb.Principal{EntityID: arg.EntityID}
+	}
 	return sa, nil
 }
 
@@ -537,20 +556,22 @@ func (m *mockQuerier) UpdateApp(_ context.Context, arg coredb.UpdateAppParams) e
 	return nil
 }
 
-func (m *mockQuerier) UpdateCorporation(_ context.Context, arg coredb.UpdateCorporationParams) error {
-	if corp, ok := m.corporations[arg.EntityID]; ok {
-		corp.LegalName = arg.LegalName
-		corp.Jurisdiction = arg.Jurisdiction
-		// Mirror COALESCE($4, ein): non-nil arg.Ein replaces; nil leaves unchanged.
-		if arg.Ein != nil {
-			corp.Ein = arg.Ein
+func (m *mockQuerier) UpdateOrganization(_ context.Context, arg coredb.UpdateOrganizationParams) error {
+	if org, ok := m.organizations[arg.EntityID]; ok {
+		org.LegalName = arg.LegalName
+		org.LegalForm = arg.LegalForm
+		org.Jurisdiction = arg.Jurisdiction
+		org.RegistrationNumber = arg.RegistrationNumber
+		// Mirror COALESCE($6, tax_id): non-nil arg.TaxID replaces; nil leaves unchanged.
+		if arg.TaxID != nil {
+			org.TaxID = arg.TaxID
 		}
-		m.corporations[arg.EntityID] = corp
+		m.organizations[arg.EntityID] = org
 	}
 	return nil
 }
 
-func (m *mockQuerier) UpdateCorporationEINBlob(_ context.Context, _ coredb.UpdateCorporationEINBlobParams) (int64, error) {
+func (m *mockQuerier) UpdateOrganizationTaxIDBlob(_ context.Context, _ coredb.UpdateOrganizationTaxIDBlobParams) (int64, error) {
 	return 0, nil
 }
 
@@ -606,19 +627,19 @@ func (m *mockQuerier) seedNaturalPerson(givenName, familyName string) uuid.UUID 
 	return entityUUID
 }
 
-// seedCorporation inserts a fully formed entity → legal_entity → corporation
-// into the mock querier and returns the entity UUID. ein may be nil.
-func (m *mockQuerier) seedCorporation(legalName string, ein []byte) uuid.UUID {
+// seedOrganization inserts a fully formed entity → legal_entity → organization
+// into the mock querier and returns the entity UUID. taxID may be nil.
+func (m *mockQuerier) seedOrganization(legalName string, taxID []byte) uuid.UUID {
 	entityID := m.nextSeq()
 	entityUUID := uuid.New()
 	now := pgtype.Timestamptz{Time: time.Now(), Valid: true}
 
-	corpTypeID := m.types["corporation"].ID
+	orgTypeID := m.types["organization"].ID
 	row := coredb.GetEntityByUUIDRow{
 		ID:                  entityID,
 		Uuid:                entityUUID,
-		FundamentalTypeID:   corpTypeID,
-		FundamentalTypeSlug: "corporation",
+		FundamentalTypeID:   orgTypeID,
+		FundamentalTypeSlug: "organization",
 		CreatedAt:           now,
 		UpdatedAt:           now,
 	}
@@ -627,12 +648,11 @@ func (m *mockQuerier) seedCorporation(legalName string, ein []byte) uuid.UUID {
 
 	m.legalEntities[entityID] = entityID
 
-	corpID := m.nextSeq()
-	m.corporations[entityID] = coredb.GetCorporationByEntityIDRow{
-		ID:        corpID,
+	m.organizations[entityID] = coredb.Organization{
 		EntityID:  entityID,
 		LegalName: legalName,
-		Ein:       ein,
+		LegalForm: "corporation",
+		TaxID:     taxID,
 	}
 
 	return entityUUID

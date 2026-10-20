@@ -65,6 +65,8 @@ func TestGetEntity_MaskedMiss_Returns403Forbidden(t *testing.T) {
 // resolverStubQuerier, which lives in package entity_test and cannot be
 // imported directly here.
 type stubQuerier struct {
+	coredb.Querier
+
 	getEntityErr error
 
 	// entitiesByUUID/entitiesByID seed GetEntityByUUID/GetEntityByID for a
@@ -76,7 +78,7 @@ type stubQuerier struct {
 	entitiesByID   map[int64]coredb.GetEntityByIDRow
 
 	naturalPersonsByEntityID  map[int64]coredb.GetNaturalPersonByEntityIDRow
-	corporationsByEntityID    map[int64]coredb.GetCorporationByEntityIDRow
+	corporationsByEntityID    map[int64]coredb.Organization
 	serviceAccountsByEntityID map[int64]coredb.ServiceAccount
 }
 
@@ -95,13 +97,10 @@ func (s *stubQuerier) GetEntityByUUID(_ context.Context, u uuid.UUID) (coredb.Ge
 }
 
 func (s *stubQuerier) ArchiveEntity(_ context.Context, _ uuid.UUID) error { return nil }
-func (s *stubQuerier) CreateCorporation(_ context.Context, _ coredb.CreateCorporationParams) (coredb.CreateCorporationRow, error) {
-	return coredb.CreateCorporationRow{}, nil
+func (s *stubQuerier) CreateOrganization(_ context.Context, _ coredb.CreateOrganizationParams) (coredb.Organization, error) {
+	return coredb.Organization{}, nil
 }
-func (s *stubQuerier) CreateEntity(_ context.Context, _ int64) (coredb.Entity, error) {
-	return coredb.Entity{}, nil
-}
-func (s *stubQuerier) CreateEntityWithOwner(_ context.Context, _ coredb.CreateEntityWithOwnerParams) (coredb.Entity, error) {
+func (s *stubQuerier) CreateEntity(_ context.Context, _ coredb.CreateEntityParams) (coredb.Entity, error) {
 	return coredb.Entity{}, nil
 }
 func (s *stubQuerier) CreateLegalEntity(_ context.Context, _ int64) (int64, error) {
@@ -119,15 +118,18 @@ func (s *stubQuerier) GetAppBySlug(_ context.Context, _ string) (coredb.GetAppBy
 func (s *stubQuerier) GetAppByUUID(_ context.Context, _ uuid.UUID) (coredb.GetAppByUUIDRow, error) {
 	return coredb.GetAppByUUIDRow{}, nil
 }
-func (s *stubQuerier) GetCorporationByEntityID(_ context.Context, id int64) (coredb.GetCorporationByEntityIDRow, error) {
+func (s *stubQuerier) GetOrganizationByEntityID(_ context.Context, id int64) (coredb.Organization, error) {
 	if s.corporationsByEntityID == nil {
-		return coredb.GetCorporationByEntityIDRow{}, nil
+		return coredb.Organization{}, nil
 	}
 	row, ok := s.corporationsByEntityID[id]
 	if !ok {
-		return coredb.GetCorporationByEntityIDRow{}, pgx.ErrNoRows
+		return coredb.Organization{}, pgx.ErrNoRows
 	}
 	return row, nil
+}
+func (s *stubQuerier) GetPrincipalByEntityID(_ context.Context, id int64) (coredb.Principal, error) {
+	return coredb.Principal{EntityID: id}, nil
 }
 func (s *stubQuerier) GetEntityByID(_ context.Context, id int64) (coredb.GetEntityByIDRow, error) {
 	if s.entitiesByID == nil {
@@ -205,10 +207,10 @@ func (s *stubQuerier) UnarchiveEntity(_ context.Context, _ uuid.UUID) error { re
 func (s *stubQuerier) UpdateApp(_ context.Context, _ coredb.UpdateAppParams) error {
 	return nil
 }
-func (s *stubQuerier) UpdateCorporation(_ context.Context, _ coredb.UpdateCorporationParams) error {
+func (s *stubQuerier) UpdateOrganization(_ context.Context, _ coredb.UpdateOrganizationParams) error {
 	return nil
 }
-func (s *stubQuerier) UpdateCorporationEINBlob(_ context.Context, _ coredb.UpdateCorporationEINBlobParams) (int64, error) {
+func (s *stubQuerier) UpdateOrganizationTaxIDBlob(_ context.Context, _ coredb.UpdateOrganizationTaxIDBlobParams) (int64, error) {
 	return 0, nil
 }
 func (s *stubQuerier) UpdateNaturalPerson(_ context.Context, _ coredb.UpdateNaturalPersonParams) error {

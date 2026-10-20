@@ -20,8 +20,8 @@ package service_test
 //     assert the plaintext, re-read the raw stored blob and assert its
 //     version prefix now decodes to the new active version, then read a
 //     second time and assert no further write occurred (natural_persons /
-//     corporations updated_at unchanged) — for both natural_persons.ssn and
-//     corporations.ein, table-driven, since each column carries its own
+//     organizations updated_at unchanged) — for both natural_persons.ssn and
+//     organizations.tax_id, table-driven, since each column carries its own
 //     blobColumn descriptor and its own CAS query;
 //   - the grace-window expiry path: a retired key whose decryptable_until has
 //     already passed is not loaded, so a read of a blob still carrying that
@@ -48,9 +48,9 @@ package service_test
 // follows, including their load-bearing adaptations (own-migrations-directory
 // resolution via runtime.Caller, and "localhost"-first Postgres host
 // resolution verified by a real TCP dial). Unlike either precedent, this
-// suite also seeds real entity → legal_entity → natural_person/corporation
+// suite also seeds real entity → legal_entity → natural_person/organization
 // rows (the same three-insert sequence api/authz/setup's seedNaturalPerson /
-// seedCorporation helpers use) so the CAS write-back has a genuine row to
+// seedOrganization helpers use) so the CAS write-back has a genuine row to
 // update.
 //
 // Run with (preferred: a throwaway Postgres container with a unique name and
@@ -416,7 +416,7 @@ func rotateFieldCryptoKey(t *testing.T, ctx context.Context, graceDays *int32, c
 // ---------------------------------------------------------------------------
 
 // deleteEntity removes every row a seed helper below may have created for
-// entityID, in child-to-parent order (natural_persons/corporations, then
+// entityID, in child-to-parent order (natural_persons/organizations, then
 // legal_entities, then entities — legal_entities.entity_id references entities
 // ON DELETE RESTRICT). Registered via t.Cleanup so a test leaves the database
 // exactly as clean as it found it, which is what makes running this suite
@@ -425,7 +425,7 @@ func deleteEntity(t *testing.T, ctx context.Context, entityID int64) {
 	t.Helper()
 	for _, stmt := range []string{
 		"DELETE FROM natural_persons WHERE entity_id = $1",
-		"DELETE FROM corporations WHERE entity_id = $1",
+		"DELETE FROM organizations WHERE entity_id = $1",
 		"DELETE FROM legal_entities WHERE entity_id = $1",
 		"DELETE FROM entities WHERE id = $1",
 	} {
@@ -445,7 +445,7 @@ func seedNaturalPersonWithSSN(t *testing.T, ctx context.Context, ssnBlob []byte)
 	if err != nil {
 		t.Fatalf("seedNaturalPersonWithSSN: resolve type: %v", err)
 	}
-	ent, err := coreQ.CreateEntity(ctx, typ.ID)
+	ent, err := coreQ.CreateEntity(ctx, coredb.CreateEntityParams{FundamentalTypeID: typ.ID})
 	if err != nil {
 		t.Fatalf("seedNaturalPersonWithSSN: create entity: %v", err)
 	}
@@ -465,29 +465,30 @@ func seedNaturalPersonWithSSN(t *testing.T, ctx context.Context, ssnBlob []byte)
 	return ent.ID
 }
 
-// seedCorporationWithEIN is the corporations.ein equivalent of
+// seedOrganizationWithTaxID is the organizations.tax_id equivalent of
 // seedNaturalPersonWithSSN.
-func seedCorporationWithEIN(t *testing.T, ctx context.Context, einBlob []byte) int64 {
+func seedOrganizationWithTaxID(t *testing.T, ctx context.Context, taxIDBlob []byte) int64 {
 	t.Helper()
-	typ, err := coreQ.GetTypeBySlug(ctx, "corporation")
+	typ, err := coreQ.GetTypeBySlug(ctx, "organization")
 	if err != nil {
-		t.Fatalf("seedCorporationWithEIN: resolve type: %v", err)
+		t.Fatalf("seedOrganizationWithTaxID: resolve type: %v", err)
 	}
-	ent, err := coreQ.CreateEntity(ctx, typ.ID)
+	ent, err := coreQ.CreateEntity(ctx, coredb.CreateEntityParams{FundamentalTypeID: typ.ID})
 	if err != nil {
-		t.Fatalf("seedCorporationWithEIN: create entity: %v", err)
+		t.Fatalf("seedOrganizationWithTaxID: create entity: %v", err)
 	}
 	t.Cleanup(func() { deleteEntity(t, context.Background(), ent.ID) })
 
 	if _, err := coreQ.CreateLegalEntity(ctx, ent.ID); err != nil {
-		t.Fatalf("seedCorporationWithEIN: create legal_entity: %v", err)
+		t.Fatalf("seedOrganizationWithTaxID: create legal_entity: %v", err)
 	}
-	if _, err := coreQ.CreateCorporation(ctx, coredb.CreateCorporationParams{
+	if _, err := coreQ.CreateOrganization(ctx, coredb.CreateOrganizationParams{
 		EntityID:  ent.ID,
 		LegalName: "Rotation Test Corp",
-		Ein:       einBlob,
+		LegalForm: "corporation",
+		TaxID:     taxIDBlob,
 	}); err != nil {
-		t.Fatalf("seedCorporationWithEIN: create corporation: %v", err)
+		t.Fatalf("seedOrganizationWithTaxID: create organization: %v", err)
 	}
 	return ent.ID
 }
@@ -507,11 +508,11 @@ func rawNaturalPersonSSN(t *testing.T, ctx context.Context, entityID int64) []by
 	return b
 }
 
-func rawCorporationEIN(t *testing.T, ctx context.Context, entityID int64) []byte {
+func rawOrganizationTaxID(t *testing.T, ctx context.Context, entityID int64) []byte {
 	t.Helper()
 	var b []byte
-	if err := pool.QueryRow(ctx, "SELECT ein FROM corporations WHERE entity_id = $1", entityID).Scan(&b); err != nil {
-		t.Fatalf("fetch stored ein for entity %d: %v", entityID, err)
+	if err := pool.QueryRow(ctx, "SELECT tax_id FROM organizations WHERE entity_id = $1", entityID).Scan(&b); err != nil {
+		t.Fatalf("fetch stored tax_id for entity %d: %v", entityID, err)
 	}
 	return b
 }
@@ -525,11 +526,11 @@ func naturalPersonUpdatedAt(t *testing.T, ctx context.Context, entityID int64) t
 	return ts
 }
 
-func corporationUpdatedAt(t *testing.T, ctx context.Context, entityID int64) time.Time {
+func organizationUpdatedAt(t *testing.T, ctx context.Context, entityID int64) time.Time {
 	t.Helper()
 	var ts time.Time
-	if err := pool.QueryRow(ctx, "SELECT updated_at FROM corporations WHERE entity_id = $1", entityID).Scan(&ts); err != nil {
-		t.Fatalf("fetch corporations.updated_at for entity %d: %v", entityID, err)
+	if err := pool.QueryRow(ctx, "SELECT updated_at FROM organizations WHERE entity_id = $1", entityID).Scan(&ts); err != nil {
+		t.Fatalf("fetch organizations.updated_at for entity %d: %v", entityID, err)
 	}
 	return ts
 }
@@ -561,14 +562,14 @@ var rotationColumns = []rotationColumn{
 		updatedAt: naturalPersonUpdatedAt,
 	},
 	{
-		name:      "corporations.ein",
+		name:      "organizations.tax_id",
 		plaintext: "12-3456789",
-		seed:      seedCorporationWithEIN,
+		seed:      seedOrganizationWithTaxID,
 		decrypt: func(ctx context.Context, rc *service.RotatingCipher, entityID int64, blob []byte) (string, error) {
-			return rc.DecryptEIN(ctx, entityID, blob)
+			return rc.DecryptOrganizationTaxID(ctx, entityID, blob)
 		},
-		rawBlob:   rawCorporationEIN,
-		updatedAt: corporationUpdatedAt,
+		rawBlob:   rawOrganizationTaxID,
+		updatedAt: organizationUpdatedAt,
 	},
 }
 
@@ -626,7 +627,7 @@ func TestRotateOnRead_StandardRotationPersistsAndIsIdempotent(t *testing.T) {
 
 			// Second read: plaintext is still correct, and — since the blob is
 			// already current — no further write occurs. natural_persons/
-			// corporations.updated_at is the row-level witness: it only moves on
+			// organizations.updated_at is the row-level witness: it only moves on
 			// an actual UPDATE, and the rotate-on-read fast path issues none once
 			// nothing needs rotating.
 			updatedBefore := col.updatedAt(t, ctx, entityID)

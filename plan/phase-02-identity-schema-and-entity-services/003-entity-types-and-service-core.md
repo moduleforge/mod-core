@@ -111,3 +111,32 @@ architectural_impact: true
 - After the `CreateEntity` helper and its unit tests.
 - After `go build ./...` passes.
 - After every test package compiles (`go vet ./...` and `go vet -tags integration ./...`).
+
+## Status
+
+Outcome: succeeded (2026-10-20).
+
+Validation: `cd api && go build ./...` passes; `go vet ./...` and `go vet -tags integration ./...` are clean (every package and test file compiles); `go test ./...` in `api` passes, including the new `CreateEntity`, `ResolveOwnershipSubject` and `ResolveEntityView` unit tests; `make build` passes at the repository root; the grep for `CreateEntityWithOwner|ResolveProfileByEntityID|GetSelf|DecryptEIN|entity.Corporation\b` over `api` returns nothing. The integration-tagged suites compile but were not run (no reachable test Postgres with the expected role in this environment).
+
+Decisions:
+
+- `CreateEntity` and `ResolveOwnershipSubject` return `ErrForbidden` when ctx carries no `AuthContext`.
+- The service-account, system-actor and profile views read their extra data through `GetPrincipalByEntityID`, `ListSystemActors` (filtered by entity id; no per-id query exists) and `GetProfileByEntityID`, resolving referenced entities to uuids via `GetEntityByID`.
+- `httpapi.UpdateApp` now carries the existing `invite_only` through `UpdateAppParams` (it would otherwise reset the flag to false); the full `invite_only` surface remains `principal-services-and-apps`'s.
+- `GET /entities/{uuid}` renders `legal_form` and `registration_number` for organizations, `app_uuid`/`disabled_at` for service accounts, and the `system_actor` and `profile` fields.
+- Hand-written `coredb.Querier` mocks in `api/service/mock_test.go`, `api/httpapi/apps_test.go` and `api/httpapi/masked_lookup_test.go` now embed `coredb.Querier` so future query additions do not break them.
+
+TODO comments left (must be gone by the end of the phase):
+
+- `TODO(organization-service-and-http)`: `api/service/organization.go` (unset `legal_form` defaults to `corporation`), `api/service/entity_view.go` and `api/service/legal_entity.go` (tax id label `EIN` to `TIN`), `api/httpapi/corporations.go` (route, file and request-field rename; `legal_form`, `registration_number`).
+- `TODO(principal-services-and-apps)`: `api/service/service_account.go` (owner rules, principal, personal profile, app binding), `api/service/natural_person.go` (explicit owner and creator), `api/httpapi/apps.go` (app owner and `invite_only` input).
+
+Tests expected to fail behaviorally when run against a database (all integration-tagged; none were run):
+
+- Service-account creation (`service.ServiceAccountService.Create` and the HTTP route): no principal row, personal profile, or non-NULL owner is created yet. Fixed by `principal-services-and-apps`.
+- Natural-person ownership: persons are no longer self-owned, so any test asserting `owner_id = id` fails. Fixed by `principal-services-and-apps`.
+- Corporation-route and organization tests that assert `legal_form`, `registration_number`, `TIN` labeling or the `/organizations` routes. Fixed by `organization-service-and-http`.
+- `api/authz/setup` own-arm tests (seed helpers create unowned persons and service accounts; the own arm now keys on `profile_own_subject`) and the stand-in grant schema in `api/internal/authztest`. Fixed by `adapt-authorization-tests-to-new-schema` (own arm) and `schema-invariant-integration-tests`.
+- `api/types` owner tests: `natural_person_owner_integration_test.go` is deleted; `schema-invariant-integration-tests` adds the replacement.
+
+Affected files: `api/entity/entity.go`, `api/service/entity_view.go`, `api/service/entity_owner.go`, `api/service/organization.go`, `api/service/entity.go`, `api/service/service.go`, `api/service/rotating_cipher.go`, `api/service/display_builtins.go`, `api/service/legal_entity.go`, `api/service/natural_person.go`, `api/service/service_account.go`, `api/httpapi/response.go`, `api/httpapi/entities.go`, `api/httpapi/corporations.go`, `api/httpapi/apps.go`, `api/internal/authztest/authztest.go`, `AGENTS.md`, plus the renamed or adapted tests under `api/`.

@@ -56,7 +56,7 @@ info:
       `legal_name` (`PUT /entities/corporations/{uuid}`) or `label`
       (`PUT /entities/service-accounts/{uuid}`) is a stateless `400`
       (`natural_persons.given_name_required`, `natural_persons.family_name_required`,
-      `corporations.legal_name_required`, `service_accounts.label_required`)
+      `organizations.legal_name_required`, `service_accounts.label_required`)
       checked before authorization, like the create routes; an absent or null
       field is left unchanged. Accepted values are trimmed before storage.
       `PUT /entities/service-accounts/{uuid}` updates the label.
@@ -96,7 +96,7 @@ paths:
   # /self is NOT defined here — mod-core has no users/auth concept and
   # cannot compose a meaningful identity response on its own. Consumers
   # that own a users layer (e.g. mod-users) define their own /self and
-  # use core's EntityService.GetSelf helper for the entity portion.
+  # compose it from their user row and core's EntityService.ResolveView.
 
   # --------------------------------------------------------------------------
   # /entities/natural-persons — natural person sub-collection
