@@ -1,14 +1,5 @@
 version: 2
 items:
-    - title: docs/architecture/identity-model-er.mmd and .
-      id: 3RbA
-      date: "2026-10-20"
-      tags:
-        - type:ambiguity
-        - plan/phase:auth-context-and-authz-contract
-        - priority:unspecified
-        - effort:unspecified
-      text: docs/architecture/identity-model-er.mmd and .svg were not inspected; if the diagram shows party_authn_policies.invite_only it diverges from the ADR and needs a separate update.
     - title: The ADR data-model prose does not describe lo
       id: pzd4
       date: "2026-10-20"
@@ -217,4 +208,9 @@ items:
           The contract states Authorize applies the assurance gate (min ACR / max auth age) only for contexts that carry a session or credential. An impersonating AuthContext (ImpersonatorPrincipalID != 0) with SessionID and CredentialID both 0 would therefore skip step-up on sensitive operations. WithSystemActor yields the same shape without Anonymous, so the exemption cannot be distinguished from a system actor.
         recommendation:
           State in the contract that an impersonating context must carry a session and is never exempt from the assurance gate, or key the exemption on an explicit system-actor marker rather than on absence of session/credential.
-closed: []
+closed:
+    - id: 3RbA
+      title: docs/architecture/identity-model-er.mmd and .
+      disposition: dismissed
+      reason: 'Already fixed (the feared divergence does not exist). Stamped ambiguity by default; it is a conditional documentation-drift check. docs/architecture/identity-model-er.mmd is a 17-line relationship-only diagram with no attribute lists; its only policy line is "PARTY ||--o| PARTY_AUTHN_POLICY : publishes" (line 8), and grep for invite_only finds no match in identity-model-er.mmd or identity-model-er.svg (count 0). The ADR itself carries only apps.invite_only (docs/architecture/identity-model.md lines 183, 591, 828). The diagram therefore does not show party_authn_policies.invite_only and needs no update.'
+      date: "2026-10-20"
