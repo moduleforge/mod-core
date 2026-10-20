@@ -98,7 +98,7 @@ phases:
             branch: plan/identity-model-impl-02-003
             commit:
                 - b6a1697
-            merge: null
+            merge: "0228014"
         - number: 4
           slug: organization-service-and-http
           title: Organization Service and HTTP
