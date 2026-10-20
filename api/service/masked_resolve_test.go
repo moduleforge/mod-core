@@ -58,7 +58,8 @@ func maskedCases() []maskedCase {
 			name: "ServiceAccount.UpdateByEntityUUID (nil label)",
 			seed: func(q *mockQuerier) uuid.UUID {
 				svc := newSAService(q)
-				_, u, err := svc.Create(authedCtx(), q, CreateServiceAccountInput{Label: "svc"})
+				created, err := svc.Create(authedCtx(), q, CreateServiceAccountInput{Label: "svc"})
+				u := created.UUID
 				if err != nil {
 					panic(err)
 				}

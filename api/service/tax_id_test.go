@@ -465,10 +465,10 @@ func TestLegalEntityService_GetTaxID_ServiceAccount(t *testing.T) {
 		obs:            observer.NewObserverGroup(),
 		newQuerier:     mockQuerierFactory(q),
 		entityResolver: testEntityResolver(),
-		typeResolver:   testTypeResolver(q),
 	}
 	leSvc := &LegalEntityService{cipher: cipher}
-	_, entityUUID, err := saSvc.Create(authedCtx(), q, CreateServiceAccountInput{Label: "svc"})
+	created, err := saSvc.Create(authedCtx(), q, CreateServiceAccountInput{Label: "svc"})
+	entityUUID := created.UUID
 	if err != nil {
 		t.Fatalf("Create: %v", err)
 	}

@@ -8,19 +8,48 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/moduleforge/core-api/apiresp"
 	"github.com/moduleforge/core-api/authz"
 	"github.com/moduleforge/core-api/entity"
 	"github.com/moduleforge/core-api/observer"
+	"github.com/moduleforge/core-api/opctx"
 	"github.com/moduleforge/core-api/txhelper"
-	"github.com/moduleforge/core-api/types"
 	coredb "github.com/moduleforge/core-model/db"
 )
+
+// serviceAccountTypeSlug is the type slug of the plain service account;
+// CreateServiceAccountInTx accepts it and any type descending from it.
+const serviceAccountTypeSlug = "service_account"
+
+// maxTypeDepth bounds the parent walk in typeDescendsFrom. The type tree is
+// shallow; the bound only guards against a corrupt cycle.
+const maxTypeDepth = 64
 
 // CreateServiceAccountInput carries the fields required to create a service account.
 type CreateServiceAccountInput struct {
 	Label string
+	// AppUUID optionally binds the account to an app (service_accounts.app_id).
+	AppUUID *uuid.UUID
+	// OwnerUUID optionally names the owner (a user or legal entity). When nil
+	// the owner is the acting profile's ownership subject, which must be
+	// non-NULL.
+	OwnerUUID *uuid.UUID
+}
+
+// CreatedServiceAccount is the result of creating a service account.
+type CreatedServiceAccount struct {
+	// ServiceAccount is the new service_accounts row.
+	ServiceAccount coredb.ServiceAccount
+	// UUID is the service account entity's public UUID.
+	UUID uuid.UUID
+	// EntityID is the service account entity's internal id, for the caller's
+	// post-commit observer call after CreateServiceAccountInTx. It must not
+	// reach an HTTP response.
+	EntityID int64
+	// ProfileUUID is the public UUID of the account's personal profile.
+	ProfileUUID uuid.UUID
 }
 
 // UpdateServiceAccountInput carries the fields that may be updated on a service account.
@@ -31,7 +60,13 @@ type UpdateServiceAccountInput struct {
 
 // ServiceAccountServicer defines service account operations available to httpapi handlers.
 type ServiceAccountServicer interface {
-	Create(ctx context.Context, q coredb.Querier, in CreateServiceAccountInput) (coredb.ServiceAccount, uuid.UUID, error)
+	Create(ctx context.Context, q coredb.Querier, in CreateServiceAccountInput) (CreatedServiceAccount, error)
+	// CreateServiceAccountInTx creates a service account of typeSlug (a
+	// descendant of service_account, or service_account itself) inside an
+	// already-open transaction, with the same authorization and writes as
+	// Create. The caller owns the transaction and must call ObserveAfterCommit
+	// once it commits.
+	CreateServiceAccountInTx(ctx context.Context, tx pgx.Tx, typeSlug string, in CreateServiceAccountInput) (CreatedServiceAccount, error)
 	GetByEntityUUID(ctx context.Context, q coredb.Querier, entityUUID uuid.UUID) (EntityView, error)
 	UpdateByEntityUUID(ctx context.Context, q coredb.Querier, entityUUID uuid.UUID, in UpdateServiceAccountInput) error
 }
@@ -44,7 +79,6 @@ type ServiceAccountService struct {
 	obs            *observer.ObserverGroup
 	newQuerier     func(pgx.Tx) coredb.Querier // injectable for tests; defaults to coredb.New
 	entityResolver *entity.Resolver
-	typeResolver   *types.Resolver
 }
 
 // Compile-time assertion.
@@ -57,90 +91,241 @@ func (s *ServiceAccountService) querier(tx pgx.Tx) coredb.Querier {
 	return coredb.New(tx)
 }
 
-// Create inserts entity → service_account rows atomically inside a transaction.
-// The caller-supplied q parameter is accepted for interface compatibility but
-// the service opens its own transaction via s.db.
-// Note that service accounts do not have a legal_entity row — they attach
-// directly to entity. Requires admin authorization.
+// typeDescendsFrom reports whether the type typeID is the type with slug
+// ancestorSlug or descends from it, walking parent_id through GetTypeByID.
+func typeDescendsFrom(ctx context.Context, q coredb.Querier, typeID int64, ancestorSlug string) (bool, error) {
+	id := typeID
+	for range maxTypeDepth {
+		t, err := q.GetTypeByID(ctx, id)
+		if err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return false, nil
+			}
+			return false, fmt.Errorf("resolve type ancestry: %w", err)
+		}
+		if t.Slug == ancestorSlug {
+			return true, nil
+		}
+		if !t.ParentID.Valid {
+			return false, nil
+		}
+		id = t.ParentID.Int64
+	}
+	return false, nil
+}
+
+// actingProfileHeldByUser reports whether the acting profile on ctx is held by
+// a user. A ctx without an acting profile, or one naming a missing profile or
+// holder, is not.
+func actingProfileHeldByUser(ctx context.Context, q coredb.Querier) (bool, error) {
+	profileID, ok := opctx.ProfileID(ctx)
+	if !ok {
+		return false, nil
+	}
+	prof, err := q.GetProfileByEntityID(ctx, profileID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return false, nil
+		}
+		return false, fmt.Errorf("resolve acting profile: %w", err)
+	}
+	holder, err := q.GetEntityByID(ctx, prof.HolderID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return false, nil
+		}
+		return false, fmt.Errorf("resolve acting profile holder: %w", err)
+	}
+	return typeDescendsFrom(ctx, q, holder.FundamentalTypeID, "user")
+}
+
+// Create inserts the service account atomically inside a transaction: entity,
+// principal, service_accounts row and the account's personal profile. The
+// caller-supplied q parameter is accepted for interface compatibility but the
+// service opens its own transaction via s.db. Service accounts do not have a
+// legal_entity row. See CreateServiceAccountInTx for the rules.
 func (s *ServiceAccountService) Create(
 	ctx context.Context,
 	_ coredb.Querier,
 	in CreateServiceAccountInput,
-) (coredb.ServiceAccount, uuid.UUID, error) {
-	// 1. Type-level authorization: creating a resource of this type is a
-	// type-level question, answered through the type-level helper. Today that
-	// is wildcard-only authority. The type id is a types.id, never an
-	// entities.id, so it must NEVER be passed to Authorize as an entity
-	// target: an entity-semantic Authorizer would match it against an
-	// unrelated entity and grant create to its owner or a targeted grantee.
-	typeID := s.typeResolver.IDForSlugMust("service_account")
-	if err := authz.AuthorizeType(ctx, s.az, "create", typeID); err != nil {
-		return coredb.ServiceAccount{}, uuid.UUID{}, err
+) (CreatedServiceAccount, error) {
+	var res CreatedServiceAccount
+	err := txhelper.Run(ctx, s.db, func(ctx context.Context, tx pgx.Tx) error {
+		var err error
+		res, err = s.CreateServiceAccountInTx(ctx, tx, serviceAccountTypeSlug, in)
+		return err
+	})
+	if err != nil {
+		return CreatedServiceAccount{}, err
+	}
+
+	// Post-commit observers.
+	entityID := res.EntityID
+	s.obs.ObserveAfterCommit(ctx, "create", "service_account", &entityID, serviceAccountAudit(res))
+	return res, nil
+}
+
+// serviceAccountAudit is the observer payload for a created service account.
+func serviceAccountAudit(res CreatedServiceAccount) map[string]any {
+	return map[string]any{
+		"uuid":         res.UUID.String(),
+		"label":        res.ServiceAccount.Label,
+		"profile_uuid": res.ProfileUUID.String(),
+	}
+}
+
+// CreateServiceAccountInTx creates a service account of typeSlug inside the
+// caller's transaction tx, and does not commit it. typeSlug must be
+// service_account or a type descending from it (app-mfmanager's
+// app_service_identity); any other slug is rejected with ErrInvalidInput.
+//
+// The steps, in order: the acting profile (opctx.ProfileID) must be held by a
+// user, else ErrForbidden; the owner is in.OwnerUUID resolved to its entity id
+// (an unknown uuid is ErrForbidden, masked) or, when nil, the acting profile's
+// ownership subject, which must be non-NULL (else ErrInvalidInput);
+// authz.AuthorizeTypeIn(create, the account's type, owner) runs before any
+// write; then the entity (owned by the owner), principal, service_accounts row
+// and personal profile (active, held by the account, owned by the ownership
+// subject, created by the acting profile) are written. The deferred
+// one-personal-profile check runs when the caller commits.
+//
+// The in-tx observer runs before return; the caller must call
+// ObserveAfterCommit after the transaction commits. in.Label is trimmed and
+// must be non-blank. An in.AppUUID that names no live app is an
+// ErrUnprocessable error.
+func (s *ServiceAccountService) CreateServiceAccountInTx(
+	ctx context.Context,
+	tx pgx.Tx,
+	typeSlug string,
+	in CreateServiceAccountInput,
+) (CreatedServiceAccount, error) {
+	q := s.querier(tx)
+
+	// 1. The account type: service_account or one of its descendants.
+	t, err := q.GetTypeBySlug(ctx, typeSlug)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return CreatedServiceAccount{}, fmt.Errorf("%w: the type is not a service account type", ErrInvalidInput)
+		}
+		return CreatedServiceAccount{}, fmt.Errorf("service_account.Create resolve type: %w", err)
+	}
+	isServiceAccountType, err := typeDescendsFrom(ctx, q, t.ID, serviceAccountTypeSlug)
+	if err != nil {
+		return CreatedServiceAccount{}, fmt.Errorf("service_account.Create type ancestry: %w", err)
+	}
+	if !isServiceAccountType {
+		return CreatedServiceAccount{}, fmt.Errorf("%w: the type is not a service account type", ErrInvalidInput)
+	}
+
+	// 2. Only a user may create a service account.
+	byUser, err := actingProfileHeldByUser(ctx, q)
+	if err != nil {
+		return CreatedServiceAccount{}, fmt.Errorf("service_account.Create acting profile: %w", err)
+	}
+	if !byUser {
+		return CreatedServiceAccount{}, ErrForbidden
+	}
+
+	// 3. Resolve the owner.
+	var owner int64
+	if in.OwnerUUID != nil {
+		owner, err = s.entityResolver.Resolve(ctx, q, *in.OwnerUUID, "service_account_owner")
+		if err != nil {
+			return CreatedServiceAccount{}, err
+		}
+	} else {
+		subject, err := ResolveOwnershipSubject(ctx, q)
+		if err != nil {
+			return CreatedServiceAccount{}, err
+		}
+		if subject == nil {
+			return CreatedServiceAccount{}, fmt.Errorf("%w: a service account requires an owner", ErrInvalidInput)
+		}
+		owner = *subject
+	}
+
+	// 4. Type-level authorization within the owner, before any write. The type
+	// id is a types.id, never an entities.id, so it must NEVER be passed to
+	// Authorize as an entity target.
+	if err := authz.AuthorizeTypeIn(ctx, s.az, "create", t.ID, &owner); err != nil {
+		return CreatedServiceAccount{}, err
 	}
 
 	in.Label = strings.TrimSpace(in.Label)
 	if in.Label == "" {
-		return coredb.ServiceAccount{}, uuid.UUID{}, apiresp.InvalidInput(apiresp.FieldError{
+		return CreatedServiceAccount{}, apiresp.InvalidInput(apiresp.FieldError{
 			Field:   "label",
 			Code:    "service_accounts.label_required",
 			Message: "label is required",
 		})
 	}
 
-	// 2. Mutate inside a transaction; observers participate in the same tx.
-	var (
-		sa         coredb.ServiceAccount
-		entityUUID uuid.UUID
-		entityID   int64
-	)
-
-	err := txhelper.Run(ctx, s.db, func(ctx context.Context, tx pgx.Tx) error {
-		q := s.querier(tx)
-
-		// Resolve the type ID for 'service_account' from the registry.
-		t, err := q.GetTypeBySlug(ctx, "service_account")
-		if err != nil {
-			return fmt.Errorf("service_account.Create resolve type: %w", err)
+	var appID pgtype.Int8
+	if in.AppUUID != nil {
+		app, err := q.GetAppByUUID(ctx, *in.AppUUID)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return CreatedServiceAccount{}, fmt.Errorf("service_account.Create resolve app: %w", err)
 		}
-
-		// TODO(principal-services-and-apps): the owner must be non-NULL and not the
-		// account itself, and the principal, personal profile and app binding are
-		// created in this transaction; until then the acting profile's ownership
-		// subject owns the account.
-		ent, err := CreateEntity(ctx, q, t.ID)
-		if err != nil {
-			return fmt.Errorf("service_account.Create entity: %w", err)
+		if err != nil || app.ArchivedAt != nil {
+			return CreatedServiceAccount{}, apiresp.Unprocessable(apiresp.FieldError{
+				Field:   "app_uuid",
+				Code:    "service_accounts.app_not_found",
+				Message: "app_uuid does not name an existing app",
+			})
 		}
+		appID = pgtype.Int8{Int64: app.ID, Valid: true}
+	}
 
-		sa, err = q.CreateServiceAccount(ctx, coredb.CreateServiceAccountParams{
-			EntityID: ent.ID,
-			Label:    in.Label,
-		})
-		if err != nil {
-			return fmt.Errorf("service_account.Create service_account: %w", err)
-		}
+	profileType, err := q.GetTypeBySlug(ctx, "profile")
+	if err != nil {
+		return CreatedServiceAccount{}, fmt.Errorf("service_account.Create resolve profile type: %w", err)
+	}
 
-		entityUUID = ent.Uuid
-		entityID = ent.ID
-
-		after := map[string]any{
-			"uuid":  ent.Uuid.String(),
-			"label": in.Label,
-		}
-		return s.obs.Observe(ctx, tx, "create", "service_account", &entityID, nil, after)
+	// 5. Writes: entity, principal, service account, personal profile.
+	ent, err := CreateEntity(ctx, q, t.ID, WithOwner(owner))
+	if err != nil {
+		return CreatedServiceAccount{}, fmt.Errorf("service_account.Create entity: %w", err)
+	}
+	if _, err := q.CreatePrincipal(ctx, ent.ID); err != nil {
+		return CreatedServiceAccount{}, fmt.Errorf("service_account.Create principal: %w", err)
+	}
+	sa, err := q.CreateServiceAccount(ctx, coredb.CreateServiceAccountParams{
+		EntityID: ent.ID,
+		Label:    in.Label,
+		AppID:    appID,
 	})
 	if err != nil {
-		return coredb.ServiceAccount{}, uuid.UUID{}, err
+		return CreatedServiceAccount{}, fmt.Errorf("service_account.Create service_account: %w", err)
 	}
 
-	// 3. Post-commit observers.
-	after := map[string]any{
-		"uuid":  entityUUID.String(),
-		"label": in.Label,
+	// The personal profile is owned by the account's ownership subject, which
+	// for a service account is its owner (profile_ownership_subject).
+	profileEnt, err := CreateEntity(ctx, q, profileType.ID, WithOwner(owner))
+	if err != nil {
+		return CreatedServiceAccount{}, fmt.Errorf("service_account.Create profile entity: %w", err)
 	}
-	s.obs.ObserveAfterCommit(ctx, "create", "service_account", &entityID, after)
+	startedAt := profileEnt.CreatedAt.Time
+	if _, err := q.CreateProfile(ctx, coredb.CreateProfileParams{
+		EntityID:  profileEnt.ID,
+		HolderID:  ent.ID,
+		Status:    "active",
+		Source:    "manual",
+		StartedAt: &startedAt,
+	}); err != nil {
+		return CreatedServiceAccount{}, mapOwnershipError("service_account.Create profile", err)
+	}
 
-	return sa, entityUUID, nil
+	res := CreatedServiceAccount{
+		ServiceAccount: sa,
+		UUID:           ent.Uuid,
+		EntityID:       ent.ID,
+		ProfileUUID:    profileEnt.Uuid,
+	}
+	entityID := ent.ID
+	if err := s.obs.Observe(ctx, tx, "create", "service_account", &entityID, nil, serviceAccountAudit(res)); err != nil {
+		return CreatedServiceAccount{}, err
+	}
+	return res, nil
 }
 
 // GetByEntityUUID resolves the entity by UUID and returns its full EntityView.

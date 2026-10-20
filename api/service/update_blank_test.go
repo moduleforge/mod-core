@@ -33,7 +33,9 @@ func TestServiceAccountService_UpdateByEntityUUID_BlankLabelAfterAuthorization(t
 	for _, blank := range []string{"", "   ", "\t\n"} {
 		q := newMockQuerier()
 		svc := newSAService(q)
-		sa, entityUUID, err := svc.Create(authedCtx(), q, CreateServiceAccountInput{Label: "keep"})
+		created, err := svc.Create(authedCtx(), q, CreateServiceAccountInput{Label: "keep"})
+		sa := created.ServiceAccount
+		entityUUID := created.UUID
 		if err != nil {
 			t.Fatalf("setup Create: %v", err)
 		}
@@ -49,7 +51,8 @@ func TestServiceAccountService_UpdateByEntityUUID_BlankLabelAfterAuthorization(t
 	// never the blank-label error.
 	q := newMockQuerier()
 	authzErr := errors.New("denied")
-	_, entityUUID, _ := newSAService(q).Create(authedCtx(), q, CreateServiceAccountInput{Label: "x"})
+	created, _ := newSAService(q).Create(authedCtx(), q, CreateServiceAccountInput{Label: "x"})
+	entityUUID := created.UUID
 	denied := newSAService(q)
 	denied.az = denyAllAuthz{err: authzErr}
 	err := denied.UpdateByEntityUUID(authedCtx(), q, entityUUID, UpdateServiceAccountInput{Label: strp(" ")})
@@ -61,7 +64,9 @@ func TestServiceAccountService_UpdateByEntityUUID_BlankLabelAfterAuthorization(t
 func TestServiceAccountService_UpdateByEntityUUID_StoresTrimmedLabel(t *testing.T) {
 	q := newMockQuerier()
 	svc := newSAService(q)
-	sa, entityUUID, err := svc.Create(authedCtx(), q, CreateServiceAccountInput{Label: "old"})
+	created, err := svc.Create(authedCtx(), q, CreateServiceAccountInput{Label: "old"})
+	sa := created.ServiceAccount
+	entityUUID := created.UUID
 	if err != nil {
 		t.Fatalf("setup Create: %v", err)
 	}
@@ -77,7 +82,9 @@ func TestServiceAccountService_UpdateByEntityUUID_StoresTrimmedLabel(t *testing.
 func TestServiceAccountService_UpdateByEntityUUID_MissingRowIsNotFound(t *testing.T) {
 	q := newMockQuerier()
 	svc := newSAService(q)
-	sa, entityUUID, err := svc.Create(authedCtx(), q, CreateServiceAccountInput{Label: "x"})
+	created, err := svc.Create(authedCtx(), q, CreateServiceAccountInput{Label: "x"})
+	sa := created.ServiceAccount
+	entityUUID := created.UUID
 	if err != nil {
 		t.Fatalf("setup Create: %v", err)
 	}
@@ -98,7 +105,9 @@ func TestServiceAccountService_UpdateByEntityUUID_DispatchesObserversInTransacti
 	svc.db = &fakeDB{tx: tx}
 	svc.obs = observer.NewObserverGroup(rec)
 
-	sa, entityUUID, err := svc.Create(authedCtx(), q, CreateServiceAccountInput{Label: "old"})
+	created, err := svc.Create(authedCtx(), q, CreateServiceAccountInput{Label: "old"})
+	sa := created.ServiceAccount
+	entityUUID := created.UUID
 	if err != nil {
 		t.Fatalf("setup Create: %v", err)
 	}
@@ -136,7 +145,8 @@ func TestServiceAccountService_UpdateByEntityUUID_ObserverErrorRollsBack(t *test
 	svc := newSAService(q)
 	svc.db = &fakeDB{tx: tx}
 	svc.obs = observer.NewObserverGroup(rec)
-	_, entityUUID, err := svc.Create(authedCtx(), q, CreateServiceAccountInput{Label: "old"})
+	created, err := svc.Create(authedCtx(), q, CreateServiceAccountInput{Label: "old"})
+	entityUUID := created.UUID
 	if err != nil {
 		t.Fatalf("setup Create: %v", err)
 	}

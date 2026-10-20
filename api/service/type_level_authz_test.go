@@ -129,9 +129,9 @@ func typeLevelPaths() []typeLevelPath {
 				svc := &ServiceAccountService{
 					db: newFakeDB(), az: az, obs: observer.NewObserverGroup(),
 					newQuerier:     mockQuerierFactory(q),
-					entityResolver: testEntityResolver(), typeResolver: testTypeResolver(q),
+					entityResolver: testEntityResolver(),
 				}
-				_, _, err := svc.Create(authedCtx(), q, CreateServiceAccountInput{Label: "svc-1"})
+				_, err := svc.Create(authedCtx(), q, CreateServiceAccountInput{Label: "svc-1"})
 				return err
 			},
 		},
@@ -158,8 +158,9 @@ func TestTypeLevelCreate_EntitySemanticAuthorizerCannotBeBypassed(t *testing.T) 
 			if !errors.Is(err, apiresp.ErrForbidden) {
 				t.Errorf("Create err = %v; want ErrForbidden (an actor owning/granted entity %d must not create via the type id)", err, typeID)
 			}
-			if q.nextID != 0 || len(q.entitiesByID) != 0 {
-				t.Errorf("a row was created (nextID=%d, entities=%d); want none", q.nextID, len(q.entitiesByID))
+			// The only entity is the acting user fixture seeded by newMockQuerier.
+			if q.nextID != 0 || len(q.entitiesByID) != 1 {
+				t.Errorf("a row was created (nextID=%d, entities=%d); want none beyond the acting user", q.nextID, len(q.entitiesByID))
 			}
 			if got := az.nonNilTargetCalls(); len(got) != 0 {
 				t.Errorf("Authorize saw non-nil target call(s) %+v; a type id must never be passed as an entity target", got)
