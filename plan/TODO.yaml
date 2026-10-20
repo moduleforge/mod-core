@@ -134,7 +134,7 @@ phases:
             branch: plan/identity-model-impl-02-006
             commit:
                 - bd78723
-            merge: null
+            merge: c06877f
         - number: 7
           slug: schema-invariant-integration-tests
           title: Schema Invariant Integration Tests
