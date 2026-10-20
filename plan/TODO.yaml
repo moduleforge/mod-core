@@ -69,6 +69,7 @@ phases:
           path: phase-02-identity-schema-and-entity-services/001-rewrite-baseline-schema.md
           done: false
           tier: opus-high
+          digest: 'Rewrote 0001_baseline.sql in place to the identity model: type tree, tables, MF003/MF004/MF005 guards, new SQL functions, access stubs, anonymous seed. Owner-domain trigger renamed entities_owner_within_domain (flagged). App seed moved below ALTER TABLE entities. Migration applies; smoke checks pass; findings CTiR (security) and QC3E (bug) filed by agent.'
           git:
             branch: null
             commit: []
