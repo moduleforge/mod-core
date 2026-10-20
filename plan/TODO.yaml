@@ -30,7 +30,7 @@ phases:
             branch: plan/identity-model-impl-01-002
             commit:
                 - f6fd20f
-            merge: null
+            merge: ff15bee3b283d18b13d84ebb3d003b34ae3c354a
         - number: 4
           slug: apiresp-action-required-error
           title: Apiresp Action Required Error
