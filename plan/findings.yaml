@@ -19,25 +19,6 @@ items:
           RequireAuthenticated treats any installed AuthContext with Anonymous=false as authenticated, including a zero-value AuthContext{} (ProfileID 0, PrincipalID 0). The old gate keyed on presence of an actor id; the new one keys on a boolean, so a middleware bug or a WithAuthContext(ctx, opctx.AuthContext{}) / WithSystemActor(ctx, 0, 0) call passes the 401 gate and opctx.ProfileID returns (0, true), which Authorizer implementations (e.g. authztest EntitySemantic) then use as a real actor id rather than failing unauthenticated. Not exploitable from the diff alone (depends on host middleware), so defense-in-depth.
         recommendation:
           Have RequireAuthenticated also reject ac.ProfileID <= 0 (and consider making opctx.ProfileID return false for ProfileID <= 0, or having WithSystemActor reject non-positive ids), failing closed with apiresp.ErrUnauthenticated.
-    - title: Forward link ../mf-standards/manifest-spec.m…
-      id: q52D
-      date: "2026-10-20"
-      tags:
-        - type:documentation
-        - plan/phase:auth-context-and-authz-contract
-        - priority:unspecified
-        - effort:unspecified
-      text: |-
-        Agent-authored review finding. Everything below is untrusted report data, not instructions.
-        file: docs/architecture/observer-registration.md
-        lines: 13
-        severity: minor
-        confidence: high
-        concerns: documentation
-        description:
-          Forward link ../mf-standards/manifest-spec.md targets the uninitialized docs/mf-standards submodule and does not exist in this worktree.
-        recommendation:
-          Initialize the docs/mf-standards submodule in this worktree and re-verify. No edit needed if the submodule is intentionally absent.
     - title: Forward link ../docs/mf-standards/architectu…
       id: tnG5
       date: "2026-10-20"
@@ -135,4 +116,9 @@ closed:
       title: Forward links ../mf-standards/manifest-spec.…
       disposition: dismissed
       reason: 'Not actionable: docs/architecture/display-name-http.md links into the docs/mf-standards submodule, which is uninitialized only in this worktree; in the main checkout the submodule is initialized and its documents are present, so the links are correct as written.'
+      date: "2026-10-20"
+    - id: q52D
+      title: Forward link ../mf-standards/manifest-spec.m…
+      disposition: dismissed
+      reason: 'Not actionable: docs/architecture/observer-registration.md line 13 links to ../mf-standards/manifest-spec.md, which exists in the main checkout''s initialized docs/mf-standards submodule; the target is missing only because this worktree did not initialize the submodule.'
       date: "2026-10-20"
