@@ -225,7 +225,7 @@ func TestSeededTypesHaveDistinctSentinelEntities(t *testing.T) {
 	rows, err := pool.Query(ctx, `
 SELECT t.slug, t.entity_id, e.fundamental_type_id
 FROM types t LEFT JOIN entities e ON e.id = t.entity_id
-WHERE t.slug IN ('entity','legal_entity','natural_person','organization','service_account','type','app')`)
+WHERE t.slug IN ('entity','legal_entity','natural_person','organization','principal','user','service_account','system_actor','profile','app','type')`)
 	if err != nil {
 		t.Fatalf("query: %v", err)
 	}
@@ -255,8 +255,8 @@ WHERE t.slug IN ('entity','legal_entity','natural_person','organization','servic
 	if err := rows.Err(); err != nil {
 		t.Fatalf("rows: %v", err)
 	}
-	if n != 7 {
-		t.Errorf("expected 7 seeded types, saw %d", n)
+	if n != 11 {
+		t.Errorf("expected 11 seeded types, saw %d", n)
 	}
 	// Globally: no type lacks an entity, and entity_id values are distinct.
 	if got := queryInt(t, `SELECT count(*) FROM types WHERE entity_id IS NULL`); got != 0 {
@@ -282,11 +282,126 @@ SELECT e.fundamental_type_id FROM types t JOIN entities e ON e.id = t.entity_id 
 	}
 }
 
-func TestSeedTypeIDsUnchanged(t *testing.T) {
-	want := map[string]int64{"entity": 1, "legal_entity": 2, "natural_person": 3, "organization": 4, "service_account": 5}
-	for slug, id := range want {
-		if got := queryInt(t, `SELECT id FROM types WHERE slug = $1`, slug); got != id {
-			t.Errorf("types.id for %q = %d, want %d", slug, got, id)
+// TestSeededTypeTree pins the shape of the seeded type tree: parent links and
+// abstract/concrete flags. types.id values are not a contract (every reference
+// resolves a type by slug), so no id is asserted. The retired 'corporation'
+// type must not exist.
+func TestSeededTypeTree(t *testing.T) {
+	type node struct {
+		parent   string // "" for a root
+		concrete bool
+	}
+	want := map[string]node{
+		"entity":          {"", false},
+		"legal_entity":    {"entity", false},
+		"natural_person":  {"legal_entity", true},
+		"organization":    {"legal_entity", true},
+		"principal":       {"entity", false},
+		"user":            {"principal", true},
+		"service_account": {"principal", true},
+		"system_actor":    {"principal", true},
+		"profile":         {"entity", true},
+		"app":             {"entity", true},
+		"type":            {"", true},
+	}
+	rows, err := pool.Query(context.Background(), `
+SELECT t.slug, p.slug, t.concrete, t.deprecated_at IS NOT NULL
+  FROM types t LEFT JOIN types p ON p.id = t.parent_id
+ WHERE t.slug = ANY($1)`, slugsOf(want))
+	if err != nil {
+		t.Fatalf("query: %v", err)
+	}
+	defer rows.Close()
+	seen := map[string]bool{}
+	for rows.Next() {
+		var slug string
+		var parent *string
+		var concrete, deprecated bool
+		if err := rows.Scan(&slug, &parent, &concrete, &deprecated); err != nil {
+			t.Fatalf("scan: %v", err)
+		}
+		seen[slug] = true
+		w := want[slug]
+		gotParent := ""
+		if parent != nil {
+			gotParent = *parent
+		}
+		if gotParent != w.parent {
+			t.Errorf("type %q: parent = %q, want %q", slug, gotParent, w.parent)
+		}
+		if concrete != w.concrete {
+			t.Errorf("type %q: concrete = %v, want %v", slug, concrete, w.concrete)
+		}
+		if deprecated {
+			t.Errorf("type %q is deprecated", slug)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatalf("rows: %v", err)
+	}
+	for slug := range want {
+		if !seen[slug] {
+			t.Errorf("seeded type %q is missing", slug)
+		}
+	}
+	if got := queryInt(t, `SELECT count(*) FROM types WHERE slug = 'corporation'`); got != 0 {
+		t.Error("the retired 'corporation' type is seeded")
+	}
+	// Ancestry: the descendants of each abstract root.
+	descends := map[string][]string{
+		"legal_entity": {"natural_person", "organization"},
+		"principal":    {"user", "service_account", "system_actor"},
+		"entity":       {"legal_entity", "natural_person", "organization", "principal", "user", "service_account", "system_actor", "profile", "app"},
+	}
+	for ancestor, kids := range descends {
+		for _, kid := range kids {
+			if !queryBool(t, `SELECT type_is_or_descends_from((SELECT id FROM types WHERE slug = $1), $2)`, kid, ancestor) {
+				t.Errorf("type_is_or_descends_from(%s, %s) = false", kid, ancestor)
+			}
+		}
+	}
+	// The sentinel is a second root: it descends from nothing else.
+	if queryBool(t, `SELECT type_is_or_descends_from((SELECT id FROM types WHERE slug = 'type'), 'entity')`) {
+		t.Error("the sentinel 'type' descends from 'entity'")
+	}
+	// Siblings are not ancestors of each other.
+	if queryBool(t, `SELECT type_is_or_descends_from((SELECT id FROM types WHERE slug = 'organization'), 'natural_person')`) {
+		t.Error("organization descends from natural_person")
+	}
+	if queryBool(t, `SELECT type_is_or_descends_from((SELECT id FROM types WHERE slug = 'service_account'), 'user')`) {
+		t.Error("service_account descends from user")
+	}
+}
+
+func slugsOf[V any](m map[string]V) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	return out
+}
+
+func queryBool(t *testing.T, sql string, args ...any) bool {
+	t.Helper()
+	var b bool
+	if err := pool.QueryRow(context.Background(), sql, args...).Scan(&b); err != nil {
+		t.Fatalf("query %q: %v", sql, err)
+	}
+	return b
+}
+
+// TestAbstractSeedTypesCannotBeInstantiated: entities are only created of
+// concrete types; the abstract roots are rejected.
+func TestAbstractSeedTypesCannotBeInstantiated(t *testing.T) {
+	for _, slug := range []string{"entity", "legal_entity", "principal"} {
+		err := execErr(`SELECT core_create_entity((SELECT id FROM types WHERE slug = $1), NULL, NULL)`, slug)
+		if err == nil || !strings.Contains(err.Error(), "must reference a concrete type") {
+			t.Errorf("creating an entity of abstract type %q: err = %v; want a concrete-type rejection", slug, err)
+		}
+	}
+	for _, slug := range []string{"natural_person", "organization", "user", "profile", "app"} {
+		if err := execErr(`SELECT core_create_entity((SELECT id FROM types WHERE slug = $1), NULL, NULL)`, slug); err != nil {
+			t.Errorf("creating an entity of concrete type %q: %v", slug, err)
 		}
 	}
 }
@@ -450,7 +565,7 @@ SELECT e.uuid::text FROM types t JOIN entities e ON e.id = t.entity_id WHERE t.s
 
 	var ordinaryUUID string
 	if err := pool.QueryRow(ctx, `
-SELECT (core_create_entity((SELECT id FROM types WHERE slug = 'app'))).uuid::text`).Scan(&ordinaryUUID); err != nil {
+SELECT (core_create_entity((SELECT id FROM types WHERE slug = 'app'), NULL, NULL)).uuid::text`).Scan(&ordinaryUUID); err != nil {
 		t.Fatalf("create ordinary entity: %v", err)
 	}
 	if err := execErr(`SELECT core_archive_entity($1::uuid)`, ordinaryUUID); err != nil {
@@ -536,13 +651,13 @@ func TestDeprecatedTypeCreateRejected(t *testing.T) {
 
 	// An entity created while the type is live stays usable after deprecation.
 	var liveUUID string
-	if err := pool.QueryRow(ctx, `SELECT (core_create_entity($1)).uuid::text`, typeID).Scan(&liveUUID); err != nil {
+	if err := pool.QueryRow(ctx, `SELECT (core_create_entity($1, NULL, NULL)).uuid::text`, typeID).Scan(&liveUUID); err != nil {
 		t.Fatalf("create entity of live type: %v", err)
 	}
 
 	mustExec(t, `UPDATE types SET deprecated_at = now() WHERE id = $1`, typeID)
 
-	err := execErr(`SELECT core_create_entity($1)`, typeID)
+	err := execErr(`SELECT core_create_entity($1, NULL, NULL)`, typeID)
 	if err == nil {
 		t.Fatal("creating an entity of a deprecated type succeeded; want rejection")
 	}
@@ -552,14 +667,14 @@ func TestDeprecatedTypeCreateRejected(t *testing.T) {
 	if !strings.Contains(err.Error(), slug) {
 		t.Errorf("error %q does not name the type slug %q", err, slug)
 	}
-	// Raw insert and the with_owner variant are covered by the same trigger.
+	// A raw insert is covered by the same trigger.
 	if err := execErr(`INSERT INTO entities (fundamental_type_id) VALUES ($1)`, typeID); !types.IsDeprecatedTypeError(err) {
 		t.Errorf("raw insert: IsDeprecatedTypeError(%v) = false; want true", err)
 	}
 
 	// A non-deprecated type is unaffected.
 	other := insertType(t, newSlug("depother"))
-	if err := execErr(`SELECT core_create_entity($1)`, other); err != nil {
+	if err := execErr(`SELECT core_create_entity($1, NULL, NULL)`, other); err != nil {
 		t.Errorf("creating an entity of a non-deprecated type failed: %v", err)
 	}
 
@@ -576,7 +691,7 @@ func TestDeprecatedTypeCreateRejected(t *testing.T) {
 
 	// Un-deprecating re-enables creation.
 	mustExec(t, `UPDATE types SET deprecated_at = NULL WHERE id = $1`, typeID)
-	if err := execErr(`SELECT core_create_entity($1)`, typeID); err != nil {
+	if err := execErr(`SELECT core_create_entity($1, NULL, NULL)`, typeID); err != nil {
 		t.Errorf("creation after un-deprecating failed: %v", err)
 	}
 }

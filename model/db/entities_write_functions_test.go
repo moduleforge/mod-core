@@ -2,14 +2,15 @@ package db_test
 
 // entities_write_functions_test.go is a live-Postgres integration test
 // proving the entity-write function seam's SECURITY INVOKER wrapper
-// functions (core_create_entity, core_create_entity_with_owner,
-// core_archive_entity, core_unarchive_entity) leave standalone entity-write
-// behavior byte-equivalent to the raw INSERT/UPDATE statements they replace
-// in model/queries/entities.sql: the self-owner default still fires on
-// INSERT (including through a NULL p_owner_id, since the function is
-// deliberately not STRICT), the returned row is unchanged, and archiving /
-// unarchiving an already-archived / already-unarchived entity remains a
-// no-op.
+// functions (the three-argument core_create_entity, core_archive_entity,
+// core_unarchive_entity) leave standalone entity-write behavior
+// byte-equivalent to the raw INSERT/UPDATE statements they replace in
+// model/queries/entities.sql: the self-owner default still fires on INSERT
+// for a user (including through a NULL p_owner_id, since the function is
+// deliberately not STRICT), a type outside the owner domain keeps a NULL
+// owner, the returned row carries owner_id and created_by_profile_id, and
+// archiving / unarchiving an already-archived / already-unarchived entity
+// remains a no-op.
 //
 // Connects via the same connectOrSkip/testDatabaseURL helpers defined in
 // entities_owner_test.go (same package); all work happens inside a
@@ -17,84 +18,82 @@ package db_test
 // no fixtures behind in a persistent dev database.
 
 import (
-	"context"
 	"testing"
+
+	"github.com/jackc/pgx/v5/pgtype"
 
 	db "github.com/moduleforge/core-model/db"
 )
 
 func TestEntityWriteFunctions_StandaloneBehavior(t *testing.T) {
-	conn := connectOrSkip(t)
-	defer conn.Close(context.Background())
+	ctx, _, q := beginRolledBack(t)
 
-	ctx := context.Background()
-
-	tx, err := conn.Begin(ctx)
+	userType, err := q.GetTypeBySlug(ctx, "user")
 	if err != nil {
-		t.Fatalf("begin tx: %v", err)
+		t.Fatalf("GetTypeBySlug(user): %v", err)
 	}
-	defer func() { _ = tx.Rollback(ctx) }() // always roll back; test leaves no fixtures behind
-
-	q := db.New(tx)
-
-	personType, err := q.GetTypeBySlug(ctx, "natural_person")
+	appType, err := q.GetTypeBySlug(ctx, "app")
 	if err != nil {
-		t.Fatalf("GetTypeBySlug(natural_person): %v", err)
-	}
-	corpType, err := q.GetTypeBySlug(ctx, "corporation")
-	if err != nil {
-		t.Fatalf("GetTypeBySlug(corporation): %v", err)
+		t.Fatalf("GetTypeBySlug(app): %v", err)
 	}
 
-	t.Run("CreateEntity sets self-owner default for natural_person", func(t *testing.T) {
-		got, err := q.CreateEntity(ctx, personType.ID)
+	t.Run("CreateEntity sets the self-owner default for a user", func(t *testing.T) {
+		// OwnerID left at its zero value (Valid: false): core_create_entity is
+		// deliberately not STRICT, so this NULL argument reaches the INSERT, where
+		// entities_owner_self_default (model/migrations/0001_baseline.sql) fills
+		// it in for a user.
+		got, err := q.CreateEntity(ctx, db.CreateEntityParams{FundamentalTypeID: userType.ID})
 		if err != nil {
-			t.Fatalf("CreateEntity(natural_person): %v", err)
+			t.Fatalf("CreateEntity(user): %v", err)
 		}
 		if got.ID == 0 {
 			t.Fatalf("expected non-zero ID, got %d", got.ID)
 		}
-		if got.FundamentalTypeID != personType.ID {
-			t.Fatalf("expected FundamentalTypeID=%d, got %d", personType.ID, got.FundamentalTypeID)
+		if got.FundamentalTypeID != userType.ID {
+			t.Fatalf("expected FundamentalTypeID=%d, got %d", userType.ID, got.FundamentalTypeID)
 		}
 		if got.ArchivedAt != nil {
 			t.Fatalf("expected ArchivedAt nil on create, got %v", got.ArchivedAt)
 		}
 		if !got.OwnerID.Valid || got.OwnerID.Int64 != got.ID {
-			t.Fatalf("expected natural_person to own itself via core_create_entity, got OwnerID=%+v ID=%d", got.OwnerID, got.ID)
+			t.Fatalf("expected user to own itself via core_create_entity, got OwnerID=%+v ID=%d", got.OwnerID, got.ID)
+		}
+		if got.CreatedByProfileID.Valid {
+			t.Fatalf("expected CreatedByProfileID NULL, got %+v", got.CreatedByProfileID)
 		}
 	})
 
-	t.Run("CreateEntity leaves owner NULL for a non-owns-itself type", func(t *testing.T) {
-		got, err := q.CreateEntity(ctx, corpType.ID)
+	t.Run("CreateEntity leaves owner NULL for a type that does not default", func(t *testing.T) {
+		got, err := q.CreateEntity(ctx, db.CreateEntityParams{FundamentalTypeID: appType.ID})
 		if err != nil {
-			t.Fatalf("CreateEntity(corporation): %v", err)
+			t.Fatalf("CreateEntity(app): %v", err)
 		}
 		if got.OwnerID.Valid {
-			t.Fatalf("expected corporation OwnerID to stay NULL, got %+v", got.OwnerID)
+			t.Fatalf("expected app OwnerID to stay NULL, got %+v", got.OwnerID)
 		}
 	})
 
-	t.Run("CreateEntityWithOwner accepts NULL owner and self-owner trigger fills it in", func(t *testing.T) {
-		// OwnerID left at its zero value (Valid: false) -- core_create_entity_with_owner
-		// is deliberately not STRICT, so this NULL argument reaches the INSERT,
-		// where entities_owner_self_default (model/migrations/0001_baseline.sql)
-		// fills it in for a natural_person.
-		got, err := q.CreateEntityWithOwner(ctx, db.CreateEntityWithOwnerParams{
-			FundamentalTypeID: personType.ID,
+	t.Run("CreateEntity keeps an explicit owner on a user", func(t *testing.T) {
+		first, err := q.CreateEntity(ctx, db.CreateEntityParams{FundamentalTypeID: userType.ID})
+		if err != nil {
+			t.Fatalf("CreateEntity(user) fixture: %v", err)
+		}
+		got, err := q.CreateEntity(ctx, db.CreateEntityParams{
+			FundamentalTypeID: userType.ID,
+			OwnerID:           pgtype.Int8{Int64: first.ID, Valid: true},
 		})
 		if err != nil {
-			t.Fatalf("CreateEntityWithOwner(natural_person, NULL owner): %v", err)
+			t.Fatalf("CreateEntity(user, explicit owner): %v", err)
 		}
-		if !got.OwnerID.Valid || got.OwnerID.Int64 != got.ID {
-			t.Fatalf("expected self-owner default to fire on NULL p_owner_id, got OwnerID=%+v ID=%d", got.OwnerID, got.ID)
+		if !got.OwnerID.Valid || got.OwnerID.Int64 != first.ID {
+			t.Fatalf("expected explicit owner %d to be kept, got %+v", first.ID, got.OwnerID)
 		}
 	})
 
 	t.Run("ArchiveEntity then UnarchiveEntity round-trip, with no-op on repeat", func(t *testing.T) {
-		created, err := q.CreateEntity(ctx, corpType.ID)
+		created, err := q.CreateEntity(ctx, db.CreateEntityParams{FundamentalTypeID: appType.ID})
 		if err != nil {
-			t.Fatalf("CreateEntity(corporation) fixture: %v", err)
+			t.Fatalf("CreateEntity(app) fixture: %v", err)
 		}
 
 		if err := q.ArchiveEntity(ctx, created.Uuid); err != nil {
