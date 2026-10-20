@@ -51,7 +51,7 @@ phases:
           tier: sonnet-high
           digest: Added AuthorizeTypeIn and OwnerScopedTypeAuthorizer with a typed-nil-safe fail-closed helper, documented the Authorize arms and assurance contract, made RequireAuthenticated and RequireAuth reject the anonymous actor, swept the sudo wording, rewrote the AGENTS.md rows, and added ordertest.AnonymousActor. All gates and integration suites are green.
           git:
-            branch: null
+            branch: plan/identity-model-impl-01-003
             commit: []
             merge: null
     - number: 2
