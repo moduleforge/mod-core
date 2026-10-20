@@ -163,3 +163,10 @@ architectural_impact: true
 - After `action_error.go` and its tests.
 - After the `WriteError` change and its tests.
 - After the doc comments and the `AGENTS.md` row.
+
+## Status
+
+- Outcome: succeeded (2026-10-20).
+- Validation: `go doc` shows the requirement 1 names and signatures; `ActionRequiredError` is checked in `api/apiresp/writer.go` before `classify`; `cd api && go test ./apiresp/...`, `make build`, `make test` and `cd api && make lint` pass; `AGENTS.md` `apiresp/` row updated; diff touches only `api/apiresp/` and `AGENTS.md`.
+- Affected files: `api/apiresp/action_error.go`, `api/apiresp/action_error_test.go`, `api/apiresp/writer.go`, `api/apiresp/action.go`, `api/apiresp/errors.go`, `AGENTS.md`.
+- No name, signature or `Unwrap` rule changed from requirement 1/2. A typed-nil `*ActionRequiredError` is treated like a zero value (500 `internal_error`); its methods are nil-safe.
