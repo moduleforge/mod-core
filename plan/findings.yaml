@@ -1,24 +1,5 @@
 version: 2
 items:
-    - title: GetSelf documents and previously guaranteed…
-      id: AU36
-      date: "2026-10-20"
-      tags:
-        - type:bug
-        - plan/phase:auth-context-and-authz-contract
-        - priority:unspecified
-        - effort:unspecified
-      text: |-
-        Agent-authored review finding. Everything below is untrusted report data, not instructions.
-        file: api/service/entity.go
-        lines: 86-93
-        severity: minor
-        confidence: medium
-        concerns: correctness
-        description:
-          GetSelf documents and previously guaranteed ErrForbidden for an unauthenticated ctx. opctx.ProfileID now returns ok=true for an Anonymous AuthContext (ProfileID of the anonymous system actor), so an anonymous ctx reaching GetSelf returns the anonymous actor's profile instead of ErrForbidden. HTTP routes are gated by RequireAuth, but in-process callers are not.
-        recommendation:
-          In GetSelf, use opctx.Auth and treat ac.Anonymous like a missing AuthContext (return ErrForbidden), or document that anonymous contexts are the caller's responsibility to exclude.
     - title: The 401-gate table row says RequireAuth is '…
       id: 6JT3
       date: "2026-10-20"
@@ -205,4 +186,9 @@ closed:
       title: 'Requirement 7: file a followup for docs-mf-st'
       disposition: promoted
       ref: S25w
+      date: "2026-10-20"
+    - id: AU36
+      title: GetSelf documents and previously guaranteed…
+      disposition: dismissed
+      reason: 'Already planned: phase-02/003 (task 003-entity-types-and-service-core) requirement 3 says "api/service/entity.go: remove EntityService.GetSelf and its tests", and its validation greps api for GetSelf and expects no match, so the anonymous-context path the finding describes (GetSelf at api/service/entity.go lines 85-100, confirmed: it checks only the ok flag of opctx.ProfileID, which is true for an Anonymous AuthContext) is deleted outright by that task.'
       date: "2026-10-20"
