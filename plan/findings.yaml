@@ -555,6 +555,15 @@ items:
         recommendation:
           Switch the own arm to profile_own_subject(p_actor_entity_id) in the planned
           authorization task, with a test that a user's personal profile lists its owned rows.
+    - title: README links to uninitialized docs submodule
+      id: JCVH
+      date: "2026-10-20"
+      tags:
+        - type:documentation
+        - priority:low
+        - plan/phase:identity-schema-and-entity-services
+        - effort:unspecified
+      text: 'Agent-authored report data (readme-reachability check; its report file failed ingest on a non-vocabulary severity value, so recorded by the gate). The README-rooted reachability pass found all 17 project Markdown files reachable but 17 dangling forward links, all targeting the empty uninitialized docs/mf-standards submodule. Likely an environment artifact of an uninitialized submodule rather than a doc defect; verify with the submodule initialized. Report: .flow/reports/identity-model-impl/phase-02/readme-reachability-20261020T223824Z-jken64.yaml'
 closed:
     - id: 3RbA
       title: docs/architecture/identity-model-er.mmd and .
