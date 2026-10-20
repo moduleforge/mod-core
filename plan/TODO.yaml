@@ -47,7 +47,7 @@ phases:
           slug: authz-contract
           title: Authz Contract
           path: phase-01-auth-context-and-authz-contract/003-authz-contract.md
-          done: false
+          done: true
           tier: sonnet-high
           digest: Added AuthorizeTypeIn and OwnerScopedTypeAuthorizer with a typed-nil-safe fail-closed helper, documented the Authorize arms and assurance contract, made RequireAuthenticated and RequireAuth reject the anonymous actor, swept the sudo wording, rewrote the AGENTS.md rows, and added ordertest.AnonymousActor. All gates and integration suites are green.
           git:
