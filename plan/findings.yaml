@@ -27,6 +27,15 @@ items:
         - priority:unspecified
         - effort:unspecified
       text: Other projects (mod-users) still seed system_actor type/table/anonymous actor; collides with this baseline until mod-users phase removes them.
+    - title: Go tests hardcoding type ids will break until
+      id: Xs68
+      date: "2026-10-20"
+      tags:
+        - type:ambiguity
+        - plan/phase:identity-schema-and-entity-services
+        - priority:unspecified
+        - effort:unspecified
+      text: Go tests hardcoding type ids will break until tasks 002/003.
 closed:
     - id: 3RbA
       title: docs/architecture/identity-model-er.mmd and .
