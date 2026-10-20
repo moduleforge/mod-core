@@ -156,7 +156,8 @@ phases:
           digest: Adapted authorization generator and type-level tests to the new schema; natural persons self-owned, service accounts seeded with owner and personal profile, user-held profiles as Create-path actors, corporation fixtures renamed. Full integration suite green with no skips.
           git:
             branch: plan/identity-model-impl-02-008
-            commit: []
+            commit:
+                - f94a653
             merge: null
         - number: 9
           slug: service-layer-invariant-tests
