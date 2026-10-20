@@ -18,6 +18,15 @@ items:
         - priority:unspecified
         - effort:unspecified
       text: 'model/migrations/0001_baseline.sql: the invariant "a service_account or system_actor principal has exactly one profile, its personal one" is enforced only by the deferred constraint trigger principals_machine_personal_profile (AFTER INSERT ON principals, function principals_check_machine_profile). A later hard DELETE FROM profiles of a machine principal''s personal profile (when no FK such as entities.created_by_profile_id or grants references it) leaves the principal with zero profiles and is not rejected. Fix: add a deferred constraint trigger AFTER DELETE ON profiles that re-checks OLD.holder_id with the same rule, or reject DELETE on profiles outright (entities are soft-deleted via archived_at, so no hard-delete path is expected). holder_id/party_id are already immutable, so UPDATE cannot break the invariant.'
+    - title: Other projects (mod-users) still seed system_
+      id: dsCh
+      date: "2026-10-20"
+      tags:
+        - type:ambiguity
+        - plan/phase:identity-schema-and-entity-services
+        - priority:unspecified
+        - effort:unspecified
+      text: Other projects (mod-users) still seed system_actor type/table/anonymous actor; collides with this baseline until mod-users phase removes them.
 closed:
     - id: 3RbA
       title: docs/architecture/identity-model-er.mmd and .
