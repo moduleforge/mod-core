@@ -119,7 +119,7 @@ phases:
           tier: sonnet-high
           digest: Service-account and natural-person creation ownership-aware; CreateServiceAccountInTx, SystemActorProfileID, apps.invite_only wired through service and HTTP with OpenAPI and docs. Unit tests and new principalit integration suite pass; pre-existing integration suites in service, httpapi, types and authz/setup still fail on the schema rewrite.
           git:
-            branch: null
+            branch: plan/identity-model-impl-02-005
             commit: []
             merge: null
         - number: 6
