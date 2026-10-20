@@ -288,5 +288,6 @@ phases:
             - tajV
           git:
             branch: plan/identity-model-impl-07-001
-            commit: []
+            commit:
+                - ad2a1c3
             merge: null
