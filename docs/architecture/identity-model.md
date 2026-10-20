@@ -47,7 +47,7 @@ of the key constraints, not final DDL.
 8. [Alternatives rejected](#alternatives-rejected)
 9. [Deferred extension points](#deferred-extension-points)
 10. [Migration and impact notes](#migration-and-impact-notes)
-11. [Points to settle at implementation](#points-to-settle-at-implementation)
+11. [Resolved implementation decisions](#resolved-implementation-decisions)
 12. [Related documents](#related-documents)
 
 ## Context
@@ -196,11 +196,11 @@ cred_oidc(credential_id PK, provider_id, issuer, subject, UNIQUE(issuer, subject
 cred_ssh_key(credential_id PK, key_type, public_key, fingerprint)  -- UNIQUE(fingerprint) WHERE active
 cred_api_key(credential_id PK, client_id UNIQUE, secret_hash)      cred_anon(credential_id PK, token_hash UNIQUE)
 -- reserved: cred_totp, cred_passkey, cred_mtls, cred_federated_jwt
-auth_challenges    (id, kind CHECK IN ('email_code','verify_identifier','password_reset','step_up'),
+auth_challenges    (id, kind CHECK IN ('email_code','verify_identifier','password_reset','step_up','login_handoff'),
                     identifier_id NULL, credential_id NULL, code_hash, expires_at, consumed_at)
 oidc_providers     + party_id NULL, jit_mode CHECK IN ('none','byo','managed'), trust_acr
 party_authn_policies (party_id PK, credential_rule CHECK IN ('any','authorized','provider'),
-                    required_oidc_provider_id NULL, min_acr SMALLINT DEFAULT 1, invite_only BOOL DEFAULT false)
+                    required_oidc_provider_id NULL, min_acr SMALLINT DEFAULT 1)
                     -- reserved: max_session_age, allow_operator_impersonation
 credential_party_authorizations (credential_id, party_id, authorized_by_profile_id, authorized_at, PK(credential_id, party_id))
 sessions           (id, uuid, principal_id, app_id NULL, acr, amr TEXT[], auth_time, impersonator_session_id NULL -> sessions,
@@ -365,28 +365,36 @@ another name.
   (`session_factors`), `acr`, `amr`, `auth_time`, and impersonation fields.
 - **The active profile rides on the token, not on the session row.** The carrier is an EdDSA JWT
   with `iss`, `aud` (app), `sub` (principal uuid), `sid`, `prof` (profile uuid), `acr`, `amr`,
-  `auth_time`, `act.sub` when impersonating, and a 1-hour `exp`, renewed silently from the HttpOnly
-  session cookie.
+  `auth_time`, `act.sub` when impersonating, and a 1-hour `exp`. No cookie carries authentication:
+  each tab renews its access token with its own refresh token, and the API accepts only
+  `Authorization: Bearer`.
 - **Several tabs may use different profiles of the same session.** A profile switch mints a new
   token for the same `sid` after re-running the availability check; it writes nothing to the
   session row. Renewal re-runs the check for the profile the token names, so policy changes take
   effect at the next renewal at the latest.
-- **Per-tab token storage is a frontend requirement.** The access token, and with it the active
-  profile, is held per tab (for example in memory or `sessionStorage`), never in storage shared
-  across tabs; the shared session cookie carries only the session.
+- **Per-tab token storage is a frontend requirement.** The access token, any refresh token, and with
+  them the active profile, are held per tab (`sessionStorage` or memory), never in storage shared
+  across tabs, and there is no authentication cookie. Each tab holds its own refresh lineage, and a
+  new tab forks one from a valid access token (mod-users U6). The short-lived `oidc_state` CSRF
+  cookie of the OIDC login flow carries no authentication.
 - **Separate logins are separate sessions.** A new login creates a new session; adding a factor to
   an existing session (step-up) does not. Confinement therefore only hides the personal profile of a
   session that itself used a confined factor.
-- **Every request validates liveness** in the same database round trip as the authorization
-  prelude: session not revoked or expired, principal not disabled, `prof` active and held by `sub`
-  (or by the impersonation's target), and the profile still available. Revocation latency is zero,
-  or the cache TTL if a cache is added later.
+- **Every request validates liveness once, in the authentication middleware,** in one database
+  round trip: session not revoked or expired, principal not disabled, `prof` active and held by `sub`
+  (or by the impersonation's target), and the profile still available (confinement, party gate and
+  party `min_acr`). `Authorize` trusts the installed context. Trusted system-actor contexts and the
+  anonymous context skip the check. Revocation latency is zero, or the cache TTL if a cache is
+  added later.
+- **The OIDC login return hands the tab a one-time code,** exchanged for that tab's tokens (a
+  `login_handoff` challenge); a token is never placed in the redirect.
 - **Non-interactive calls** (API key, SSH, client credentials) carry `cid` (credential) instead of
   `sid`, and liveness checks the credential. An API key goes through client credentials and yields a
   JWT with `prof` = the credential's `default_profile_id` (or the personal profile) and a 15-minute
   `exp`. SSH presents the key and the profile is derived from the target.
-- **Offline verifiers** (mod-tokens relay, managed apps as OIDC relying parties) receive separately
-  minted, audience-bound tokens with `sub` = principal uuid.
+- **Offline verifiers.** Managed apps as OIDC relying parties receive separately minted,
+  audience-bound tokens with `sub` = principal uuid. The mod-tokens relay keeps its own pseudonymous
+  subject, keyed one-to-one to the user principal, and never carries the principal uuid.
 
 Computing liveness per request replaces three families of cascade-revocation triggers.
 
@@ -437,8 +445,11 @@ Computing liveness per request replaces three families of cascade-revocation tri
   old "system actors cannot join groups" special case disappears.
 - **`opctx` carries an `AuthContext`** {Principal, Profile, Impersonator, SessionID, CredentialID,
   ACR, AuthTime}. The effective actor is the Profile; the sudo-first rule is deleted.
-- **Prelude:** liveness, then the assurance gate (`op.min_acr`, `max_auth_age`, party `min_acr`),
-  then `own_subject` (the holder if the actor is a user's personal profile, else none).
+- **Prelude:** the operation-level assurance gate (`op.min_acr`, `max_auth_age`), applied only to a
+  context that carries a session or a credential (trusted system-actor contexts and the anonymous
+  context skip it), then `own_subject` (the holder if the actor is a user's personal profile, else
+  none). Liveness and profile availability, including the party `min_acr`, were already evaluated
+  once per request by the authentication middleware.
 - **Arms, in order:**
   1. wildcard (operator actors only);
   2. entity grant and type-entity grant (unchanged; see [Type-Level Authorization](./type-level-authorization.md));
@@ -488,7 +499,7 @@ Computing liveness per request replaces three families of cascade-revocation tri
   profile) and when (`profile_policy_confirmations`).
 - **Compliance is continuously enforced, not checked once:**
   - every session records its `acr`;
-  - the party's `min_acr` is checked per request;
+  - the acting profile's party `min_acr` is checked per request by the authentication middleware;
   - removing a factor (revoking a credential) revokes every session that relied on it;
   - a collaborator whose assurance has been downgraded is rejected at their next login for that
     party's profiles.
@@ -518,8 +529,10 @@ Computing liveness per request replaces three families of cascade-revocation tri
   2; phishing-resistant plus user verification gives 3). External IdPs' `acr`/`amr` count only when
   `oidc_providers.trust_acr` is set.
 - **Requirements are data:** `authz_operations.min_acr` and `max_auth_age`, and
-  `party_authn_policies.min_acr`. Before any arm the engine requires
-  `session.acr ≥ max(op.min_acr, party.min_acr)` and freshness within `max_auth_age`.
+  `party_authn_policies.min_acr`. The authentication middleware requires
+  `session.acr ≥ party.min_acr` once per request; before any arm `Authorize` requires
+  `session.acr ≥ op.min_acr` and freshness within `max_auth_age`, only for contexts that carry a
+  session or a credential.
 - **Step-up defaults:** `max_auth_age` of 10 minutes on `impersonate`, `credentials`,
   `grant`/`revoke` of `manage`, wildcard or owned scope, and profile administration (invite, end).
   `min_acr` is raised once TOTP or passkeys exist.
@@ -575,10 +588,10 @@ Computing liveness per request replaces three families of cascade-revocation tri
   `natural_person` rows.
 - **Apps are open by default.** An app is a client registration and token audience, not a principal
   and not an owner; its backend acts through a service account (`service_accounts.app_id` is
-  optional). An app (`apps.invite_only`), or a party for its profiles
-  (`party_authn_policies.invite_only`), can be set **invite-only**, which then requires a `login`
-  grant on the app entity to start a session for that app. The `login` grant replaces
-  `apps_user_accounts`.
+  optional). Only an app can be set **invite-only** (`apps.invite_only`), which then requires a
+  `login` grant on the app entity to start a session for that app. A party has no invite-only
+  switch: it restricts its members to specific apps through group grants of `login`. The `login`
+  grant replaces `apps_user_accounts`.
 
 ### Organizations
 
@@ -605,11 +618,13 @@ Computing liveness per request replaces three families of cascade-revocation tri
 - **Team seats are party profiles.** `seat_assignments` carry `holder_profile_id`, an active profile
   in the paying party. While a seat is current the profile is in the team's group
   (service-maintained); ending the profile releases the seat.
-- **A personal profile may create and own a team plan.** The seats then attach as party profiles of
-  the creator's `natural_person` party (`users.person_id`), which is why natural-person parties are
-  in v1.
-- **The remaining billing and mod-tokens foreign keys** (trial claims, abuse reviews, anomalies,
-  mod-tokens device credentials and token subjects) re-key to the principal. mod-tokens per-device
+- **A team plan is created from a personal profile and owned by the creator's `natural_person`
+  party** (`users.person_id`), as set out in resolution (b) of
+  [Resolved implementation decisions](#resolved-implementation-decisions). The seats attach as party
+  profiles of that party, which is why natural-person parties are in v1.
+- **The remaining billing and mod-tokens foreign keys** re-key by role: holder columns (trial
+  claims, abuse-review subjects, mod-tokens device credentials and token subjects) to the principal,
+  and actor columns to the acting profile (see [Migration and impact notes](#migration-and-impact-notes)). mod-tokens per-device
   team exclusions keep `team_id`.
 
 ### Invariants: database versus service layer
@@ -671,8 +686,8 @@ Costs and risks:
   silently as subtypes are added.
 - **Policy lockout.** A party that requires a down IdP locks its members out. Mitigation:
   break-glass through audited operator impersonation, and a reserved per-party exempt profile.
-- **Per-request liveness cost.** One or two primary-key probes per call, acceptable because
-  authorization already round-trips; a short cache is the escape hatch at the cost of revocation
+- **Per-request liveness cost.** One database round trip per request in the authentication
+  middleware, which also covers profile availability; a short cache is the escape hatch at the cost of revocation
   latency.
 - **Generated list-function drift.** The owned arm must appear in every `accessible_*` function;
   parity tests guard it.
@@ -754,12 +769,16 @@ data migrations.
 - **The first-user admin bootstrap race** (an unlocked `count(*)` over `user_accounts` under READ
   COMMITTED lets two concurrent first sign-ups both get wildcard `manage`) is removed by the
   setup-token bootstrap.
-- **The 13 mod-billing and mod-tokens foreign keys to `user_accounts(id)`** all treat the account as
-  "the person" (mod-billing `0902` billing owner, `0905`/`0906` seats, `0912`, `0913`, `0918`;
-  mod-tokens `1103`–`1106`). They do not all re-key to the user principal: the billing-account owner
-  becomes `entities.owner_id`, seats re-key to a profile (`holder_profile_id`), and the rest (trial
-  claims, abuse reviews, anomalies, mod-tokens subjects and device credentials) re-key to the
-  principal.
+- **The 14 mod-billing and mod-tokens foreign keys to `user_accounts(id)`** (mod-billing eight,
+  mod-tokens six) all treat the account as "the person" (mod-billing `0902` billing owner,
+  `0905`/`0906` seats, `0912`, `0913`, `0918`; mod-tokens `1103`–`1106`). They do not all re-key to
+  the user principal; they re-key by role:
+  - the billing-account owner becomes `entities.owner_id`, and seats re-key to a profile
+    (`holder_profile_id`);
+  - other holder columns re-key to the principal: mod-tokens subjects and device credentials to the
+    user principal, trial claims and abuse-review subjects to the principal;
+  - actor columns (revoked, decided, excluded and lifted by; invited, opened and resolved by)
+    re-key to the acting **profile**.
 - **mod-authz:** `assume` is renamed `impersonate`; `login` retargets to app entities; the
   `credentials` operation is added (SSH-key registration moves from `assume` to it); grants gain
   `scope`, `target_type_id` and `include_subtypes`; the actor and member triggers use
@@ -778,21 +797,37 @@ data migrations.
   ownership are decided under [Machine principals, system actors, guests and apps](#machine-principals-system-actors-guests-and-apps),
   and the per-operation own arm is `authz_operations.ownership_confers`.
 
-## Points to settle at implementation
+## Resolved implementation decisions
 
-These do not change the decisions above; they are details the decisions leave to the implementer.
+These refine, and do not change, the decisions above; they settle details the decisions left to the
+implementer.
 
-- **Outside-collaborator enforcement detail.** Which party's `min_acr` the per-request check applies
-  to a collaborator (the acting profile's party, the party owning the group or grant that admits
-  them, or both), and whether a recorded confirmation exempts the collaborator from the inviting
-  party's `min_acr` or only from its credential rule.
-- **Personal team plans.** How the creator's personal profile is authorized to administer profiles
-  of its own `natural_person` party, and how a creator without a linked person (for example an
-  upgraded guest) gets one.
-- **Several sessions in one browser.** How the session cookie binds when separate logins in one
-  browser create separate sessions.
-- **Party-level `invite_only`.** Whether it applies to every app for that party's profiles or to a
-  named set of apps.
+- **(a) Outside-collaborator enforcement.** The per-request `min_acr` check uses the party of the
+  **acting** profile (the profile in the token). A recorded confirmation
+  (`profile_policy_confirmations`) exempts the collaborator only from the inviting party's
+  credential and provider rule, never from `min_acr`. Group or grant membership never changes which
+  party's policy applies. One deterministic rule is evaluated from the token alone, with no
+  per-grant policy lookups in the hot path, and a weakened collaborator loses access at once through
+  factor-removal revocation and the next-login gate.
+- **(b) Personal team plans.** Creating a team plan from a personal profile idempotently creates the
+  creator's `natural_person` party if none is linked, **owned by the user**, and links it
+  (`users.person_id`). It also creates an explicit owned-scope `manage` grant held by the creator's
+  personal profile, with `target_id` = that party and `target_type_id` NULL. The grant covers
+  everything the person party owns (billing account, team, team group, seat profiles, later content),
+  but never the person record itself. Both steps run in a transaction that is **committed before the
+  purchase is authorized**, because the `Authorizer` reads grants through its own connection and
+  cannot see an uncommitted grant. The call is idempotent, so a failed purchase leaves only a person
+  and a grant that the next attempt reuses. Seats are party profiles of that party. A guest must
+  upgrade to a full user first. This uses only existing mechanisms (owned-scope grants, party
+  profiles) and keeps the own arm restricted to the user's own content.
+- **(c) Several sessions in one browser.** There is no authentication cookie. Access and any refresh
+  tokens live in per-tab storage (`sessionStorage` or memory), and the API accepts only
+  `Authorization: Bearer`. Each tab holds its own refresh lineage, and a new tab forks one from a
+  valid access token (mod-users U6). Per-tab profiles require per-tab token state, and a shared
+  cookie would silently couple tabs. See [Sessions, tokens and the active profile](#sessions-tokens-and-the-active-profile).
+- **(d) Party-level `invite_only`.** Dropped for v1. Only `apps.invite_only` exists, and a party
+  restricts its members to specific apps through group grants of `login`, which already express
+  "this party's members may use these apps".
 
 ## Related documents
 
