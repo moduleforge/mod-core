@@ -67,6 +67,14 @@ type Identity func(ctx context.Context) context.Context
 // Anonymous returns the context unchanged: no AuthContext.
 var Anonymous Identity = func(ctx context.Context) context.Context { return ctx }
 
+// AnonymousActor installs the anonymous system actor's AuthContext
+// (opctx.AuthContext with Anonymous set). Unlike [Anonymous], which installs
+// nothing, the context has an effective actor but is not authenticated: the
+// 401 gate (authz.RequireAuthenticated) rejects it.
+var AnonymousActor Identity = func(ctx context.Context) context.Context {
+	return opctx.WithAuthContext(ctx, opctx.AuthContext{PrincipalID: 1, ProfileID: 1, Anonymous: true})
+}
+
 // Profile installs an AuthContext whose ProfileID (the effective actor) and
 // PrincipalID are both profileID.
 func Profile(profileID int64) Identity {

@@ -118,3 +118,12 @@ architectural_impact: true
 - After the anonymous-aware `RequireAuthenticated`/`RequireAuth` and their tests, including
   `require_auth_mount_test.go`.
 - After the comment sweep and the `AGENTS.md` rows.
+
+## Status
+
+- Outcome: succeeded (2026-10-20).
+- Validation: sudo/assume greps clean for `api/*.go` and `AGENTS.md`; `go doc ./authz` shows the 7.2 signatures; `make build`, `make test`, `cd api && make lint`, `cd model && make verify` pass; integration suites (throwaway Postgres, all packages) pass.
+- Files: `api/authz/authz.go`, `api/authz/middleware.go`, `api/authz/authz_test.go`, `api/authz/middleware_test.go`, `api/apiresp/ordertest/ordertest.go`, `api/apiresp/ordertest/ordertest_test.go`, `api/httpapi/router.go`, `api/httpapi/require_auth_mount_test.go`, `api/entity/authorize_resolve.go`, `AGENTS.md`.
+- Section 7.2 names and signatures are unchanged. `ordertest.AnonymousActor` added (an `Identity` installing an `AuthContext` with `Anonymous: true`); the existing `ordertest.Anonymous` still installs nothing.
+- Decision: `AuthorizeTypeIn` detects a typed-nil `az` (reflect on pointer/map/slice/func/chan) and returns `ErrForbidden`, as requirement 2 states; `AuthorizeType` itself is unchanged and still does not detect typed-nil (it may panic, which also fails closed). The nil-`ownerID` delegation path goes through `AuthorizeType`, so typed-nil there keeps `AuthorizeType` behavior.
+- Stand-in `api/internal/authztest` left unchanged (no test here needs `AuthorizeTypeIn`); phase 3 owns it.

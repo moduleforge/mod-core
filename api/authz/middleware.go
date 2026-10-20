@@ -10,11 +10,12 @@ import (
 // rule (401 unauthenticated) before any handler code runs. See
 // docs/mf-standards/architecture/http-error-precedence.md.
 //
-// It calls RequireAuthenticated on the request context; when no effective
-// actor is present it writes the standard 401 "unauthenticated" envelope via
-// apiresp.WriteError and does not call next. Otherwise it calls next with the
-// request unchanged. Because it uses RequireAuthenticated, any installed
-// opctx.AuthContext counts as authenticated.
+// It calls RequireAuthenticated on the request context; when the context has no
+// opctx.AuthContext, or the AuthContext is Anonymous, it writes the standard
+// 401 "unauthenticated" envelope via apiresp.WriteError and does not call next.
+// Otherwise it calls next with the request unchanged. Behavior change: the
+// anonymous actor no longer passes this gate; any other installed AuthContext
+// (normal, impersonating, system actor) counts as authenticated.
 //
 // Mount it after the middleware that populates opctx (the AuthContext), and
 // apply it only to route groups that require authentication; public routes must

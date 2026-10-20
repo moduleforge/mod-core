@@ -41,7 +41,7 @@ func (s stubQuerier) GetEntityByUUID(_ context.Context, u uuid.UUID) (coredb.Get
 	return coredb.GetEntityByUUIDRow{ID: id, Uuid: u}, nil
 }
 
-// ownerAuthorizer allows only the owner actor (or sudo actor) to act.
+// ownerAuthorizer allows only the owner actor to act.
 type ownerAuthorizer struct{}
 
 func (ownerAuthorizer) Authorize(ctx context.Context, _ string, _ *int64) error {
