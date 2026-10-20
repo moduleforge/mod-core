@@ -157,3 +157,10 @@ It runs in parallel with tasks 002 and 003 of this phase; it shares no files wit
 
 - After the resolved-decisions section and the `invite_only` and cookie edits.
 - After the cross-plan alignments in requirement 4.
+
+## Status
+
+- Outcome: succeeded (2026-10-20).
+- Validation: all grep checks passed (no party-level `invite_only` in the data model, no cookie as an authentication carrier, no "owned by itself" or "same transaction" wording, no liveness-in-`Authorize` wording, `login_handoff` present, no count of 13, status line unchanged, renamed anchor resolves).
+- Changed: `docs/architecture/identity-model.md` only (section renamed "Resolved implementation decisions").
+- Not edited, for the manager: `identity-model-er.mmd` and `.svg` not inspected for divergence; ADR "Alternatives rejected" and "Consequences" still say "Frontend obligation: per-tab token storage" (consistent, left as is).
