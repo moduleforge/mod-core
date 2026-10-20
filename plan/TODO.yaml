@@ -91,7 +91,7 @@ phases:
           slug: entity-types-and-service-core
           title: Entity Types and Service Core
           path: phase-02-identity-schema-and-entity-services/003-entity-types-and-service-core.md
-          done: false
+          done: true
           tier: sonnet-high
           digest: Added api/entity types, service.EntityView, service.CreateEntity helper family, organization renames and TODO markers for organization-service-and-http and principal-services-and-apps. Whole api module compiles; unit tests pass; integration suites compile but were not run. Expected behavioral failures in integration tests are owned by tasks 004, 005, 008 and 007.
           git:
