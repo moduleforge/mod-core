@@ -40,7 +40,8 @@ phases:
           digest: Added ActionRequiredError and ActionRequired in api/apiresp/action_error.go. WriteError now delegates it to WriteActionRequired before classify, and Unwrap maps 409 to ErrConflict, 403 to ErrForbidden and anything else to nil. Also added the doc comments, a table-driven test file and the AGENTS.md apiresp row (including Conflict, ActionCode and WriteActionRequired).
           git:
             branch: plan/identity-model-impl-01-004
-            commit: []
+            commit:
+                - "3484994"
             merge: null
         - number: 3
           slug: authz-contract
