@@ -1,14 +1,5 @@
 version: 2
 items:
-    - title: 'Requirement 7: file a followup for docs-mf-st'
-      id: S25w
-      date: "2026-10-20"
-      tags:
-        - type:documentation
-        - plan/phase:auth-context-and-authz-contract
-        - priority:medium
-        - effort:small
-      text: 'Requirement 7: file a followup for docs-mf-standards. Target project: docs-mf-standards. Title: ''WriteError delegates ActionRequiredError''. Tags: type:documentation. Text: ''api-response-design.md, section Go-layer ownership, describes WriteActionRequired as the only action-required path and says WriteError never emits the action envelope. mod-core apiresp now has ActionRequired(...) / *ActionRequiredError, and WriteError delegates it to WriteActionRequired (wrapped errors included, outermost wins; 403 and 409 actions unwrap to ErrForbidden and ErrConflict). Update the standard so it records that WriteError renders an ActionRequiredError as the action envelope and that WriteActionRequired remains the only place that builds an ActionEnvelope.'''
     - title: GetSelf documents and previously guaranteed…
       id: AU36
       date: "2026-10-20"
@@ -209,4 +200,9 @@ closed:
       title: The ADR data-model prose does not describe lo
       disposition: dismissed
       reason: 'Already fixed. Stamped ambiguity by default; it is a documentation-completeness note. The ADR describes login_handoff beyond the kind name: docs/architecture/identity-model.md lines 389-390 state that the OIDC login return hands the tab a one-time code exchanged for that tab''s tokens (a login_handoff challenge) and that no token is ever placed in the redirect, and the auth_challenges sketch (lines 199-200) gives the row shape shared by every kind (code_hash, expires_at, consumed_at). That is exactly what phase 1 task 001 requirement 4 (decision D24) asked for; the row-level detail beyond that is mod-users'' implementation, not ADR content.'
+      date: "2026-10-20"
+    - id: S25w
+      title: 'Requirement 7: file a followup for docs-mf-st'
+      disposition: promoted
+      ref: S25w
       date: "2026-10-20"
