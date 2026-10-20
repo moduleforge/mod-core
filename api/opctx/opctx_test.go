@@ -74,7 +74,7 @@ func TestProfileID(t *testing.T) {
 	})
 
 	t.Run("impersonation does not change the effective actor", func(t *testing.T) {
-		ctx := opctx.WithAuthContext(context.Background(), opctx.AuthContext{ProfileID: 7, ImpersonatorPrincipalID: 9})
+		ctx := opctx.WithAuthContext(context.Background(), opctx.AuthContext{ProfileID: 7, ImpersonatorPrincipalID: 9, SessionID: 1})
 		if id, _ := opctx.ProfileID(ctx); id != 7 {
 			t.Fatalf("expected 7, got %d", id)
 		}

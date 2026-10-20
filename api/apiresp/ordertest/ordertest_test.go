@@ -174,8 +174,8 @@ func TestRun_IdentityHelpers(t *testing.T) {
 		t.Errorf("Profile(3) = %+v, %v; want ProfileID 3, no impersonator", ac, ok)
 	}
 	ac, ok = opctx.Auth(Impersonating(3, 4)(context.Background()))
-	if !ok || ac.ProfileID != 3 || ac.ImpersonatorPrincipalID != 4 {
-		t.Errorf("Impersonating(3, 4) = %+v, %v; want ProfileID 3, impersonator 4", ac, ok)
+	if !ok || ac.ProfileID != 3 || ac.ImpersonatorPrincipalID != 4 || ac.SessionID == 0 {
+		t.Errorf("Impersonating(3, 4) = %+v, %v; want ProfileID 3, impersonator 4, non-zero SessionID", ac, ok)
 	}
 	if _, ok := opctx.Auth(Anonymous(context.Background())); ok {
 		t.Error("Anonymous must not install an AuthContext")

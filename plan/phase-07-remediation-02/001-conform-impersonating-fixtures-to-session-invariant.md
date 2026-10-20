@@ -26,3 +26,7 @@ architectural_impact: false
 ## References
 
 - Finding tajV (type:security) in this plan's `plan/findings.yaml`.
+
+## Status
+
+succeeded, 2026-10-20. Validation all passed (logs in `.flow/validation-logs/`). Changed: `api/apiresp/ordertest/ordertest.go`, `api/apiresp/ordertest/ordertest_test.go`, `api/authz/middleware_test.go`, `api/opctx/opctx_test.go` (also given SessionID so the grep check holds).
