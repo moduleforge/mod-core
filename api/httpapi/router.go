@@ -66,9 +66,9 @@ func NewRouter(d Deps) chi.Router {
 		r.Get("/natural-persons/{uuid}", h.getNaturalPerson)
 		r.Put("/natural-persons/{uuid}", h.updateNaturalPerson)
 
-		r.Post("/corporations", h.createCorporation)
-		r.Get("/corporations/{uuid}", h.getCorporation)
-		r.Put("/corporations/{uuid}", h.updateCorporation)
+		r.Post("/organizations", h.createOrganization)
+		r.Get("/organizations/{uuid}", h.getOrganization)
+		r.Put("/organizations/{uuid}", h.updateOrganization)
 
 		r.Post("/service-accounts", h.createServiceAccount)
 		r.Get("/service-accounts/{uuid}", h.getServiceAccount)

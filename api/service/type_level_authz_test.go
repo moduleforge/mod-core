@@ -119,7 +119,7 @@ func typeLevelPaths() []typeLevelPath {
 					cipher: testRotatingCipher(t), newQuerier: mockQuerierFactory(q),
 					entityResolver: testEntityResolver(), typeResolver: testTypeResolver(q),
 				}
-				_, _, err := svc.Create(authedCtx(), q, CreateOrganizationInput{LegalName: "Acme Corp"})
+				_, _, err := svc.Create(authedCtx(), q, CreateOrganizationInput{LegalName: "Acme Corp", LegalForm: "corporation"})
 				return err
 			},
 		},

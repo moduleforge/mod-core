@@ -125,7 +125,7 @@ func newEntityOrderFixture() *entityOrderFixture {
 		naturalPersonsByEntityID: map[int64]coredb.GetNaturalPersonByEntityIDRow{
 			11: {ID: 11, EntityID: 11, GivenName: pgtype.Text{String: "Ada", Valid: true}, FamilyName: pgtype.Text{String: "Lovelace", Valid: true}},
 		},
-		corporationsByEntityID: map[int64]coredb.Organization{
+		organizationsByEntityID: map[int64]coredb.Organization{
 			12: {EntityID: 12, LegalName: "Acme Corp"},
 		},
 		serviceAccountsByEntityID: map[int64]coredb.ServiceAccount{
@@ -219,9 +219,9 @@ func TestEntityRoutesErrorOrder(t *testing.T) {
 		put("PUT /entities/natural-persons/{uuid}", "/entities/natural-persons", f.npUUID, `{"given_name":"Ada"}`, `{"given_name":`),
 		post("POST /entities/natural-persons", "/entities/natural-persons", `{"given_name":"Ada","family_name":"Lovelace"}`, `{"given_name":`),
 
-		get("GET /entities/corporations/{uuid}", "/entities/corporations", f.corpUUID),
-		put("PUT /entities/corporations/{uuid}", "/entities/corporations", f.corpUUID, `{"legal_name":"Acme"}`, `{"legal_name":`),
-		post("POST /entities/corporations", "/entities/corporations", `{"legal_name":"Acme"}`, `{"legal_name":`),
+		get("GET /entities/organizations/{uuid}", "/entities/organizations", f.corpUUID),
+		put("PUT /entities/organizations/{uuid}", "/entities/organizations", f.corpUUID, `{"legal_name":"Acme"}`, `{"legal_name":`),
+		post("POST /entities/organizations", "/entities/organizations", `{"legal_name":"Acme","legal_form":"llc"}`, `{"legal_name":`),
 
 		get("GET /entities/service-accounts/{uuid}", "/entities/service-accounts", f.saUUID),
 		put("PUT /entities/service-accounts/{uuid}", "/entities/service-accounts", f.saUUID, `{"label":"bot"}`, `{"label":`),
@@ -261,10 +261,10 @@ func TestEntityRoutes_UnknownFieldIsStatelessBadRequest(t *testing.T) {
 	cases := []struct{ method, path, body string }{
 		{http.MethodPut, "/entities/natural-persons/" + f.npUUID.String(), `{"bogus":1}`},
 		{http.MethodPut, "/entities/natural-persons/" + missing, `{"bogus":1}`},
-		{http.MethodPut, "/entities/corporations/" + f.corpUUID.String(), `{"bogus":1}`},
+		{http.MethodPut, "/entities/organizations/" + f.corpUUID.String(), `{"bogus":1}`},
 		{http.MethodPut, "/entities/service-accounts/" + f.saUUID.String(), `{"bogus":1}`},
 		{http.MethodPost, "/entities/natural-persons", `{"bogus":1}`},
-		{http.MethodPost, "/entities/corporations", `{"bogus":1}`},
+		{http.MethodPost, "/entities/organizations", `{"bogus":1}`},
 		{http.MethodPost, "/entities/service-accounts", `{"bogus":1}`},
 	}
 	for _, c := range cases {
@@ -294,7 +294,8 @@ func TestEntityCreateRoutes_BlankNameIsStatelessBadRequest(t *testing.T) {
 	cases := []struct{ name, path, blank, valid, code string }{
 		{"natural person given_name", "/entities/natural-persons", `{"given_name":"  ","family_name":"Lovelace"}`, `{"given_name":"Ada","family_name":"Lovelace"}`, "natural_persons.given_name_required"},
 		{"natural person family_name", "/entities/natural-persons", `{"given_name":"Ada","family_name":""}`, `{"given_name":"Ada","family_name":"Lovelace"}`, "natural_persons.family_name_required"},
-		{"corporation legal_name", "/entities/corporations", `{"legal_name":" "}`, `{"legal_name":"Acme"}`, "organizations.legal_name_required"},
+		{"organization legal_name", "/entities/organizations", `{"legal_name":" ","legal_form":"llc"}`, `{"legal_name":"Acme","legal_form":"llc"}`, "organizations.legal_name_required"},
+		{"organization legal_form", "/entities/organizations", `{"legal_name":"Acme","legal_form":"inc"}`, `{"legal_name":"Acme","legal_form":"llc"}`, "organizations.legal_form_invalid"},
 		{"service account label", "/entities/service-accounts", `{"label":""}`, `{"label":"bot"}`, "service_accounts.label_required"},
 	}
 	do := func(path, body string, actor int64) *httptest.ResponseRecorder {
@@ -344,7 +345,7 @@ func TestEntityUpdateRoutes_BlankNameIsStatelessBadRequest(t *testing.T) {
 	cases := []struct{ name, path, blank, valid, code string }{
 		{"natural person given_name", "/entities/natural-persons/" + f.npUUID.String(), `{"given_name":"  "}`, `{"given_name":"Ada"}`, "natural_persons.given_name_required"},
 		{"natural person family_name", "/entities/natural-persons/" + f.npUUID.String(), `{"family_name":""}`, `{"family_name":"Lovelace"}`, "natural_persons.family_name_required"},
-		{"corporation legal_name", "/entities/corporations/" + f.corpUUID.String(), `{"legal_name":" "}`, `{"legal_name":"Acme"}`, "organizations.legal_name_required"},
+		{"organization legal_name", "/entities/organizations/" + f.corpUUID.String(), `{"legal_name":" "}`, `{"legal_name":"Acme"}`, "organizations.legal_name_required"},
 		{"service account label", "/entities/service-accounts/" + f.saUUID.String(), `{"label":"\t"}`, `{"label":"bot"}`, "service_accounts.label_required"},
 	}
 	do := func(path, body string, actor int64) *httptest.ResponseRecorder {
@@ -406,7 +407,7 @@ func TestEntityRoutes_MaskedMissProbesAuthorizerOnceWithTargetZero(t *testing.T)
 		existingID                         int64
 	}{
 		{"PUT natural-persons", http.MethodPut, "/entities/natural-persons", "update", `{"given_name":"Ada"}`, f.npUUID, 11},
-		{"PUT corporations", http.MethodPut, "/entities/corporations", "update", `{"legal_name":"Acme"}`, f.corpUUID, 12},
+		{"PUT organizations", http.MethodPut, "/entities/organizations", "update", `{"legal_name":"Acme"}`, f.corpUUID, 12},
 		{"PUT service-accounts", http.MethodPut, "/entities/service-accounts", "update", `{"label":"bot"}`, f.saUUID, 13},
 		{"DELETE entity", http.MethodDelete, "/entities", "delete", ``, f.npUUID, 11},
 	}

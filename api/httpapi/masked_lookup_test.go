@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/moduleforge/core-api/entity"
 	"github.com/moduleforge/core-api/observer"
@@ -78,7 +79,7 @@ type stubQuerier struct {
 	entitiesByID   map[int64]coredb.GetEntityByIDRow
 
 	naturalPersonsByEntityID  map[int64]coredb.GetNaturalPersonByEntityIDRow
-	corporationsByEntityID    map[int64]coredb.Organization
+	organizationsByEntityID   map[int64]coredb.Organization
 	serviceAccountsByEntityID map[int64]coredb.ServiceAccount
 }
 
@@ -96,6 +97,9 @@ func (s *stubQuerier) GetEntityByUUID(_ context.Context, u uuid.UUID) (coredb.Ge
 	return row, nil
 }
 
+func (s *stubQuerier) GetProfileOwnershipSubject(_ context.Context, _ int64) (pgtype.Int8, error) {
+	return pgtype.Int8{}, nil
+}
 func (s *stubQuerier) ArchiveEntity(_ context.Context, _ uuid.UUID) error { return nil }
 func (s *stubQuerier) CreateOrganization(_ context.Context, _ coredb.CreateOrganizationParams) (coredb.Organization, error) {
 	return coredb.Organization{}, nil
@@ -119,10 +123,10 @@ func (s *stubQuerier) GetAppByUUID(_ context.Context, _ uuid.UUID) (coredb.GetAp
 	return coredb.GetAppByUUIDRow{}, nil
 }
 func (s *stubQuerier) GetOrganizationByEntityID(_ context.Context, id int64) (coredb.Organization, error) {
-	if s.corporationsByEntityID == nil {
+	if s.organizationsByEntityID == nil {
 		return coredb.Organization{}, nil
 	}
-	row, ok := s.corporationsByEntityID[id]
+	row, ok := s.organizationsByEntityID[id]
 	if !ok {
 		return coredb.Organization{}, pgx.ErrNoRows
 	}

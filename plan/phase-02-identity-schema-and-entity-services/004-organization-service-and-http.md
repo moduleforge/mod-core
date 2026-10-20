@@ -74,3 +74,10 @@ decision D10.
 - After the service fields, validation and creation path.
 - After the HTTP route rename and handler tests.
 - After the OpenAPI fragment and docs rows.
+
+## Status
+
+- Outcome: succeeded (2026-10-20).
+- Validation: `go build`, `go vet`, `make lint` pass; `go test ./service/... ./httpapi/...` passes; both greps and the TODO grep are clean (only the `legal_form` value `corporation` remains, apart from `*type_level_authz*` files).
+- Integration run (`-tags=integration` over `./service/... ./httpapi/... ./types/...`) could not exercise organization cases: the `service` and `httpapi` integration suites abort in the shared fixture (`api/internal/authztest/authztest.go` resolves a `corporation` type that no longer exists; owned by `adapt-authorization-tests-to-new-schema`), and `api/types` integration tests fail on pre-existing schema drift (`core_create_entity` signature, seed type ids) unrelated to this task.
+- Changed: `api/service/organization.go`, `api/service/entity_view.go`, `api/service/legal_entity.go`, `api/service/service_account.go` (comment), `api/httpapi/organizations.go` (renamed from `corporations.go`), `api/httpapi/router.go`, `api/openapi.fragment.yaml`, `README.md`, `AGENTS.md`, and the organization/tax-id/route tests in `api/service` and `api/httpapi`, plus comment/message wording in `api/types` integration tests.
