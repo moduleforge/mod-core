@@ -518,13 +518,13 @@ func TestAppsCreate_401_Unauthenticated(t *testing.T) {
 	}
 }
 
-// A sudo-only context counts as authenticated: the 401 gate must not fire.
-func TestAppsCreate_SudoActorIsAuthenticated(t *testing.T) {
+// An AuthContext counts as authenticated: the 401 gate must not fire.
+func TestAppsCreate_AuthContextIsAuthenticated(t *testing.T) {
 	h := newTestAppsHandler(newAppsFakeQuerier(), &appsFakeAuthorizer{})
 	router := appsRouter(h)
 
 	req := httptest.NewRequest(http.MethodPost, "/apps", bytes.NewBufferString("{"))
-	req = req.WithContext(opctx.WithSudoActor(req.Context(), 1))
+	req = req.WithContext(opctx.WithAuthContext(req.Context(), opctx.AuthContext{PrincipalID: 1, ProfileID: 1}))
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, req)
 

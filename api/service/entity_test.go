@@ -59,7 +59,7 @@ func TestEntityService_Archive_AdminSucceeds(t *testing.T) {
 	}
 
 	entityUUID := q.seedNaturalPerson("Grace", "Hopper")
-	ctx := opctx.WithActor(context.Background(), 1)
+	ctx := opctx.WithAuthContext(context.Background(), opctx.AuthContext{PrincipalID: 1, ProfileID: 1})
 
 	err := svc.Archive(ctx, q, entityUUID)
 	if err != nil {
@@ -178,7 +178,7 @@ func TestEntityService_GetSelf(t *testing.T) {
 	entityUUID := q.seedNaturalPerson("Carol", "White")
 	entity, _ := q.GetEntityByUUID(context.Background(), entityUUID)
 
-	ctx := opctx.WithActor(context.Background(), entity.ID)
+	ctx := opctx.WithAuthContext(context.Background(), opctx.AuthContext{PrincipalID: entity.ID, ProfileID: entity.ID})
 	profile, err := svc.GetSelf(ctx, q)
 	if err != nil {
 		t.Fatalf("GetSelf: unexpected error: %v", err)
@@ -218,7 +218,7 @@ func TestEntityService_Archive_ObserverError_RollsBack(t *testing.T) {
 	}
 
 	entityUUID := q.seedNaturalPerson("Test", "User")
-	ctx := opctx.WithActor(context.Background(), 1)
+	ctx := opctx.WithAuthContext(context.Background(), opctx.AuthContext{PrincipalID: 1, ProfileID: 1})
 	err := svc.Archive(ctx, q, entityUUID)
 	if err == nil {
 		t.Fatal("expected error from observer, got nil")

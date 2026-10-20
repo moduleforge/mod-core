@@ -83,10 +83,10 @@ func (s *EntityService) GetByID(ctx context.Context, q coredb.Querier, id int64)
 }
 
 // GetSelf returns the Profile for the authenticated caller's entity.
-// The actor entity ID is read from ctx via opctx.ActorEntityID; returns
-// ErrForbidden if the ctx carries no actor (unauthenticated request).
+// The actor entity ID is read from ctx via opctx.ProfileID; returns
+// ErrForbidden if the ctx carries no AuthContext (unauthenticated request).
 func (s *EntityService) GetSelf(ctx context.Context, q coredb.Querier) (Profile, error) {
-	eid, ok := opctx.ActorEntityID(ctx)
+	eid, ok := opctx.ProfileID(ctx)
 	if !ok {
 		return Profile{}, ErrForbidden
 	}

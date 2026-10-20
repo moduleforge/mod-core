@@ -42,7 +42,7 @@ type orderAuthorizer struct {
 }
 
 func (a *orderAuthorizer) Authorize(ctx context.Context, op string, target *int64) error {
-	actor, _ := opctx.EffectiveActorEntityID(ctx)
+	actor, _ := opctx.ProfileID(ctx)
 	c := authorizeCall{actor: actor, op: op}
 	if target != nil {
 		c.hasTarget, c.target = true, *target
@@ -170,8 +170,8 @@ func newEntityOrderFixture() *entityOrderFixture {
 func TestEntityRoutesErrorOrder(t *testing.T) {
 	f := newEntityOrderFixture()
 	missing := uuid.New().String()
-	owner := ordertest.Actor(orderOwnerID)
-	stranger := ordertest.Actor(orderStrangerID)
+	owner := ordertest.Profile(orderOwnerID)
+	stranger := ordertest.Profile(orderStrangerID)
 
 	get := func(name, collection string, existing uuid.UUID) ordertest.Route {
 		return ordertest.Route{

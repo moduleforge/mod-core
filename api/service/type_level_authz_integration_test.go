@@ -216,7 +216,7 @@ func assertDeniedNoRow(t *testing.T, svcs *service.Services, actor int64) {
 	t.Helper()
 	for _, p := range typeLevelPaths {
 		t.Run(p.name, func(t *testing.T) {
-			ctx := opctx.WithActor(context.Background(), actor)
+			ctx := opctx.WithAuthContext(context.Background(), opctx.AuthContext{PrincipalID: actor, ProfileID: actor})
 			marker := uniqueMarker("denied")
 			err := p.create(ctx, svcs, marker)
 			if !errors.Is(err, apiresp.ErrForbidden) {
@@ -239,7 +239,7 @@ func assertAllowedRow(t *testing.T, svcs *service.Services, actor int64) {
 	t.Helper()
 	for _, p := range typeLevelPaths {
 		t.Run(p.name, func(t *testing.T) {
-			ctx := opctx.WithActor(context.Background(), actor)
+			ctx := opctx.WithAuthContext(context.Background(), opctx.AuthContext{PrincipalID: actor, ProfileID: actor})
 			marker := uniqueMarker("allowed")
 			if err := p.create(ctx, svcs, marker); err != nil {
 				t.Fatalf("Create as wildcard holder %d: %v", actor, err)
@@ -266,7 +266,7 @@ func TestTypeLevelAuthz_EntitySemanticAuthorizerAdmitsTypeIDAsEntityTarget(t *te
 	for arm, actor := range actors {
 		for _, slug := range typeLevelSlugs {
 			asEntityID := typeLevelFx.TypeIDs[slug]
-			ctx := opctx.WithActor(context.Background(), actor)
+			ctx := opctx.WithAuthContext(context.Background(), opctx.AuthContext{PrincipalID: actor, ProfileID: actor})
 			if err := az.Authorize(ctx, "create", &asEntityID); err != nil {
 				t.Errorf("%s/%s: Authorize(create, &%d) = %v; want nil (entity-semantic authorizer matches the type id against entity %d)",
 					arm, slug, asEntityID, err, asEntityID)
@@ -376,7 +376,7 @@ func TestTypeLevelAuthz_TypeAwareWiring_InstanceAtTypeIDDenied(t *testing.T) {
 	es := &authztest.EntitySemantic{Pool: pool}
 	for arm, actor := range actors {
 		t.Run(arm, func(t *testing.T) {
-			ctx := opctx.WithActor(context.Background(), actor)
+			ctx := opctx.WithAuthContext(context.Background(), opctx.AuthContext{PrincipalID: actor, ProfileID: actor})
 			target := inst.TypeID
 			if err := es.Authorize(ctx, "create", &target); err != nil {
 				t.Errorf("Authorize(create, &%d) = %v; want nil (instance entity %d has that id)", target, err, inst.InstanceID)

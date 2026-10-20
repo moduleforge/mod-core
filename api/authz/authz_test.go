@@ -68,24 +68,23 @@ func TestAuthorizerWithNilTarget(t *testing.T) {
 // TestRequireAuthenticated covers the three effective-actor states
 // RequireAuthenticated must distinguish.
 func TestRequireAuthenticated(t *testing.T) {
-	t.Run("sudo actor set", func(t *testing.T) {
-		ctx := opctx.WithActor(context.Background(), 1)
-		ctx = opctx.WithSudoActor(ctx, 2)
+	t.Run("impersonating", func(t *testing.T) {
+		ctx := opctx.WithAuthContext(context.Background(), opctx.AuthContext{PrincipalID: 1, ProfileID: 2, ImpersonatorPrincipalID: 3})
 
 		if err := authz.RequireAuthenticated(ctx); err != nil {
 			t.Fatalf("expected nil error, got: %v", err)
 		}
 	})
 
-	t.Run("real actor only", func(t *testing.T) {
-		ctx := opctx.WithActor(context.Background(), 1)
+	t.Run("auth context only", func(t *testing.T) {
+		ctx := opctx.WithAuthContext(context.Background(), opctx.AuthContext{PrincipalID: 1, ProfileID: 1})
 
 		if err := authz.RequireAuthenticated(ctx); err != nil {
 			t.Fatalf("expected nil error, got: %v", err)
 		}
 	})
 
-	t.Run("neither set", func(t *testing.T) {
+	t.Run("no auth context", func(t *testing.T) {
 		err := authz.RequireAuthenticated(context.Background())
 
 		if err == nil {

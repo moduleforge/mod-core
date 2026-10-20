@@ -152,7 +152,7 @@ func postAppAs(t *testing.T, az authz.Authorizer, actor int64, marker string) *h
 	body, _ := json.Marshal(map[string]string{"slug": marker, "name": "Type Level " + marker})
 	req := httptest.NewRequest(http.MethodPost, "/apps", bytes.NewBuffer(body))
 	req.Header.Set("Content-Type", "application/json")
-	req = req.WithContext(opctx.WithActor(req.Context(), actor))
+	req = req.WithContext(opctx.WithAuthContext(req.Context(), opctx.AuthContext{PrincipalID: actor, ProfileID: actor}))
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
 	return rec
@@ -205,7 +205,7 @@ func TestAppsTypeLevelAuthz_EntitySemanticAuthorizerAdmitsTypeIDAsEntityTarget(t
 	az := &authztest.EntitySemantic{Pool: pool}
 	asEntityID := typeLevelFx.TypeIDs["app"]
 	for arm, actor := range actors {
-		ctx := opctx.WithActor(context.Background(), actor)
+		ctx := opctx.WithAuthContext(context.Background(), opctx.AuthContext{PrincipalID: actor, ProfileID: actor})
 		if err := az.Authorize(ctx, "create", &asEntityID); err != nil {
 			t.Errorf("%s: Authorize(create, &%d) = %v; want nil (entity-semantic authorizer matches the type id against entity %d)",
 				arm, asEntityID, err, asEntityID)
@@ -295,7 +295,7 @@ func TestAppsTypeLevelAuthz_TypeAwareWiring_InstanceAtTypeIDDenied(t *testing.T)
 	es := &authztest.EntitySemantic{Pool: pool}
 	for arm, actor := range actors {
 		t.Run(arm, func(t *testing.T) {
-			ctx := opctx.WithActor(context.Background(), actor)
+			ctx := opctx.WithAuthContext(context.Background(), opctx.AuthContext{PrincipalID: actor, ProfileID: actor})
 			target := inst.TypeID
 			if err := es.Authorize(ctx, "create", &target); err != nil {
 				t.Errorf("Authorize(create, &%d) = %v; want nil (instance entity %d has that id)", target, err, inst.InstanceID)

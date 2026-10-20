@@ -95,3 +95,11 @@ depends on this task. The ADR task (001) runs in parallel.
 - After `api/opctx/` compiles with its new tests.
 - After `api/authz`, `api/internal/authztest` and `api/apiresp/ordertest` are migrated.
 - After `api/service`, `api/entity` and `api/httpapi` are migrated and `make test` passes.
+
+## Status
+
+- Outcome: succeeded (2026-10-20).
+- Validation: removed-accessor grep returns nothing; `make build`, `make test`, `cd api && make lint` pass; `go vet -tags=integration ./...` clean; full integration suite passes on a throwaway Postgres (service and httpapi suites included); `go doc ./opctx` lists the contract names (`Auth` appears grouped under `AuthContext`).
+- Changed: `api/opctx/`, `api/authz/`, `api/internal/authztest/`, `api/apiresp/ordertest/`, `api/entity/`, `api/service/`, `api/httpapi/`, `AGENTS.md` (`opctx/` row).
+- `ordertest` identities: removed `Actor`, `Sudo`, `SudoOnly`; added `Profile(profileID)` and `Impersonating(profileID, impersonatorPrincipalID)`; `Anonymous` unchanged.
+- Left for task 003: the `authz/` row of `AGENTS.md` still names `EffectiveActorEntityID`.

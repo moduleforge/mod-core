@@ -18,7 +18,7 @@ import (
 
 // withActor attaches the given entity ID to the request context.
 func withActor(r *http.Request, entityID int64) *http.Request {
-	return r.WithContext(opctx.WithActor(r.Context(), entityID))
+	return r.WithContext(opctx.WithAuthContext(r.Context(), opctx.AuthContext{PrincipalID: entityID, ProfileID: entityID}))
 }
 
 // buildNaturalPersonProfile returns a Profile for testing GET responses.
