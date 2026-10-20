@@ -45,6 +45,24 @@ items:
         - priority:unspecified
         - effort:unspecified
       text: Task 001 renamed the owner-domain trigger to entities_owner_within_domain (not entities_owner_domain) so it fires after entities_owner_self_default in Postgres name order. Update the API surface note section 3 trigger table to the new name and tell the other participants about the rename.
+    - title: 'Decide how the grep validation is satisfied:'
+      id: 0rfq
+      date: "2026-10-20"
+      tags:
+        - type:ambiguity
+        - plan/phase:identity-schema-and-entity-services
+        - priority:unspecified
+        - effort:unspecified
+      text: 'Decide how the grep validation is satisfied: leftover hits are only in api/types/natural_person_owner_integration_test.go (task 003 deletes it) and model/db/entities_owner_test.go and model/db/entities_write_functions_test.go (task 007 rewrites them). Clean once those tasks land; authorize deletion here only if wanted now.'
+    - title: Packages api/service, api/httpapi, api/intern
+      id: Ikpd
+      date: "2026-10-20"
+      tags:
+        - type:ambiguity
+        - plan/phase:identity-schema-and-entity-services
+        - priority:unspecified
+        - effort:unspecified
+      text: Packages api/service, api/httpapi, api/internal/authztest, api/authz/setup do not compile until task 003 restores them (expected).
 closed:
     - id: 3RbA
       title: docs/architecture/identity-model-er.mmd and .
