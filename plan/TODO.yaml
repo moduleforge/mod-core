@@ -132,7 +132,8 @@ phases:
           digest: Renamed the GUI components (OrganizationForm, AccountEditor) with the new fields, moved api-client token storage to per-tab sessionStorage with credentials omit, and updated the gui README. Routine work following established patterns; gui validation green.
           git:
             branch: plan/identity-model-impl-02-006
-            commit: []
+            commit:
+                - bd78723
             merge: null
         - number: 7
           slug: schema-invariant-integration-tests
