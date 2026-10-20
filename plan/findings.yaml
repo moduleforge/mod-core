@@ -1,0 +1,21 @@
+version: 2
+items:
+    - title: docs/architecture/identity-model-er.mmd and .
+      id: 3RbA
+      date: "2026-10-20"
+      tags:
+        - type:ambiguity
+        - plan/phase:auth-context-and-authz-contract
+        - priority:unspecified
+        - effort:unspecified
+      text: docs/architecture/identity-model-er.mmd and .svg were not inspected; if the diagram shows party_authn_policies.invite_only it diverges from the ADR and needs a separate update.
+    - title: The ADR data-model prose does not describe lo
+      id: pzd4
+      date: "2026-10-20"
+      tags:
+        - type:ambiguity
+        - plan/phase:auth-context-and-authz-contract
+        - priority:unspecified
+        - effort:unspecified
+      text: The ADR data-model prose does not describe login_handoff rows beyond the kind name.
+closed: []
