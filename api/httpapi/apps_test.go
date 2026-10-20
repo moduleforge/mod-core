@@ -102,6 +102,10 @@ type appsFakeQuerier struct {
 	// (i.e. authz runs against the bare resolved id before any row data is
 	// fetched).
 	getAppByUUIDCalls int
+
+	// entityParams records the CreateEntity arguments, so tests can assert the
+	// owner an app is created with.
+	entityParams []coredb.CreateEntityParams
 }
 
 func newAppsFakeQuerier() *appsFakeQuerier {
@@ -118,11 +122,16 @@ func (q *appsFakeQuerier) nextSeq() int64 {
 
 // seedApp inserts an app directly (bypassing Create) and returns its uuid.
 func (q *appsFakeQuerier) seedApp(slug, name string) uuid.UUID {
+	return q.seedAppInvite(slug, name, false)
+}
+
+// seedAppInvite is seedApp with an explicit invite_only flag.
+func (q *appsFakeQuerier) seedAppInvite(slug, name string, inviteOnly bool) uuid.UUID {
 	id := q.nextSeq()
 	appUUID := uuid.New()
 	now := pgtype.Timestamptz{Time: time.Now(), Valid: true}
 	q.apps[id] = coredb.GetAppByUUIDRow{
-		ID: id, Uuid: appUUID, Slug: slug, Name: name,
+		ID: id, Uuid: appUUID, Slug: slug, Name: name, InviteOnly: inviteOnly,
 		CreatedAt: now, UpdatedAt: now,
 	}
 	return appUUID
@@ -139,6 +148,7 @@ func (q *appsFakeQuerier) CreateEntity(_ context.Context, arg coredb.CreateEntit
 	if q.createEntityErr != nil {
 		return coredb.Entity{}, q.createEntityErr
 	}
+	q.entityParams = append(q.entityParams, arg)
 	id := q.nextSeq()
 	now := pgtype.Timestamptz{Time: time.Now(), Valid: true}
 	ent := coredb.Entity{ID: id, Uuid: uuid.New(), FundamentalTypeID: arg.FundamentalTypeID, OwnerID: arg.OwnerID, CreatedByProfileID: arg.CreatedByProfileID, CreatedAt: now, UpdatedAt: now}
@@ -157,10 +167,10 @@ func (q *appsFakeQuerier) InsertApp(_ context.Context, arg coredb.InsertAppParam
 	}
 	ent := q.entities[arg.ID]
 	q.apps[arg.ID] = coredb.GetAppByUUIDRow{
-		ID: arg.ID, Uuid: ent.Uuid, Slug: arg.Slug, Name: arg.Name,
+		ID: arg.ID, Uuid: ent.Uuid, Slug: arg.Slug, Name: arg.Name, InviteOnly: arg.InviteOnly,
 		CreatedAt: ent.CreatedAt, UpdatedAt: ent.UpdatedAt,
 	}
-	return coredb.InsertAppRow{ID: arg.ID, Slug: arg.Slug, Name: arg.Name}, nil
+	return coredb.InsertAppRow{ID: arg.ID, Slug: arg.Slug, Name: arg.Name, InviteOnly: arg.InviteOnly}, nil
 }
 
 func (q *appsFakeQuerier) GetAppByUUID(_ context.Context, argUuid uuid.UUID) (coredb.GetAppByUUIDRow, error) {
@@ -180,7 +190,7 @@ func (q *appsFakeQuerier) GetAppBySlug(_ context.Context, slug string) (coredb.G
 	for _, a := range q.apps {
 		if a.Slug == slug {
 			return coredb.GetAppBySlugRow{
-				ID: a.ID, Uuid: a.Uuid, Slug: a.Slug, Name: a.Name,
+				ID: a.ID, Uuid: a.Uuid, Slug: a.Slug, Name: a.Name, InviteOnly: a.InviteOnly,
 				CreatedAt: a.CreatedAt, UpdatedAt: a.UpdatedAt, ArchivedAt: a.ArchivedAt,
 			}, nil
 		}
@@ -198,7 +208,7 @@ func (q *appsFakeQuerier) ListApps(_ context.Context) ([]coredb.ListAppsRow, err
 			continue
 		}
 		out = append(out, coredb.ListAppsRow{
-			ID: a.ID, Uuid: a.Uuid, Slug: a.Slug, Name: a.Name,
+			ID: a.ID, Uuid: a.Uuid, Slug: a.Slug, Name: a.Name, InviteOnly: a.InviteOnly,
 			CreatedAt: a.CreatedAt, UpdatedAt: a.UpdatedAt, ArchivedAt: a.ArchivedAt,
 		})
 	}
@@ -212,6 +222,7 @@ func (q *appsFakeQuerier) UpdateApp(_ context.Context, arg coredb.UpdateAppParam
 	if a, ok := q.apps[arg.ID]; ok {
 		a.Slug = arg.Slug
 		a.Name = arg.Name
+		a.InviteOnly = arg.InviteOnly
 		q.apps[arg.ID] = a
 	}
 	return nil
@@ -1001,5 +1012,157 @@ func TestAppsUpdateApp_OtherUniqueViolationIs500(t *testing.T) {
 	}
 	if strings.Contains(rec.Body.String(), "apps.slug_taken") {
 		t.Errorf("body must not report apps.slug_taken: %s", rec.Body.String())
+	}
+}
+
+// --- invite_only ---
+
+func TestAppsCreate_InviteOnly(t *testing.T) {
+	cases := []struct {
+		name string
+		body string
+		want bool
+	}{
+		{"defaults to false", `{"slug":"demo","name":"Demo"}`, false},
+		{"explicit false", `{"slug":"demo","name":"Demo","invite_only":false}`, false},
+		{"explicit true", `{"slug":"demo","name":"Demo","invite_only":true}`, true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			q := newAppsFakeQuerier()
+			router := appsRouter(newTestAppsHandler(q, &appsFakeAuthorizer{}))
+			req := adminReq(http.MethodPost, "/apps", bytes.NewBufferString(c.body))
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, req)
+			if rec.Code != http.StatusCreated {
+				t.Fatalf("status: got %d — %s", rec.Code, rec.Body.String())
+			}
+			resp := decodeBody(t, rec)
+			if resp["invite_only"] != c.want {
+				t.Errorf("create response invite_only = %v; want %v", resp["invite_only"], c.want)
+			}
+			for _, a := range q.apps {
+				if a.InviteOnly != c.want {
+					t.Errorf("stored invite_only = %v; want %v", a.InviteOnly, c.want)
+				}
+			}
+
+			// Read carries it too.
+			get := httptest.NewRecorder()
+			router.ServeHTTP(get, adminReq(http.MethodGet, "/apps/"+resp["uuid"].(string), nil))
+			if got := decodeBody(t, get)["invite_only"]; got != c.want {
+				t.Errorf("GET invite_only = %v; want %v", got, c.want)
+			}
+		})
+	}
+}
+
+// An app is platform content: created unowned (NULL owner), by the acting
+// profile.
+func TestAppsCreate_IsUnowned(t *testing.T) {
+	q := newAppsFakeQuerier()
+	router := appsRouter(newTestAppsHandler(q, &appsFakeAuthorizer{}))
+	req := adminReq(http.MethodPost, "/apps", bytes.NewBufferString(`{"slug":"demo","name":"Demo"}`))
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("status: got %d — %s", rec.Code, rec.Body.String())
+	}
+	if len(q.entityParams) != 1 {
+		t.Fatalf("CreateEntity calls = %d; want 1", len(q.entityParams))
+	}
+	got := q.entityParams[0]
+	if got.OwnerID.Valid {
+		t.Errorf("app owner = %+v; want NULL (platform content)", got.OwnerID)
+	}
+	if !got.CreatedByProfileID.Valid || got.CreatedByProfileID.Int64 != 1 {
+		t.Errorf("app created_by = %+v; want the acting profile (1)", got.CreatedByProfileID)
+	}
+}
+
+func TestAppsCreate_InviteOnlyMustBeBoolean(t *testing.T) {
+	q := newAppsFakeQuerier()
+	router := appsRouter(newTestAppsHandler(q, &appsFakeAuthorizer{}))
+	req := adminReq(http.MethodPost, "/apps", bytes.NewBufferString(`{"slug":"demo","name":"Demo","invite_only":"yes"}`))
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("status: got %d; want 400 — %s", rec.Code, rec.Body.String())
+	}
+	if len(q.apps) != 0 {
+		t.Error("an app was created from a malformed body")
+	}
+}
+
+func TestAppsList_CarriesInviteOnly(t *testing.T) {
+	q := newAppsFakeQuerier()
+	q.seedAppInvite("open", "Open", false)
+	q.seedAppInvite("closed", "Closed", true)
+	router := appsRouter(newTestAppsHandler(q, &appsFakeAuthorizer{}))
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, adminReq(http.MethodGet, "/apps", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status: got %d", rec.Code)
+	}
+	var resp struct {
+		Apps []map[string]any `json:"apps"`
+	}
+	if err := json.NewDecoder(rec.Body).Decode(&resp); err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]any{}
+	for _, a := range resp.Apps {
+		got[a["slug"].(string)] = a["invite_only"]
+	}
+	if got["open"] != false || got["closed"] != true {
+		t.Errorf("list invite_only = %v; want open=false closed=true", got)
+	}
+}
+
+func TestAppsUpdateApp_InviteOnly(t *testing.T) {
+	cases := []struct {
+		name  string
+		start bool
+		body  string
+		want  bool
+	}{
+		{"set true", false, `{"invite_only":true}`, true},
+		{"set false", true, `{"invite_only":false}`, false},
+		{"absent leaves true", true, `{"name":"Renamed"}`, true},
+		{"absent leaves false", false, `{"name":"Renamed"}`, false},
+		{"null leaves unchanged", true, `{"invite_only":null}`, true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			q := newAppsFakeQuerier()
+			appUUID := q.seedAppInvite("demo", "Demo", c.start)
+			router := appsRouter(newTestAppsHandler(q, &appsFakeAuthorizer{}))
+			req := adminReq(http.MethodPut, "/apps/"+appUUID.String(), bytes.NewBufferString(c.body))
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, req)
+			if rec.Code != http.StatusOK {
+				t.Fatalf("status: got %d — %s", rec.Code, rec.Body.String())
+			}
+			if got := decodeBody(t, rec)["invite_only"]; got != c.want {
+				t.Errorf("response invite_only = %v; want %v", got, c.want)
+			}
+			for _, a := range q.apps {
+				if a.InviteOnly != c.want {
+					t.Errorf("stored invite_only = %v; want %v", a.InviteOnly, c.want)
+				}
+			}
+		})
+	}
+}
+
+func TestAppsUpdateApp_InviteOnlyMustBeBoolean(t *testing.T) {
+	q := newAppsFakeQuerier()
+	appUUID := q.seedAppInvite("demo", "Demo", true)
+	router := appsRouter(newTestAppsHandler(q, &appsFakeAuthorizer{}))
+	req := adminReq(http.MethodPut, "/apps/"+appUUID.String(), bytes.NewBufferString(`{"invite_only":1}`))
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("status: got %d; want 400 — %s", rec.Code, rec.Body.String())
 	}
 }
