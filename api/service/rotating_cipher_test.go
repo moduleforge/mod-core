@@ -19,8 +19,8 @@ import (
 // rotationSSN is the plaintext every rotation test round-trips.
 const rotationSSN = "123-45-6789"
 
-// rotationEIN is the corporations.ein equivalent.
-const rotationEIN = "12-3456789"
+// rotationTaxID is the organizations.tax_id equivalent.
+const rotationTaxID = "12-3456789"
 
 // --- key store and cipher helpers ---
 
@@ -109,14 +109,14 @@ type rotationQuerier struct {
 	ssnErr   error
 	ssnSwaps []coredb.UpdateNaturalPersonSSNBlobParams
 
-	einRows  int64
-	einErr   error
-	einSwaps []coredb.UpdateCorporationEINBlobParams
+	taxIDRows  int64
+	taxIDErr   error
+	taxIDSwaps []coredb.UpdateOrganizationTaxIDBlobParams
 
-	storedSSN []byte
-	storedEIN []byte
-	reads     int
-	readErr   error
+	storedSSN   []byte
+	storedTaxID []byte
+	reads       int
+	readErr     error
 }
 
 func (q *rotationQuerier) UpdateNaturalPersonSSNBlob(_ context.Context, arg coredb.UpdateNaturalPersonSSNBlobParams) (int64, error) {
@@ -127,12 +127,12 @@ func (q *rotationQuerier) UpdateNaturalPersonSSNBlob(_ context.Context, arg core
 	return q.ssnRows, nil
 }
 
-func (q *rotationQuerier) UpdateCorporationEINBlob(_ context.Context, arg coredb.UpdateCorporationEINBlobParams) (int64, error) {
-	q.einSwaps = append(q.einSwaps, arg)
-	if q.einErr != nil {
-		return 0, q.einErr
+func (q *rotationQuerier) UpdateOrganizationTaxIDBlob(_ context.Context, arg coredb.UpdateOrganizationTaxIDBlobParams) (int64, error) {
+	q.taxIDSwaps = append(q.taxIDSwaps, arg)
+	if q.taxIDErr != nil {
+		return 0, q.taxIDErr
 	}
-	return q.einRows, nil
+	return q.taxIDRows, nil
 }
 
 func (q *rotationQuerier) GetNaturalPersonByEntityID(_ context.Context, entityID int64) (coredb.GetNaturalPersonByEntityIDRow, error) {
@@ -143,12 +143,12 @@ func (q *rotationQuerier) GetNaturalPersonByEntityID(_ context.Context, entityID
 	return coredb.GetNaturalPersonByEntityIDRow{EntityID: entityID, Ssn: q.storedSSN}, nil
 }
 
-func (q *rotationQuerier) GetCorporationByEntityID(_ context.Context, entityID int64) (coredb.GetCorporationByEntityIDRow, error) {
+func (q *rotationQuerier) GetOrganizationByEntityID(_ context.Context, entityID int64) (coredb.Organization, error) {
 	q.reads++
 	if q.readErr != nil {
-		return coredb.GetCorporationByEntityIDRow{}, q.readErr
+		return coredb.Organization{}, q.readErr
 	}
-	return coredb.GetCorporationByEntityIDRow{EntityID: entityID, Ein: q.storedEIN}, nil
+	return coredb.Organization{EntityID: entityID, TaxID: q.storedTaxID}, nil
 }
 
 var _ coredb.Querier = (*rotationQuerier)(nil)
@@ -242,9 +242,9 @@ type rotationFixture struct {
 	cipher *fieldcrypto.Cipher
 	q      *rotationQuerier
 	sink   *rotationLogSink
-	// ssnBlob and einBlob are stored values written under version 1.
-	ssnBlob []byte
-	einBlob []byte
+	// ssnBlob and taxIDBlob are stored values written under version 1.
+	ssnBlob   []byte
+	taxIDBlob []byte
 }
 
 func newRotationFixture(t *testing.T, compromised bool, db txhelper.DB) *rotationFixture {
@@ -265,9 +265,9 @@ func newRotationFixture(t *testing.T, compromised bool, db txhelper.DB) *rotatio
 	v1 := newRotationTestCipher(t, fieldcrypto.KeyRecord{Version: 1, KeyBytes: key1})
 
 	f := &rotationFixture{
-		q:       &rotationQuerier{},
-		ssnBlob: rotationEncrypt(t, v1, rotationSSN),
-		einBlob: rotationEncrypt(t, v1, rotationEIN),
+		q:         &rotationQuerier{},
+		ssnBlob:   rotationEncrypt(t, v1, rotationSSN),
+		taxIDBlob: rotationEncrypt(t, v1, rotationTaxID),
 	}
 	f.cipher = newRotationTestCipher(t,
 		fieldcrypto.KeyRecord{Version: 1, KeyBytes: key1, RetiredAt: &retiredAt, CompromisedAt: compromisedAt},
@@ -535,43 +535,43 @@ func TestRotatingCipher_NilWriteHandle(t *testing.T) {
 	})
 }
 
-// The EIN column runs the identical core over its own descriptor.
-func TestRotatingCipher_DecryptEINRotatesCorporationsColumn(t *testing.T) {
+// The tax_id column runs the identical core over its own descriptor.
+func TestRotatingCipher_DecryptOrganizationTaxIDRotatesOrganizationsColumn(t *testing.T) {
 	f := newRotationFixture(t, false, newFakeDB())
-	f.q.einRows = 1
+	f.q.taxIDRows = 1
 
-	got, err := f.rc.DecryptEIN(context.Background(), rotationEntityID, f.einBlob)
+	got, err := f.rc.DecryptOrganizationTaxID(context.Background(), rotationEntityID, f.taxIDBlob)
 	if err != nil {
-		t.Fatalf("DecryptEIN: unexpected error: %v", err)
+		t.Fatalf("DecryptOrganizationTaxID: unexpected error: %v", err)
 	}
-	if got != rotationEIN {
-		t.Errorf("plaintext = %q, want %q", got, rotationEIN)
+	if got != rotationTaxID {
+		t.Errorf("plaintext = %q, want %q", got, rotationTaxID)
 	}
-	if len(f.q.einSwaps) != 1 {
-		t.Fatalf("expected exactly 1 compare-and-swap, got %d", len(f.q.einSwaps))
+	if len(f.q.taxIDSwaps) != 1 {
+		t.Fatalf("expected exactly 1 compare-and-swap, got %d", len(f.q.taxIDSwaps))
 	}
-	if string(f.q.einSwaps[0].OldEin) != string(f.einBlob) {
+	if string(f.q.taxIDSwaps[0].OldTaxID) != string(f.taxIDBlob) {
 		t.Error("swap guard is not the exact blob that was read")
 	}
-	if version, verr := fieldcrypto.BlobVersion(f.q.einSwaps[0].NewEin); verr != nil || version != 2 {
+	if version, verr := fieldcrypto.BlobVersion(f.q.taxIDSwaps[0].NewTaxID); verr != nil || version != 2 {
 		t.Errorf("replacement blob version = %d (err %v), want 2", version, verr)
 	}
-	requireRotationLog(t, f.sink, slog.LevelDebug, outcomePersisted, "corporations.ein")
+	requireRotationLog(t, f.sink, slog.LevelDebug, outcomePersisted, "organizations.tax_id")
 }
 
-// A compromised-key read of the EIN column whose compare-and-swap loses to a
+// A compromised-key read of the tax_id column whose compare-and-swap loses to a
 // blob still under the compromised version fails, naming its own column.
-func TestRotatingCipher_CompromisedKeyEINLostCASFailsRead(t *testing.T) {
+func TestRotatingCipher_CompromisedKeyTaxIDLostCASFailsRead(t *testing.T) {
 	f := newRotationFixture(t, true, newFakeDB())
-	f.q.einRows = 0
-	f.q.storedEIN = f.einBlob
+	f.q.taxIDRows = 0
+	f.q.storedTaxID = f.taxIDBlob
 
-	if _, err := f.rc.DecryptEIN(context.Background(), rotationEntityID, f.einBlob); err == nil {
+	if _, err := f.rc.DecryptOrganizationTaxID(context.Background(), rotationEntityID, f.taxIDBlob); err == nil {
 		t.Fatal("expected the read to fail")
-	} else if !strings.Contains(err.Error(), "corporations.ein") {
+	} else if !strings.Contains(err.Error(), "organizations.tax_id") {
 		t.Errorf("error does not name the column: %v", err)
 	}
-	requireRotationLog(t, f.sink, slog.LevelError, outcomeError, "corporations.ein")
+	requireRotationLog(t, f.sink, slog.LevelError, outcomeError, "organizations.tax_id")
 }
 
 // A blob already under the active key needs no write-back and emits no log

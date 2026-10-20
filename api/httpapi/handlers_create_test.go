@@ -91,8 +91,8 @@ func TestCreateNaturalPerson_422_ServiceError(t *testing.T) {
 
 func TestCreateCorporation_201(t *testing.T) {
 	entityUUID := uuid.New()
-	corpResult := coredb.CreateCorporationRow{LegalName: "Acme Corp"}
-	corpSvc := &fakeCorporationService{createCorp: corpResult, createUUID: entityUUID}
+	corpResult := coredb.Organization{LegalName: "Acme Corp"}
+	corpSvc := &fakeOrganizationService{createCorp: corpResult, createUUID: entityUUID}
 	d := buildTestDeps(nil, nil, corpSvc, nil)
 	router := NewRouter(d)
 
@@ -116,7 +116,7 @@ func TestCreateCorporation_201(t *testing.T) {
 }
 
 func TestCreateCorporation_400_BadJSON(t *testing.T) {
-	d := buildTestDeps(nil, nil, &fakeCorporationService{}, nil)
+	d := buildTestDeps(nil, nil, &fakeOrganizationService{}, nil)
 	router := NewRouter(d)
 
 	req := adminReq(http.MethodPost, "/entities/corporations", bytes.NewBufferString("{bad"))
@@ -129,7 +129,7 @@ func TestCreateCorporation_400_BadJSON(t *testing.T) {
 }
 
 func TestCreateCorporation_403_NonAdmin(t *testing.T) {
-	corpSvc := &fakeCorporationService{err: service.ErrForbidden}
+	corpSvc := &fakeOrganizationService{err: service.ErrForbidden}
 	d := buildTestDeps(nil, nil, corpSvc, nil)
 	router := NewRouter(d)
 

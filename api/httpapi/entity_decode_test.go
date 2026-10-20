@@ -41,7 +41,7 @@ func TestEntityHandlers_StatelessShape400(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			router := NewRouter(buildTestDeps(&fakeEntityService{}, &fakeNaturalPersonService{}, &fakeCorporationService{}, &fakeServiceAccountService{}))
+			router := NewRouter(buildTestDeps(&fakeEntityService{}, &fakeNaturalPersonService{}, &fakeOrganizationService{}, &fakeServiceAccountService{}))
 			var body *bytes.Buffer
 			if tc.body != "" || tc.method != http.MethodGet && tc.method != http.MethodDelete {
 				body = bytes.NewBufferString(tc.body)

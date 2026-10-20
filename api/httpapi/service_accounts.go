@@ -56,13 +56,13 @@ func (h *handlers) getServiceAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	profile, err := h.d.Services.ServiceAccount.GetByEntityUUID(r.Context(), h.d.Services.Querier(), entityUUID)
+	view, err := h.d.Services.ServiceAccount.GetByEntityUUID(r.Context(), h.d.Services.Querier(), entityUUID)
 	if err != nil {
 		apiresp.WriteError(w, r, err)
 		return
 	}
 
-	apiresp.WriteJSON(w, http.StatusOK, profileResponse(profile))
+	apiresp.WriteJSON(w, http.StatusOK, entityViewResponse(view))
 }
 
 // updateServiceAccountRequest is the body for PUT /entities/service-accounts/{uuid}.
@@ -107,11 +107,11 @@ func (h *handlers) updateServiceAccount(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	profile, err := h.d.Services.ServiceAccount.GetByEntityUUID(r.Context(), h.d.Services.Querier(), entityUUID)
+	view, err := h.d.Services.ServiceAccount.GetByEntityUUID(r.Context(), h.d.Services.Querier(), entityUUID)
 	if err != nil {
 		apiresp.WriteError(w, r, err)
 		return
 	}
 
-	apiresp.WriteJSON(w, http.StatusOK, profileResponse(profile))
+	apiresp.WriteJSON(w, http.StatusOK, entityViewResponse(view))
 }

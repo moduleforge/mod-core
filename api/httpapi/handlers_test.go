@@ -22,13 +22,13 @@ func withActor(r *http.Request, entityID int64) *http.Request {
 }
 
 // buildNaturalPersonProfile returns a Profile for testing GET responses.
-func buildNaturalPersonProfile(givenName, familyName string) service.Profile {
+func buildNaturalPersonProfile(givenName, familyName string) service.EntityView {
 	entityUUID := uuid.New()
 	np := &coredb.GetNaturalPersonByEntityIDRow{
 		GivenName:  pgtype.Text{String: givenName, Valid: true},
 		FamilyName: pgtype.Text{String: familyName, Valid: true},
 	}
-	return service.Profile{
+	return service.EntityView{
 		Entity:        coredb.GetEntityByUUIDRow{Uuid: entityUUID, FundamentalTypeSlug: "natural_person"},
 		Kind:          "natural_person",
 		NaturalPerson: np,

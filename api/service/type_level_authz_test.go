@@ -1,7 +1,7 @@
 package service
 
 // type_level_authz_test.go pins the type-level `create` authorization shape of
-// NaturalPersonService.Create, CorporationService.Create and
+// NaturalPersonService.Create, OrganizationService.Create and
 // ServiceAccountService.Create.
 //
 // Background (security): authz.Authorizer.Authorize's target is always an
@@ -107,19 +107,19 @@ func typeLevelPaths() []typeLevelPath {
 					cipher: testRotatingCipher(t), newQuerier: mockQuerierFactory(q),
 					entityResolver: testEntityResolver(), typeResolver: testTypeResolver(q),
 				}
-				_, _, err := svc.Create(context.Background(), q, CreateNaturalPersonInput{GivenName: "Ada", FamilyName: "Lovelace"})
+				_, _, err := svc.Create(authedCtx(), q, CreateNaturalPersonInput{GivenName: "Ada", FamilyName: "Lovelace"})
 				return err
 			},
 		},
 		{
-			name: "corporation", slug: "corporation",
+			name: "organization", slug: "organization",
 			create: func(t *testing.T, q *mockQuerier, az authz.Authorizer) error {
-				svc := &CorporationService{
+				svc := &OrganizationService{
 					db: newFakeDB(), az: az, obs: observer.NewObserverGroup(),
 					cipher: testRotatingCipher(t), newQuerier: mockQuerierFactory(q),
 					entityResolver: testEntityResolver(), typeResolver: testTypeResolver(q),
 				}
-				_, _, err := svc.Create(context.Background(), q, CreateCorporationInput{LegalName: "Acme Corp"})
+				_, _, err := svc.Create(authedCtx(), q, CreateOrganizationInput{LegalName: "Acme Corp"})
 				return err
 			},
 		},
@@ -131,7 +131,7 @@ func typeLevelPaths() []typeLevelPath {
 					newQuerier:     mockQuerierFactory(q),
 					entityResolver: testEntityResolver(), typeResolver: testTypeResolver(q),
 				}
-				_, _, err := svc.Create(context.Background(), q, CreateServiceAccountInput{Label: "svc-1"})
+				_, _, err := svc.Create(authedCtx(), q, CreateServiceAccountInput{Label: "svc-1"})
 				return err
 			},
 		},

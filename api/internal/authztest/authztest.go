@@ -106,7 +106,7 @@ ON CONFLICT (slug) DO NOTHING`
 }
 
 // SeedEntity inserts a bare entity of the given concrete type slug (no subtype
-// rows) and returns its id. Used for group entities, which need only an
+// rows, NULL owner and creator) and returns its id. Used for group entities, which need only an
 // entities row.
 func SeedEntity(ctx context.Context, pool *pgxpool.Pool, typeSlug string) (int64, error) {
 	q := coredb.New(pool)
@@ -114,7 +114,7 @@ func SeedEntity(ctx context.Context, pool *pgxpool.Pool, typeSlug string) (int64
 	if err != nil {
 		return 0, fmt.Errorf("resolve type %q: %w", typeSlug, err)
 	}
-	ent, err := q.CreateEntity(ctx, typ.ID)
+	ent, err := q.CreateEntity(ctx, coredb.CreateEntityParams{FundamentalTypeID: typ.ID})
 	if err != nil {
 		return 0, fmt.Errorf("create %s entity: %w", typeSlug, err)
 	}
@@ -122,8 +122,8 @@ func SeedEntity(ctx context.Context, pool *pgxpool.Pool, typeSlug string) (int64
 }
 
 // SeedNaturalPerson inserts entity -> legal_entity -> natural_person through
-// mod-core's own queries and returns the entity id. The entities_owner_self_default
-// trigger makes the new person own itself.
+// mod-core's own queries and returns the entity id. The person has a NULL
+// owner and no creator: it is seed data, not created by an acting profile.
 func SeedNaturalPerson(ctx context.Context, pool *pgxpool.Pool, given, family string) (int64, error) {
 	q := coredb.New(pool)
 	id, err := SeedEntity(ctx, pool, "natural_person")

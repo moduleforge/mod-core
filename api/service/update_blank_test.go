@@ -1,7 +1,6 @@
 package service
 
 import (
-	"context"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -34,7 +33,7 @@ func TestServiceAccountService_UpdateByEntityUUID_BlankLabelAfterAuthorization(t
 	for _, blank := range []string{"", "   ", "\t\n"} {
 		q := newMockQuerier()
 		svc := newSAService(q)
-		sa, entityUUID, err := svc.Create(context.Background(), q, CreateServiceAccountInput{Label: "keep"})
+		sa, entityUUID, err := svc.Create(authedCtx(), q, CreateServiceAccountInput{Label: "keep"})
 		if err != nil {
 			t.Fatalf("setup Create: %v", err)
 		}
@@ -50,7 +49,7 @@ func TestServiceAccountService_UpdateByEntityUUID_BlankLabelAfterAuthorization(t
 	// never the blank-label error.
 	q := newMockQuerier()
 	authzErr := errors.New("denied")
-	_, entityUUID, _ := newSAService(q).Create(context.Background(), q, CreateServiceAccountInput{Label: "x"})
+	_, entityUUID, _ := newSAService(q).Create(authedCtx(), q, CreateServiceAccountInput{Label: "x"})
 	denied := newSAService(q)
 	denied.az = denyAllAuthz{err: authzErr}
 	err := denied.UpdateByEntityUUID(authedCtx(), q, entityUUID, UpdateServiceAccountInput{Label: strp(" ")})
@@ -62,7 +61,7 @@ func TestServiceAccountService_UpdateByEntityUUID_BlankLabelAfterAuthorization(t
 func TestServiceAccountService_UpdateByEntityUUID_StoresTrimmedLabel(t *testing.T) {
 	q := newMockQuerier()
 	svc := newSAService(q)
-	sa, entityUUID, err := svc.Create(context.Background(), q, CreateServiceAccountInput{Label: "old"})
+	sa, entityUUID, err := svc.Create(authedCtx(), q, CreateServiceAccountInput{Label: "old"})
 	if err != nil {
 		t.Fatalf("setup Create: %v", err)
 	}
@@ -78,7 +77,7 @@ func TestServiceAccountService_UpdateByEntityUUID_StoresTrimmedLabel(t *testing.
 func TestServiceAccountService_UpdateByEntityUUID_MissingRowIsNotFound(t *testing.T) {
 	q := newMockQuerier()
 	svc := newSAService(q)
-	sa, entityUUID, err := svc.Create(context.Background(), q, CreateServiceAccountInput{Label: "x"})
+	sa, entityUUID, err := svc.Create(authedCtx(), q, CreateServiceAccountInput{Label: "x"})
 	if err != nil {
 		t.Fatalf("setup Create: %v", err)
 	}
@@ -99,7 +98,7 @@ func TestServiceAccountService_UpdateByEntityUUID_DispatchesObserversInTransacti
 	svc.db = &fakeDB{tx: tx}
 	svc.obs = observer.NewObserverGroup(rec)
 
-	sa, entityUUID, err := svc.Create(context.Background(), q, CreateServiceAccountInput{Label: "old"})
+	sa, entityUUID, err := svc.Create(authedCtx(), q, CreateServiceAccountInput{Label: "old"})
 	if err != nil {
 		t.Fatalf("setup Create: %v", err)
 	}
@@ -137,7 +136,7 @@ func TestServiceAccountService_UpdateByEntityUUID_ObserverErrorRollsBack(t *test
 	svc := newSAService(q)
 	svc.db = &fakeDB{tx: tx}
 	svc.obs = observer.NewObserverGroup(rec)
-	_, entityUUID, err := svc.Create(context.Background(), q, CreateServiceAccountInput{Label: "old"})
+	_, entityUUID, err := svc.Create(authedCtx(), q, CreateServiceAccountInput{Label: "old"})
 	if err != nil {
 		t.Fatalf("setup Create: %v", err)
 	}
@@ -157,7 +156,7 @@ func TestServiceAccountService_UpdateByEntityUUID_ObserverErrorRollsBack(t *test
 	}
 }
 
-// --- natural person / corporation ---
+// --- natural person / organization ---
 
 func TestNaturalPersonService_Update_BlankNameAfterAuthorization(t *testing.T) {
 	cases := []struct {
@@ -200,14 +199,14 @@ func TestNaturalPersonService_Update_AbsentNamesAreNoOps(t *testing.T) {
 	}
 }
 
-func TestCorporationService_Update_BlankLegalNameAfterAuthorization(t *testing.T) {
+func TestOrganizationService_Update_BlankLegalNameAfterAuthorization(t *testing.T) {
 	for _, blank := range []string{"", "  ", "\n"} {
 		q := newMockQuerier()
 		svc := newCorpService(t, q)
-		entityUUID := q.seedCorporation("Acme", nil)
-		in := UpdateCorporationInput{LegalName: strp(blank)}
+		entityUUID := q.seedOrganization("Acme", nil)
+		in := UpdateOrganizationInput{LegalName: strp(blank)}
 
-		requireInvalidInputCode(t, svc.UpdateByEntityUUID(authedCtx(), q, entityUUID, in), "corporations.legal_name_required")
+		requireInvalidInputCode(t, svc.UpdateByEntityUUID(authedCtx(), q, entityUUID, in), "organizations.legal_name_required")
 
 		authzErr := errors.New("denied")
 		svc.az = denyAllAuthz{err: authzErr}
@@ -217,12 +216,12 @@ func TestCorporationService_Update_BlankLegalNameAfterAuthorization(t *testing.T
 	}
 }
 
-func TestCorporationService_Update_AbsentLegalNameIsNoOp(t *testing.T) {
+func TestOrganizationService_Update_AbsentLegalNameIsNoOp(t *testing.T) {
 	q := newMockQuerier()
 	svc := newCorpService(t, q)
-	entityUUID := q.seedCorporation("Acme", nil)
+	entityUUID := q.seedOrganization("Acme", nil)
 
-	if err := svc.UpdateByEntityUUID(authedCtx(), q, entityUUID, UpdateCorporationInput{Jurisdiction: strp("DE")}); err != nil {
+	if err := svc.UpdateByEntityUUID(authedCtx(), q, entityUUID, UpdateOrganizationInput{Jurisdiction: strp("DE")}); err != nil {
 		t.Fatalf("absent legal_name: %v", err)
 	}
 }

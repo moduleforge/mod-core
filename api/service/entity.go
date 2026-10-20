@@ -11,7 +11,6 @@ import (
 	"github.com/moduleforge/core-api/authz"
 	"github.com/moduleforge/core-api/entity"
 	"github.com/moduleforge/core-api/observer"
-	"github.com/moduleforge/core-api/opctx"
 	"github.com/moduleforge/core-api/txhelper"
 	coredb "github.com/moduleforge/core-model/db"
 )
@@ -20,9 +19,8 @@ import (
 type EntityServicer interface {
 	GetByUUID(ctx context.Context, q coredb.Querier, id uuid.UUID) (coredb.GetEntityByUUIDRow, error)
 	GetByID(ctx context.Context, q coredb.Querier, id int64) (coredb.GetEntityByIDRow, error)
-	GetSelf(ctx context.Context, q coredb.Querier) (Profile, error)
 	Archive(ctx context.Context, q coredb.Querier, entityUUID uuid.UUID) error
-	ResolveProfile(ctx context.Context, q coredb.Querier, entityUUID uuid.UUID) (Profile, error)
+	ResolveView(ctx context.Context, q coredb.Querier, entityUUID uuid.UUID) (EntityView, error)
 }
 
 // EntityService implements entity-level operations with authorization,
@@ -82,40 +80,22 @@ func (s *EntityService) GetByID(ctx context.Context, q coredb.Querier, id int64)
 	return e, nil
 }
 
-// GetSelf returns the Profile for the authenticated caller's entity.
-// The actor entity ID is read from ctx via opctx.ProfileID; returns
-// ErrForbidden if the ctx carries no AuthContext (unauthenticated request).
-func (s *EntityService) GetSelf(ctx context.Context, q coredb.Querier) (Profile, error) {
-	eid, ok := opctx.ProfileID(ctx)
-	if !ok {
-		return Profile{}, ErrForbidden
-	}
-	if err := s.az.Authorize(ctx, "read", &eid); err != nil {
-		return Profile{}, err
-	}
-	profile, err := ResolveProfileByEntityID(ctx, q, eid)
-	if err != nil {
-		return Profile{}, fmt.Errorf("entity.GetSelf: %w", err)
-	}
-	return profile, nil
-}
-
-// ResolveProfile loads an entity by UUID then resolves its sub-type profile.
+// ResolveView loads an entity by UUID then resolves its composite EntityView.
 // Returns ErrForbidden (masked 404) if the entity does not exist.
-func (s *EntityService) ResolveProfile(ctx context.Context, q coredb.Querier, entityUUID uuid.UUID) (Profile, error) {
+func (s *EntityService) ResolveView(ctx context.Context, q coredb.Querier, entityUUID uuid.UUID) (EntityView, error) {
 	// Resolve UUID → internal ID; default policy masks missing as 403.
 	id, err := s.entityResolver.Resolve(ctx, q, entityUUID, "entity")
 	if err != nil {
-		return Profile{}, err
+		return EntityView{}, err
 	}
 	if err := s.az.Authorize(ctx, "read", &id); err != nil {
-		return Profile{}, err
+		return EntityView{}, err
 	}
-	profile, err := ResolveProfileByEntityID(ctx, q, id)
+	view, err := ResolveEntityView(ctx, q, id)
 	if err != nil {
-		return Profile{}, err
+		return EntityView{}, err
 	}
-	return profile, nil
+	return view, nil
 }
 
 // Archive soft-deletes an entity. Requires admin authorization.

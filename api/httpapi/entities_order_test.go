@@ -114,22 +114,22 @@ func newEntityOrderFixture() *entityOrderFixture {
 	q := &stubQuerier{
 		entitiesByUUID: map[uuid.UUID]coredb.GetEntityByUUIDRow{
 			f.npUUID:   {ID: 11, Uuid: f.npUUID, FundamentalTypeSlug: "natural_person"},
-			f.corpUUID: {ID: 12, Uuid: f.corpUUID, FundamentalTypeSlug: "corporation"},
+			f.corpUUID: {ID: 12, Uuid: f.corpUUID, FundamentalTypeSlug: "organization"},
 			f.saUUID:   {ID: 13, Uuid: f.saUUID, FundamentalTypeSlug: "service_account"},
 		},
 		entitiesByID: map[int64]coredb.GetEntityByIDRow{
 			11: {ID: 11, Uuid: f.npUUID, FundamentalTypeSlug: "natural_person"},
-			12: {ID: 12, Uuid: f.corpUUID, FundamentalTypeSlug: "corporation"},
+			12: {ID: 12, Uuid: f.corpUUID, FundamentalTypeSlug: "organization"},
 			13: {ID: 13, Uuid: f.saUUID, FundamentalTypeSlug: "service_account"},
 		},
 		naturalPersonsByEntityID: map[int64]coredb.GetNaturalPersonByEntityIDRow{
 			11: {ID: 11, EntityID: 11, GivenName: pgtype.Text{String: "Ada", Valid: true}, FamilyName: pgtype.Text{String: "Lovelace", Valid: true}},
 		},
-		corporationsByEntityID: map[int64]coredb.GetCorporationByEntityIDRow{
-			12: {ID: 12, EntityID: 12, LegalName: "Acme Corp"},
+		corporationsByEntityID: map[int64]coredb.Organization{
+			12: {EntityID: 12, LegalName: "Acme Corp"},
 		},
 		serviceAccountsByEntityID: map[int64]coredb.ServiceAccount{
-			13: {ID: 13, EntityID: 13, Label: "ci-bot"},
+			13: {EntityID: 13, Label: "ci-bot"},
 		},
 	}
 	// The natural-person profile read decrypts the (empty) SSN blob, so the
@@ -138,7 +138,7 @@ func newEntityOrderFixture() *entityOrderFixture {
 	if err != nil {
 		panic(err)
 	}
-	typeResolver := types.NewFromMap(map[string]int64{"natural_person": 101, "corporation": 102, "service_account": 103})
+	typeResolver := types.NewFromMap(map[string]int64{"natural_person": 101, "organization": 102, "service_account": 103})
 	svcs := service.New(q, f.db, f.az, observer.NewObserverGroup(), cipher, entity.NewResolver(), typeResolver)
 	dsp := service.NewDisplayService(service.NewDisplayRegistry(q), f.az, entity.NewResolver())
 	f.router = NewRouter(NewDepsWithDisplay(svcs, noopLogger(), dsp))
@@ -294,7 +294,7 @@ func TestEntityCreateRoutes_BlankNameIsStatelessBadRequest(t *testing.T) {
 	cases := []struct{ name, path, blank, valid, code string }{
 		{"natural person given_name", "/entities/natural-persons", `{"given_name":"  ","family_name":"Lovelace"}`, `{"given_name":"Ada","family_name":"Lovelace"}`, "natural_persons.given_name_required"},
 		{"natural person family_name", "/entities/natural-persons", `{"given_name":"Ada","family_name":""}`, `{"given_name":"Ada","family_name":"Lovelace"}`, "natural_persons.family_name_required"},
-		{"corporation legal_name", "/entities/corporations", `{"legal_name":" "}`, `{"legal_name":"Acme"}`, "corporations.legal_name_required"},
+		{"corporation legal_name", "/entities/corporations", `{"legal_name":" "}`, `{"legal_name":"Acme"}`, "organizations.legal_name_required"},
 		{"service account label", "/entities/service-accounts", `{"label":""}`, `{"label":"bot"}`, "service_accounts.label_required"},
 	}
 	do := func(path, body string, actor int64) *httptest.ResponseRecorder {
@@ -344,7 +344,7 @@ func TestEntityUpdateRoutes_BlankNameIsStatelessBadRequest(t *testing.T) {
 	cases := []struct{ name, path, blank, valid, code string }{
 		{"natural person given_name", "/entities/natural-persons/" + f.npUUID.String(), `{"given_name":"  "}`, `{"given_name":"Ada"}`, "natural_persons.given_name_required"},
 		{"natural person family_name", "/entities/natural-persons/" + f.npUUID.String(), `{"family_name":""}`, `{"family_name":"Lovelace"}`, "natural_persons.family_name_required"},
-		{"corporation legal_name", "/entities/corporations/" + f.corpUUID.String(), `{"legal_name":" "}`, `{"legal_name":"Acme"}`, "corporations.legal_name_required"},
+		{"corporation legal_name", "/entities/corporations/" + f.corpUUID.String(), `{"legal_name":" "}`, `{"legal_name":"Acme"}`, "organizations.legal_name_required"},
 		{"service account label", "/entities/service-accounts/" + f.saUUID.String(), `{"label":"\t"}`, `{"label":"bot"}`, "service_accounts.label_required"},
 	}
 	do := func(path, body string, actor int64) *httptest.ResponseRecorder {

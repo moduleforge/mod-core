@@ -10,6 +10,10 @@ import (
 	"github.com/moduleforge/core-api/service"
 )
 
+// TODO(organization-service-and-http): rename this file, the /corporations
+// routes, the request types and the "ein" field to their organization forms,
+// and add legal_form and registration_number.
+
 // createCorporationRequest is the body for POST /entities/corporations.
 type createCorporationRequest struct {
 	LegalName    string `json:"legal_name"`
@@ -29,20 +33,20 @@ func (h *handlers) createCorporation(w http.ResponseWriter, r *http.Request) {
 	if strings.TrimSpace(req.LegalName) == "" {
 		apiresp.WriteError(w, r, apiresp.InvalidInput(apiresp.FieldError{
 			Field:   "legal_name",
-			Code:    "corporations.legal_name_required",
+			Code:    "organizations.legal_name_required",
 			Message: "legal_name is required",
 		}))
 		return
 	}
 
-	in := service.CreateCorporationInput{
+	in := service.CreateOrganizationInput{
 		LegalName:    req.LegalName,
 		Jurisdiction: req.Jurisdiction,
-		EIN:          req.EIN,
+		TaxID:        req.EIN,
 	}
 
 	// The service manages its own transaction internally via txhelper.Run.
-	corp, entityUUID, err := h.d.Services.Corporation.Create(r.Context(), h.d.Services.Querier(), in)
+	org, entityUUID, err := h.d.Services.Organization.Create(r.Context(), h.d.Services.Querier(), in)
 	if err != nil {
 		apiresp.WriteError(w, r, err)
 		return
@@ -50,9 +54,9 @@ func (h *handlers) createCorporation(w http.ResponseWriter, r *http.Request) {
 
 	resp := map[string]any{
 		"uuid":         entityUUID.String(),
-		"kind":         "corporation",
-		"legal_name":   corp.LegalName,
-		"jurisdiction": corp.Jurisdiction.String,
+		"kind":         "organization",
+		"legal_name":   org.LegalName,
+		"jurisdiction": org.Jurisdiction.String,
 	}
 	// Admin callers always see the tax_id they just wrote, if one was supplied.
 	if req.EIN != "" {
@@ -70,13 +74,13 @@ func (h *handlers) getCorporation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	profile, err := h.d.Services.Corporation.GetByEntityUUID(r.Context(), h.d.Services.Querier(), entityUUID)
+	view, err := h.d.Services.Organization.GetByEntityUUID(r.Context(), h.d.Services.Querier(), entityUUID)
 	if err != nil {
 		apiresp.WriteError(w, r, err)
 		return
 	}
 
-	apiresp.WriteJSON(w, http.StatusOK, profileResponse(profile))
+	apiresp.WriteJSON(w, http.StatusOK, entityViewResponse(view))
 }
 
 // updateCorporationRequest is the body for PUT /entities/corporations/{uuid}.
@@ -107,19 +111,19 @@ func (h *handlers) updateCorporation(w http.ResponseWriter, r *http.Request) {
 	if req.LegalName != nil && strings.TrimSpace(*req.LegalName) == "" {
 		apiresp.WriteError(w, r, apiresp.InvalidInput(apiresp.FieldError{
 			Field:   "legal_name",
-			Code:    "corporations.legal_name_required",
+			Code:    "organizations.legal_name_required",
 			Message: "legal_name is required",
 		}))
 		return
 	}
 
-	in := service.UpdateCorporationInput{
+	in := service.UpdateOrganizationInput{
 		LegalName:    req.LegalName,
 		Jurisdiction: req.Jurisdiction,
-		EIN:          req.EIN,
+		TaxID:        req.EIN,
 	}
 
-	if err := h.d.Services.Corporation.UpdateByEntityUUID(
+	if err := h.d.Services.Organization.UpdateByEntityUUID(
 		r.Context(),
 		h.d.Services.Querier(),
 		entityUUID,
@@ -129,11 +133,11 @@ func (h *handlers) updateCorporation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	profile, err := h.d.Services.Corporation.GetByEntityUUID(r.Context(), h.d.Services.Querier(), entityUUID)
+	view, err := h.d.Services.Organization.GetByEntityUUID(r.Context(), h.d.Services.Querier(), entityUUID)
 	if err != nil {
 		apiresp.WriteError(w, r, err)
 		return
 	}
 
-	apiresp.WriteJSON(w, http.StatusOK, profileResponse(profile))
+	apiresp.WriteJSON(w, http.StatusOK, entityViewResponse(view))
 }

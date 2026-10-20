@@ -102,11 +102,11 @@ func TestEntityService_GetByUUID_NotFound(t *testing.T) {
 	}
 }
 
-func TestEntityService_ResolveProfile_NotFound(t *testing.T) {
+func TestEntityService_ResolveView_NotFound(t *testing.T) {
 	q := newMockQuerier()
 	svc := newEntityService(q)
 
-	_, err := svc.ResolveProfile(context.Background(), q, randomUUID(t))
+	_, err := svc.ResolveView(context.Background(), q, randomUUID(t))
 	if !errors.Is(err, ErrForbidden) {
 		t.Errorf("expected ErrForbidden for missing UUID, got %v", err)
 	}
@@ -171,38 +171,21 @@ func TestEntityService_GetByID_Found(t *testing.T) {
 	}
 }
 
-func TestEntityService_GetSelf(t *testing.T) {
-	q := newMockQuerier()
-	svc := newEntityService(q)
-
-	entityUUID := q.seedNaturalPerson("Carol", "White")
-	entity, _ := q.GetEntityByUUID(context.Background(), entityUUID)
-
-	ctx := opctx.WithAuthContext(context.Background(), opctx.AuthContext{PrincipalID: entity.ID, ProfileID: entity.ID})
-	profile, err := svc.GetSelf(ctx, q)
-	if err != nil {
-		t.Fatalf("GetSelf: unexpected error: %v", err)
-	}
-	if profile.Kind != "natural_person" {
-		t.Errorf("kind: got %q, want natural_person", profile.Kind)
-	}
-}
-
-func TestEntityService_ResolveProfile(t *testing.T) {
+func TestEntityService_ResolveView(t *testing.T) {
 	q := newMockQuerier()
 	svc := newEntityService(q)
 
 	entityUUID := q.seedNaturalPerson("Dan", "Brown")
 
-	profile, err := svc.ResolveProfile(context.Background(), q, entityUUID)
+	view, err := svc.ResolveView(context.Background(), q, entityUUID)
 	if err != nil {
-		t.Fatalf("ResolveProfile: unexpected error: %v", err)
+		t.Fatalf("ResolveView: unexpected error: %v", err)
 	}
-	if profile.Entity.Uuid != entityUUID {
+	if view.Entity.Uuid != entityUUID {
 		t.Errorf("entity UUID mismatch")
 	}
-	if profile.Kind != "natural_person" {
-		t.Errorf("kind: got %q, want natural_person", profile.Kind)
+	if view.Kind != "natural_person" {
+		t.Errorf("kind: got %q, want natural_person", view.Kind)
 	}
 }
 

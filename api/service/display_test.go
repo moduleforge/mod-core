@@ -23,9 +23,9 @@ func newDisplayService(q *mockQuerier) *DisplayService {
 }
 
 // seedServiceAccount inserts a fully formed entity + service_account into q
-// and returns the entity UUID. mock_test.go's seedNaturalPerson/seedCorporation
+// and returns the entity UUID. mock_test.go's seedNaturalPerson/seedOrganization
 // have no service_account counterpart; this mirrors the inline construction
-// TestResolveProfileByEntityID_ServiceAccount already uses in profile_test.go,
+// TestResolveEntityView_ServiceAccount already uses in entity_view_test.go,
 // but also indexes q.entities by UUID so a resolver lookup can find it.
 func seedServiceAccount(q *mockQuerier, label string) uuid.UUID {
 	entityID := q.nextSeq()
@@ -43,7 +43,6 @@ func seedServiceAccount(q *mockQuerier, label string) uuid.UUID {
 	q.entities[entityUUID] = row
 	q.entitiesByID[entityID] = row
 	q.serviceAccts[entityID] = coredb.ServiceAccount{
-		ID:       q.nextSeq(),
 		EntityID: entityID,
 		Label:    label,
 	}
@@ -86,10 +85,10 @@ func TestDisplayService_RenderField_NaturalPerson(t *testing.T) {
 	}
 }
 
-func TestDisplayService_RenderField_Corporation(t *testing.T) {
+func TestDisplayService_RenderField_Organization(t *testing.T) {
 	q := newMockQuerier()
 	svc := newDisplayService(q)
-	entityUUID := q.seedCorporation("Acme Corp", nil)
+	entityUUID := q.seedOrganization("Acme Corp", nil)
 
 	value, available, err := svc.RenderField(context.Background(), q, entityUUID, display.FieldName)
 	if err != nil {

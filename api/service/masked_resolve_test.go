@@ -35,13 +35,13 @@ type maskedCase struct {
 func maskedCases() []maskedCase {
 	return []maskedCase{
 		{
-			name: "Corporation.UpdateByEntityUUID",
-			seed: func(q *mockQuerier) uuid.UUID { return q.seedCorporation("Acme", nil) },
+			name: "Organization.UpdateByEntityUUID",
+			seed: func(q *mockQuerier) uuid.UUID { return q.seedOrganization("Acme", nil) },
 			call: func(t *testing.T, q *mockQuerier, az ownerOnlyAuthz, u uuid.UUID) error {
 				svc := newCorpService(t, q)
 				svc.az = az
 				ln := "Acme 2"
-				return svc.UpdateByEntityUUID(authedCtx(), q, u, UpdateCorporationInput{LegalName: &ln})
+				return svc.UpdateByEntityUUID(authedCtx(), q, u, UpdateOrganizationInput{LegalName: &ln})
 			},
 		},
 		{
@@ -58,7 +58,7 @@ func maskedCases() []maskedCase {
 			name: "ServiceAccount.UpdateByEntityUUID (nil label)",
 			seed: func(q *mockQuerier) uuid.UUID {
 				svc := newSAService(q)
-				_, u, err := svc.Create(context.Background(), q, CreateServiceAccountInput{Label: "svc"})
+				_, u, err := svc.Create(authedCtx(), q, CreateServiceAccountInput{Label: "svc"})
 				if err != nil {
 					panic(err)
 				}

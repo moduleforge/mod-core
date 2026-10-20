@@ -88,7 +88,7 @@ func inTypeSubtree(t *testing.T, ctx context.Context, entity int64, slug string)
 
 func TestGrantVerification_TypeGrantListSingleRowSymmetry(t *testing.T) {
 	ctx := context.Background()
-	corpType := typeEntityID(t, ctx, "corporation")
+	corpType := typeEntityID(t, ctx, "organization")
 	leType := typeEntityID(t, ctx, "legal_entity")
 	npType := typeEntityID(t, ctx, "natural_person")
 	sentinel := typeEntityID(t, ctx, "type")
@@ -118,15 +118,15 @@ func TestGrantVerification_TypeGrantListSingleRowSymmetry(t *testing.T) {
 		}},
 		{"natural_person with no grants (control)", func(t *testing.T, actor int64) {}},
 	}
-	slugs := []string{"corporation", "natural_person", "legal_entity", "type"}
+	slugs := []string{"organization", "natural_person", "legal_entity", "type"}
 
 	for _, fx := range fixtures {
 		t.Run(fx.name, func(t *testing.T) {
 			actor := seedNaturalPerson(t, ctx)
 			otherNP := seedNaturalPerson(t, ctx)
-			corpBefore := seedCorporation(t, ctx, "Sym Corp Before")
+			corpBefore := seedOrganization(t, ctx, "Sym Corp Before")
 			fx.grant(t, actor)
-			corpAfter := seedCorporation(t, ctx, "Sym Corp After")
+			corpAfter := seedOrganization(t, ctx, "Sym Corp After")
 
 			candidates := []struct {
 				name string

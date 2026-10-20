@@ -12,15 +12,15 @@ import (
 )
 
 // RegisterBuiltins wires the default display renderers for the three core
-// concrete types (natural_person, corporation, service_account) and the type
+// concrete types (natural_person, organization, service_account) and the type
 // entity sentinel (types.SentinelSlug) into reg.
 // Call this once at service startup after constructing the registry.
 //
 // Renderer behaviour:
 //   - natural_person name: given_name + " " + family_name, trimmed.
 //   - natural_person description: "" (v1 placeholder).
-//   - corporation name: legal_name.
-//   - corporation description: jurisdiction if present, else "".
+//   - organization name: legal_name.
+//   - organization description: jurisdiction if present, else "".
 //   - service_account name: label.
 //   - service_account description: "".
 //   - type name: the represented type's name.
@@ -44,33 +44,33 @@ func RegisterBuiltins(reg *display.Registry, q coredb.Querier) {
 		return "", nil
 	})
 
-	reg.Register("corporation", display.FieldName, func(ctx context.Context, tx pgx.Tx, entityID int64) (string, error) {
+	reg.Register("organization", display.FieldName, func(ctx context.Context, tx pgx.Tx, entityID int64) (string, error) {
 		var querier coredb.Querier
 		if tx != nil {
 			querier = coredb.New(tx)
 		} else {
 			querier = q
 		}
-		corp, err := querier.GetCorporationByEntityID(ctx, entityID)
+		org, err := querier.GetOrganizationByEntityID(ctx, entityID)
 		if err != nil {
 			return "", err
 		}
-		return corp.LegalName, nil
+		return org.LegalName, nil
 	})
 
-	reg.Register("corporation", display.FieldDescription, func(ctx context.Context, tx pgx.Tx, entityID int64) (string, error) {
+	reg.Register("organization", display.FieldDescription, func(ctx context.Context, tx pgx.Tx, entityID int64) (string, error) {
 		var querier coredb.Querier
 		if tx != nil {
 			querier = coredb.New(tx)
 		} else {
 			querier = q
 		}
-		corp, err := querier.GetCorporationByEntityID(ctx, entityID)
+		org, err := querier.GetOrganizationByEntityID(ctx, entityID)
 		if err != nil {
 			return "", err
 		}
-		if corp.Jurisdiction.Valid {
-			return corp.Jurisdiction.String, nil
+		if org.Jurisdiction.Valid {
+			return org.Jurisdiction.String, nil
 		}
 		return "", nil
 	})

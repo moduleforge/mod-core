@@ -225,7 +225,7 @@ func TestSeededTypesHaveDistinctSentinelEntities(t *testing.T) {
 	rows, err := pool.Query(ctx, `
 SELECT t.slug, t.entity_id, e.fundamental_type_id
 FROM types t LEFT JOIN entities e ON e.id = t.entity_id
-WHERE t.slug IN ('entity','legal_entity','natural_person','corporation','service_account','type','app')`)
+WHERE t.slug IN ('entity','legal_entity','natural_person','organization','service_account','type','app')`)
 	if err != nil {
 		t.Fatalf("query: %v", err)
 	}
@@ -283,7 +283,7 @@ SELECT e.fundamental_type_id FROM types t JOIN entities e ON e.id = t.entity_id 
 }
 
 func TestSeedTypeIDsUnchanged(t *testing.T) {
-	want := map[string]int64{"entity": 1, "legal_entity": 2, "natural_person": 3, "corporation": 4, "service_account": 5}
+	want := map[string]int64{"entity": 1, "legal_entity": 2, "natural_person": 3, "organization": 4, "service_account": 5}
 	for slug, id := range want {
 		if got := queryInt(t, `SELECT id FROM types WHERE slug = $1`, slug); got != id {
 			t.Errorf("types.id for %q = %d, want %d", slug, got, id)
@@ -697,7 +697,7 @@ func TestConcreteTypeAndAncestryResistTempTableShadow(t *testing.T) {
 	if err := tx.QueryRow(ctx, `SELECT id FROM public.types WHERE slug = 'app'`).Scan(&appID); err != nil {
 		t.Fatalf("lookup app type: %v", err)
 	}
-	if err := tx.QueryRow(ctx, `SELECT id FROM public.types WHERE slug = 'corporation'`).Scan(&corpID); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT id FROM public.types WHERE slug = 'organization'`).Scan(&corpID); err != nil {
 		t.Fatalf("lookup corporation type: %v", err)
 	}
 	var deprecatedID int64

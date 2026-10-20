@@ -22,7 +22,7 @@ import (
 
 // installedSlugs mirrors the slugs TestMain passes to setup.ApplyFuncs.
 var installedSlugs = []string{
-	"natural_person", "corporation", "service_account",
+	"natural_person", "organization", "service_account",
 	"legal_entity", "authz_actor_group", "authz_target_group", "type",
 }
 

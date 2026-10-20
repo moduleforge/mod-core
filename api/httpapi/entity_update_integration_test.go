@@ -133,7 +133,7 @@ func TestEntityUpdateRoutes_Integration_UntrimmedValuesStoredTrimmed(t *testing.
 		name, path, valid, blank, want string
 	}{
 		{"natural person", "/entities/natural-persons/" + npUUID, `{"given_name":"  Grace  "}`, `{"family_name":"   "}`, `"Grace"`},
-		{"corporation", "/entities/corporations/" + corpUUID, `{"legal_name":"  Acme Corp  "}`, `{"legal_name":" "}`, `"Acme Corp"`},
+		{"organization", "/entities/corporations/" + corpUUID, `{"legal_name":"  Acme Corp  "}`, `{"legal_name":" "}`, `"Acme Corp"`},
 		{"service account", "/entities/service-accounts/" + saUUID, `{"label":"  new  "}`, `{"label":"\t"}`, `"new"`},
 	}
 	for _, c := range cases {

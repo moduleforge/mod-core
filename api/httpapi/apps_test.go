@@ -83,6 +83,8 @@ func newFakeAppsDB() *fakeAppsDB {
 // CreateEntity, InsertApp, GetAppByUUID, ListApps, UpdateApp, ArchiveEntity).
 // All other methods are no-ops; AppsHandler never calls them.
 type appsFakeQuerier struct {
+	coredb.Querier
+
 	nextID   int64
 	entities map[int64]coredb.Entity
 	apps     map[int64]coredb.GetAppByUUIDRow // keyed by id (== entity id)
@@ -133,15 +135,20 @@ func (q *appsFakeQuerier) GetTypeBySlug(_ context.Context, slug string) (coredb.
 	return coredb.Type{ID: 99, Slug: slug, Concrete: true, Name: slug}, nil
 }
 
-func (q *appsFakeQuerier) CreateEntity(_ context.Context, fundamentalTypeID int64) (coredb.Entity, error) {
+func (q *appsFakeQuerier) CreateEntity(_ context.Context, arg coredb.CreateEntityParams) (coredb.Entity, error) {
 	if q.createEntityErr != nil {
 		return coredb.Entity{}, q.createEntityErr
 	}
 	id := q.nextSeq()
 	now := pgtype.Timestamptz{Time: time.Now(), Valid: true}
-	ent := coredb.Entity{ID: id, Uuid: uuid.New(), FundamentalTypeID: fundamentalTypeID, CreatedAt: now, UpdatedAt: now}
+	ent := coredb.Entity{ID: id, Uuid: uuid.New(), FundamentalTypeID: arg.FundamentalTypeID, OwnerID: arg.OwnerID, CreatedByProfileID: arg.CreatedByProfileID, CreatedAt: now, UpdatedAt: now}
 	q.entities[id] = ent
 	return ent, nil
+}
+
+// GetProfileOwnershipSubject backs service.CreateEntity's default owner.
+func (q *appsFakeQuerier) GetProfileOwnershipSubject(_ context.Context, _ int64) (pgtype.Int8, error) {
+	return pgtype.Int8{}, nil
 }
 
 func (q *appsFakeQuerier) InsertApp(_ context.Context, arg coredb.InsertAppParams) (coredb.InsertAppRow, error) {
@@ -226,11 +233,8 @@ func (q *appsFakeQuerier) ArchiveEntity(_ context.Context, argUuid uuid.UUID) er
 
 // --- required no-op stubs to satisfy coredb.Querier ---
 
-func (q *appsFakeQuerier) CreateCorporation(_ context.Context, _ coredb.CreateCorporationParams) (coredb.CreateCorporationRow, error) {
-	return coredb.CreateCorporationRow{}, nil
-}
-func (q *appsFakeQuerier) CreateEntityWithOwner(_ context.Context, _ coredb.CreateEntityWithOwnerParams) (coredb.Entity, error) {
-	return coredb.Entity{}, nil
+func (q *appsFakeQuerier) CreateOrganization(_ context.Context, _ coredb.CreateOrganizationParams) (coredb.Organization, error) {
+	return coredb.Organization{}, nil
 }
 func (q *appsFakeQuerier) CreateLegalEntity(_ context.Context, _ int64) (int64, error) { return 0, nil }
 func (q *appsFakeQuerier) CreateNaturalPerson(_ context.Context, _ coredb.CreateNaturalPersonParams) (coredb.CreateNaturalPersonRow, error) {
@@ -239,8 +243,8 @@ func (q *appsFakeQuerier) CreateNaturalPerson(_ context.Context, _ coredb.Create
 func (q *appsFakeQuerier) CreateServiceAccount(_ context.Context, _ coredb.CreateServiceAccountParams) (coredb.ServiceAccount, error) {
 	return coredb.ServiceAccount{}, nil
 }
-func (q *appsFakeQuerier) GetCorporationByEntityID(_ context.Context, _ int64) (coredb.GetCorporationByEntityIDRow, error) {
-	return coredb.GetCorporationByEntityIDRow{}, nil
+func (q *appsFakeQuerier) GetOrganizationByEntityID(_ context.Context, _ int64) (coredb.Organization, error) {
+	return coredb.Organization{}, nil
 }
 func (q *appsFakeQuerier) GetEntityByID(_ context.Context, _ int64) (coredb.GetEntityByIDRow, error) {
 	return coredb.GetEntityByIDRow{}, nil
@@ -307,10 +311,10 @@ func (q *appsFakeQuerier) SetFieldCryptoKeyDecryptableUntil(_ context.Context, _
 	return coredb.SetFieldCryptoKeyDecryptableUntilRow{}, nil
 }
 func (q *appsFakeQuerier) UnarchiveEntity(_ context.Context, _ uuid.UUID) error { return nil }
-func (q *appsFakeQuerier) UpdateCorporation(_ context.Context, _ coredb.UpdateCorporationParams) error {
+func (q *appsFakeQuerier) UpdateOrganization(_ context.Context, _ coredb.UpdateOrganizationParams) error {
 	return nil
 }
-func (q *appsFakeQuerier) UpdateCorporationEINBlob(_ context.Context, _ coredb.UpdateCorporationEINBlobParams) (int64, error) {
+func (q *appsFakeQuerier) UpdateOrganizationTaxIDBlob(_ context.Context, _ coredb.UpdateOrganizationTaxIDBlobParams) (int64, error) {
 	return 0, nil
 }
 func (q *appsFakeQuerier) UpdateNaturalPerson(_ context.Context, _ coredb.UpdateNaturalPersonParams) error {

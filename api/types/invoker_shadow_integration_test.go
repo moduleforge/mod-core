@@ -69,7 +69,7 @@ func TestSubtypeChecksResistTempEntitiesShadow(t *testing.T) {
 	// Fixtures first, against the real entities table.
 	appForLegal := txNewEntity(ctx, t, tx, "app")
 	appForSA := txNewEntity(ctx, t, tx, "app")
-	corpE := txNewEntity(ctx, t, tx, "corporation")
+	corpE := txNewEntity(ctx, t, tx, "organization")
 	npE := txNewEntity(ctx, t, tx, "natural_person")
 	saE := txNewEntity(ctx, t, tx, "service_account")
 	// natural_persons and corporations reference legal_entities.
@@ -82,7 +82,7 @@ func TestSubtypeChecksResistTempEntitiesShadow(t *testing.T) {
 
 	legalT := txTypeID(ctx, t, tx, "legal_entity")
 	npT := txTypeID(ctx, t, tx, "natural_person")
-	corpT := txTypeID(ctx, t, tx, "corporation")
+	corpT := txTypeID(ctx, t, tx, "organization")
 	saT := txTypeID(ctx, t, tx, "service_account")
 	appT := txTypeID(ctx, t, tx, "app")
 
@@ -105,8 +105,8 @@ func TestSubtypeChecksResistTempEntitiesShadow(t *testing.T) {
 		`INSERT INTO public.legal_entities (entity_id) VALUES ($1)`, appForLegal)
 	expectErrContaining(ctx, t, tx, "is not natural_person", "corporation entity into natural_persons",
 		`INSERT INTO public.natural_persons (entity_id) VALUES ($1)`, corpE)
-	expectErrContaining(ctx, t, tx, "is not corporation", "natural person entity into corporations",
-		`INSERT INTO public.corporations (entity_id, legal_name) VALUES ($1, 'x')`, npE)
+	expectErrContaining(ctx, t, tx, "is not organization", "natural person entity into organizations",
+		`INSERT INTO public.organizations (entity_id, legal_name, legal_form) VALUES ($1, 'x', 'corporation')`, npE)
 	expectErrContaining(ctx, t, tx, "is not service_account", "app entity into service_accounts",
 		`INSERT INTO public.service_accounts (entity_id, label) VALUES ($1, 'x')`, appForSA)
 	expectErrContaining(ctx, t, tx, "does not descend from app", "service_account entity into apps",

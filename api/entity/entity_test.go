@@ -30,9 +30,24 @@ func TestEntity_Resource(t *testing.T) {
 			wantSlug: "natural_person",
 		},
 		{
-			name:     "Corporation",
-			e:        entity.Corporation{},
-			wantSlug: "corporation",
+			name:     "Organization",
+			e:        entity.Organization{},
+			wantSlug: "organization",
+		},
+		{
+			name:     "Principal",
+			e:        entity.Principal{},
+			wantSlug: "principal",
+		},
+		{
+			name:     "SystemActor",
+			e:        entity.SystemActor{},
+			wantSlug: "system_actor",
+		},
+		{
+			name:     "Profile",
+			e:        entity.Profile{},
+			wantSlug: "profile",
 		},
 		{
 			name:     "ServiceAccount",
@@ -78,9 +93,27 @@ func TestEntity_EntityID(t *testing.T) {
 			wantID:  id,
 		},
 		{
-			name:    "Corporation",
-			nilCase: entity.Corporation{},
-			idCase:  entity.Corporation{ID: id},
+			name:    "Organization",
+			nilCase: entity.Organization{},
+			idCase:  entity.Organization{ID: id},
+			wantID:  id,
+		},
+		{
+			name:    "Principal",
+			nilCase: entity.Principal{},
+			idCase:  entity.Principal{ID: id},
+			wantID:  id,
+		},
+		{
+			name:    "SystemActor",
+			nilCase: entity.SystemActor{},
+			idCase:  entity.SystemActor{ID: id},
+			wantID:  id,
+		},
+		{
+			name:    "Profile",
+			nilCase: entity.Profile{},
+			idCase:  entity.Profile{ID: id},
 			wantID:  id,
 		},
 		{
@@ -127,7 +160,10 @@ func TestEntity_PublicUUID(t *testing.T) {
 	}{
 		{"LegalEntity", entity.LegalEntity{}, entity.LegalEntity{UUID: want}},
 		{"NaturalPerson", entity.NaturalPerson{}, entity.NaturalPerson{UUID: want}},
-		{"Corporation", entity.Corporation{}, entity.Corporation{UUID: want}},
+		{"Organization", entity.Organization{}, entity.Organization{UUID: want}},
+		{"Principal", entity.Principal{}, entity.Principal{UUID: want}},
+		{"SystemActor", entity.SystemActor{}, entity.SystemActor{UUID: want}},
+		{"Profile", entity.Profile{}, entity.Profile{UUID: want}},
 		{"ServiceAccount", entity.ServiceAccount{}, entity.ServiceAccount{UUID: want}},
 	}
 
@@ -156,7 +192,10 @@ func TestEntity_InterfaceCompliance(t *testing.T) {
 	var (
 		_ entity.Entity = entity.LegalEntity{}
 		_ entity.Entity = entity.NaturalPerson{}
-		_ entity.Entity = entity.Corporation{}
+		_ entity.Entity = entity.Organization{}
+		_ entity.Entity = entity.Principal{}
+		_ entity.Entity = entity.SystemActor{}
+		_ entity.Entity = entity.Profile{}
 		_ entity.Entity = entity.ServiceAccount{}
 	)
 }

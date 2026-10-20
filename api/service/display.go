@@ -14,7 +14,7 @@ import (
 )
 
 // NewDisplayRegistry constructs a display.Registry backed by q and registers
-// mod-core's builtin renderers (natural_person, corporation, service_account)
+// mod-core's builtin renderers (natural_person, organization, service_account)
 // on it. This is the single call an mfgen-composed app makes to obtain a
 // registry that already knows mod-core's three concrete types.
 //

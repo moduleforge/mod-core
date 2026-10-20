@@ -52,7 +52,7 @@ type handlers struct {
 // Core does not expose /self: that endpoint only makes sense for a
 // consumer that has a users/authentication layer (which core does not).
 // Consumers like users-module own /self and compose a response from
-// their own user row plus core's EntityService.GetSelf helper.
+// their own user row plus core's EntityService.ResolveView.
 func NewRouter(d Deps) chi.Router {
 	r := chi.NewRouter()
 	h := &handlers{d: d}
