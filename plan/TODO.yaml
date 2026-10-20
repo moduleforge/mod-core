@@ -158,7 +158,7 @@ phases:
             branch: plan/identity-model-impl-02-008
             commit:
                 - f94a653
-            merge: null
+            merge: 617c0bf
         - number: 9
           slug: service-layer-invariant-tests
           title: Service-Layer Invariant Tests
