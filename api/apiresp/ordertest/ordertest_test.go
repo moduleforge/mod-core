@@ -45,7 +45,7 @@ func (s stubQuerier) GetEntityByUUID(_ context.Context, u uuid.UUID) (coredb.Get
 type ownerAuthorizer struct{}
 
 func (ownerAuthorizer) Authorize(ctx context.Context, _ string, _ *int64) error {
-	if id, ok := opctx.EffectiveActorEntityID(ctx); ok && id == ownerActor {
+	if id, ok := opctx.ProfileID(ctx); ok && id == ownerActor {
 		return nil
 	}
 	return apiresp.ErrForbidden
@@ -121,8 +121,8 @@ func baseRoute(h http.Handler) Route {
 		MissingPath:  "/things/" + missingID.String(),
 		GoodBody:     []byte(`{"name":"ok"}`),
 		BadBody:      []byte(`{"name":`),
-		Authorized:   Actor(ownerActor),
-		Unauthorized: Actor(strangerActor),
+		Authorized:   Profile(ownerActor),
+		Unauthorized: Profile(strangerActor),
 		Late: []Late{
 			{Name: "duplicate", Body: []byte(`{"name":"dup"}`), WantStatus: http.StatusConflict},
 			{Name: "unprocessable", Body: []byte(`{"name":"unproc"}`), WantStatus: http.StatusUnprocessableEntity},
@@ -167,21 +167,18 @@ func TestRun_AuthzFirstRoute(t *testing.T) {
 	Run(t, r)
 }
 
-func TestRun_SudoHelpers(t *testing.T) {
+func TestRun_IdentityHelpers(t *testing.T) {
 	t.Parallel()
-	ctx := Sudo(3, 4)(context.Background())
-	if a, _ := opctx.ActorEntityID(ctx); a != 3 {
-		t.Errorf("Sudo actor = %d; want 3", a)
+	ac, ok := opctx.Auth(Profile(3)(context.Background()))
+	if !ok || ac.ProfileID != 3 || ac.ImpersonatorPrincipalID != 0 {
+		t.Errorf("Profile(3) = %+v, %v; want ProfileID 3, no impersonator", ac, ok)
 	}
-	if s, _ := opctx.SudoActorEntityID(ctx); s != 4 {
-		t.Errorf("Sudo sudo actor = %d; want 4", s)
+	ac, ok = opctx.Auth(Impersonating(3, 4)(context.Background()))
+	if !ok || ac.ProfileID != 3 || ac.ImpersonatorPrincipalID != 4 {
+		t.Errorf("Impersonating(3, 4) = %+v, %v; want ProfileID 3, impersonator 4", ac, ok)
 	}
-	ctx = SudoOnly(5)(context.Background())
-	if _, ok := opctx.ActorEntityID(ctx); ok {
-		t.Error("SudoOnly must not install a regular actor")
-	}
-	if s, _ := opctx.SudoActorEntityID(ctx); s != 5 {
-		t.Errorf("SudoOnly sudo actor = %d; want 5", s)
+	if _, ok := opctx.Auth(Anonymous(context.Background())); ok {
+		t.Error("Anonymous must not install an AuthContext")
 	}
 }
 
@@ -247,7 +244,7 @@ func (wh wrongHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	id, _ := opctx.EffectiveActorEntityID(r.Context())
+	id, _ := opctx.ProfileID(r.Context())
 	if id != ownerActor {
 		apiresp.WriteError(w, r, apiresp.ErrForbidden)
 		return

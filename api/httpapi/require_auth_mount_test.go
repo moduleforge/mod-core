@@ -106,7 +106,7 @@ func TestRequireAuthMounted_SudoOnlyPassesGate(t *testing.T) {
 	core, shared := mountedRouters(t)
 	for _, rt := range allMountedRoutes(core, shared) {
 		t.Run(rt.name, func(t *testing.T) {
-			rec := do(rt.h, ordertest.SudoOnly(7), rt.method, rt.path, `{"slug":"a","name":"b"}`)
+			rec := do(rt.h, ordertest.Profile(7), rt.method, rt.path, `{"slug":"a","name":"b"}`)
 			if rec.Code == http.StatusUnauthorized {
 				t.Fatalf("sudo-only identity got 401 - body: %s", rec.Body.String())
 			}

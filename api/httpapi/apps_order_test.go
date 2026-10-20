@@ -34,7 +34,7 @@ func (orderAdminOnlyAuthz) Authorize(ctx context.Context, _ string, target *int6
 	if target != nil && *target == 0 {
 		return apiresp.ErrForbidden
 	}
-	if id, ok := opctx.EffectiveActorEntityID(ctx); ok && id == orderAdminID {
+	if id, ok := opctx.ProfileID(ctx); ok && id == orderAdminID {
 		return nil
 	}
 	return apiresp.ErrForbidden
@@ -103,8 +103,8 @@ func TestAppsErrorOrder(t *testing.T) {
 			Method:                  http.MethodGet,
 			ExistingPath:            existingPath,
 			MissingPath:             missingPath,
-			Authorized:              ordertest.Actor(orderAdminID),
-			Unauthorized:            ordertest.Actor(orderStrangerID),
+			Authorized:              ordertest.Profile(orderAdminID),
+			Unauthorized:            ordertest.Profile(orderStrangerID),
 			AuthorizedMissingStatus: http.StatusForbidden,
 		},
 		ordertest.Route{
@@ -115,8 +115,8 @@ func TestAppsErrorOrder(t *testing.T) {
 			MissingPath:             missingPath,
 			GoodBody:                []byte(`{"name":"Renamed"}`),
 			BadBody:                 []byte(`{"name":`),
-			Authorized:              ordertest.Actor(orderAdminID),
-			Unauthorized:            ordertest.Actor(orderStrangerID),
+			Authorized:              ordertest.Profile(orderAdminID),
+			Unauthorized:            ordertest.Profile(orderStrangerID),
 			AuthorizedMissingStatus: http.StatusForbidden,
 			Late: []ordertest.Late{
 				{Name: "duplicate-slug", Body: []byte(`{"slug":"` + orderTakenSlug + `"}`), WantStatus: http.StatusConflict},
@@ -130,8 +130,8 @@ func TestAppsErrorOrder(t *testing.T) {
 			MissingPath:             missingPath,
 			GoodBody:                []byte(`{"name":"Renamed"}`),
 			BadBody:                 []byte(`{"name":"x","bogus":1}`),
-			Authorized:              ordertest.Actor(orderAdminID),
-			Unauthorized:            ordertest.Actor(orderStrangerID),
+			Authorized:              ordertest.Profile(orderAdminID),
+			Unauthorized:            ordertest.Profile(orderStrangerID),
 			AuthorizedMissingStatus: http.StatusForbidden,
 		},
 		ordertest.Route{
@@ -140,8 +140,8 @@ func TestAppsErrorOrder(t *testing.T) {
 			Method:                  http.MethodDelete,
 			ExistingPath:            existingPath,
 			MissingPath:             missingPath,
-			Authorized:              ordertest.Actor(orderAdminID),
-			Unauthorized:            ordertest.Actor(orderStrangerID),
+			Authorized:              ordertest.Profile(orderAdminID),
+			Unauthorized:            ordertest.Profile(orderStrangerID),
 			AuthorizedMissingStatus: http.StatusForbidden,
 		},
 	)
@@ -164,8 +164,8 @@ func TestAppsCollectionErrorOrder(t *testing.T) {
 			MissingPath:             "/v1/apps",
 			GoodBody:                []byte(`{"slug":"fresh","name":"Fresh App"}`),
 			BadBody:                 []byte(`{"slug":`),
-			Authorized:              ordertest.Actor(orderAdminID),
-			Unauthorized:            ordertest.Actor(orderStrangerID),
+			Authorized:              ordertest.Profile(orderAdminID),
+			Unauthorized:            ordertest.Profile(orderStrangerID),
 			AuthorizedMissingStatus: http.StatusCreated,
 			Late: []ordertest.Late{
 				{Name: "duplicate-slug", Body: []byte(`{"slug":"` + orderTakenSlug + `","name":"Dup"}`), WantStatus: http.StatusConflict},
@@ -179,8 +179,8 @@ func TestAppsCollectionErrorOrder(t *testing.T) {
 			MissingPath:             "/v1/apps",
 			GoodBody:                []byte(`{"slug":"fresh","name":"Fresh App"}`),
 			BadBody:                 []byte(`{"name":"No Slug"}`),
-			Authorized:              ordertest.Actor(orderAdminID),
-			Unauthorized:            ordertest.Actor(orderStrangerID),
+			Authorized:              ordertest.Profile(orderAdminID),
+			Unauthorized:            ordertest.Profile(orderStrangerID),
 			AuthorizedMissingStatus: http.StatusCreated,
 		},
 		ordertest.Route{
@@ -189,8 +189,8 @@ func TestAppsCollectionErrorOrder(t *testing.T) {
 			Method:                  http.MethodGet,
 			ExistingPath:            "/v1/apps",
 			MissingPath:             "/v1/apps",
-			Authorized:              ordertest.Actor(orderAdminID),
-			Unauthorized:            ordertest.Actor(orderStrangerID),
+			Authorized:              ordertest.Profile(orderAdminID),
+			Unauthorized:            ordertest.Profile(orderStrangerID),
 			AuthorizedMissingStatus: http.StatusOK,
 		},
 	)

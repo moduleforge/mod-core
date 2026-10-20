@@ -42,7 +42,9 @@ func (s *stubAuthorizer) Authorize(_ context.Context, op string, target *int64) 
 	return s.err
 }
 
-func actorCtx() context.Context { return opctx.WithActor(context.Background(), 7) }
+func actorCtx() context.Context {
+	return opctx.WithAuthContext(context.Background(), opctx.AuthContext{PrincipalID: 7, ProfileID: 7})
+}
 
 func errBody(t *testing.T, err error) (int, string) {
 	t.Helper()
@@ -64,12 +66,12 @@ func TestAuthorizeResolve_Unauthenticated(t *testing.T) {
 	}
 }
 
-func TestAuthorizeResolve_SudoOnlyProceeds(t *testing.T) {
+func TestAuthorizeResolve_AuthContextProceeds(t *testing.T) {
 	t.Parallel()
 	row := makeEntityRow(5)
 	q := &countingQuerier{resolverStubQuerier: resolverStubQuerier{entity: row}}
 	az := &stubAuthorizer{}
-	ctx := opctx.WithSudoActor(context.Background(), 9)
+	ctx := opctx.WithAuthContext(context.Background(), opctx.AuthContext{PrincipalID: 9, ProfileID: 9})
 	id, err := entity.NewResolver().AuthorizeResolve(ctx, q, az, "read", row.Uuid, "s")
 	if err != nil || id != 5 {
 		t.Fatalf("got (%d, %v); want (5, nil)", id, err)

@@ -49,7 +49,7 @@ func (updateAuthorizer) Authorize(ctx context.Context, _ string, target *int64) 
 	if target != nil && *target == 0 {
 		return apiresp.ErrForbidden
 	}
-	if id, ok := opctx.EffectiveActorEntityID(ctx); ok && id == updateAllowedActor {
+	if id, ok := opctx.ProfileID(ctx); ok && id == updateAllowedActor {
 		return nil
 	}
 	return apiresp.ErrForbidden
@@ -101,7 +101,7 @@ func newEntityUpdateRouter(t *testing.T, obs *observer.ObserverGroup) http.Handl
 func updateReq(h http.Handler, method, path, body string, actor int64) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
-	req = req.WithContext(opctx.WithActor(req.Context(), actor))
+	req = req.WithContext(opctx.WithAuthContext(req.Context(), opctx.AuthContext{PrincipalID: actor, ProfileID: actor}))
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 	return rec

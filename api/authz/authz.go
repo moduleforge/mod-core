@@ -15,7 +15,7 @@
 // nil-target Authorize call.
 //
 // The acting user's identity is resolved from ctx by the implementation using
-// the opctx package (ActorEntityID, SudoActorEntityID). operation and target
+// the opctx package (opctx.ProfileID, opctx.Auth). operation and target
 // are explicit parameters because they differ per service call and context
 // values survive call boundaries poorly when they are method-specific.
 //
@@ -75,9 +75,9 @@ import (
 // warning.
 //
 // The Authorizer resolves the effective actor from ctx via the opctx accessors.
-// When SudoActorEntityID is set on ctx, the Authorizer must treat that ID as
-// the effective actor for all policy checks (the admin's own identity is not the
-// subject of the request for the duration of an assume session).
+// The effective actor is opctx.ProfileID; under impersonation it is the
+// impersonated profile, and the administrator is carried separately in
+// AuthContext.ImpersonatorPrincipalID.
 type Authorizer interface {
 	Authorize(ctx context.Context, operation string, target *int64) error
 }
@@ -149,14 +149,14 @@ type OpResolver interface {
 // RequireAuthenticated is an authentication-only check — it answers "is there
 // an effective actor on this context at all?", not "may this actor perform
 // this operation?"; the latter question stays with Authorizer.Authorize. It
-// resolves the effective actor via opctx.EffectiveActorEntityID, so a
-// sudo-assumed identity counts as authenticated. It returns
+// resolves the effective actor via opctx.ProfileID, so any
+// installed AuthContext counts as authenticated. It returns
 // apiresp.ErrUnauthenticated — which HTTP handlers map to 401 — when no
 // effective actor is present, and nil otherwise. It is a free function rather
 // than an Authorizer method so callers need no Authorizer instance and no
 // existing implementation needs to change.
 func RequireAuthenticated(ctx context.Context) error {
-	if _, ok := opctx.EffectiveActorEntityID(ctx); !ok {
+	if _, ok := opctx.ProfileID(ctx); !ok {
 		return apiresp.ErrUnauthenticated
 	}
 	return nil

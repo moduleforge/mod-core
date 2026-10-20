@@ -337,7 +337,7 @@ const actorChainCTE = `WITH RECURSIVE ActorChain AS (
 
 // Authorize implements authz.Authorizer.
 func (a *EntitySemantic) Authorize(ctx context.Context, operation string, target *int64) error {
-	actor, ok := opctx.EffectiveActorEntityID(ctx)
+	actor, ok := opctx.ProfileID(ctx)
 	if !ok {
 		return apiresp.ErrUnauthenticated
 	}
@@ -426,7 +426,7 @@ func (a *TypeAware) AuthorizeType(ctx context.Context, operation string, typeID 
 	if typeID <= 0 {
 		return apiresp.ErrForbidden
 	}
-	actor, ok := opctx.EffectiveActorEntityID(ctx)
+	actor, ok := opctx.ProfileID(ctx)
 	if !ok {
 		return apiresp.ErrUnauthenticated
 	}

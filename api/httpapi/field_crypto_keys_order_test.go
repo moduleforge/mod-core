@@ -54,7 +54,7 @@ func TestFieldCryptoKeysErrorOrder(t *testing.T) {
 		activePath  = "/v1/field-crypto-keys/2/"
 		absentPath  = "/v1/field-crypto-keys/99/"
 	)
-	admin, stranger := ordertest.Actor(orderAdminID), ordertest.Actor(orderStrangerID)
+	admin, stranger := ordertest.Profile(orderAdminID), ordertest.Profile(orderStrangerID)
 
 	// Each Run gets a fresh router: Rotate mutates the key table.
 	ordertest.Run(t, ordertest.Route{
@@ -146,8 +146,8 @@ func TestFieldCryptoKeysVersionParamOrder(t *testing.T) {
 			want int
 		}{
 			{"anonymous", ordertest.Anonymous, http.StatusUnauthorized},
-			{"stranger", ordertest.Actor(orderStrangerID), http.StatusBadRequest},
-			{"admin", ordertest.Actor(orderAdminID), http.StatusBadRequest},
+			{"stranger", ordertest.Profile(orderStrangerID), http.StatusBadRequest},
+			{"admin", ordertest.Profile(orderAdminID), http.StatusBadRequest},
 		} {
 			t.Run(tc.method+" "+tc.path+"/"+who.name, func(t *testing.T) {
 				req := httptest.NewRequest(tc.method, tc.path, bytesReaderOrNil(tc.body))
@@ -203,8 +203,8 @@ func TestFieldCryptoKeys_OversizedBodyIs400ForEveryCaller(t *testing.T) {
 		name string
 		id   ordertest.Identity
 	}{
-		{"forbidden", ordertest.Actor(orderStrangerID)},
-		{"authorized", ordertest.Actor(orderAdminID)},
+		{"forbidden", ordertest.Profile(orderStrangerID)},
+		{"authorized", ordertest.Profile(orderAdminID)},
 	}
 	for _, rt := range routes {
 		for _, c := range callers {
@@ -222,10 +222,10 @@ func TestFieldCryptoKeys_OversizedBodyIs400ForEveryCaller(t *testing.T) {
 
 	t.Run("empty rotate body is the zero request", func(t *testing.T) {
 		router := newFCKOrderRouter(t)
-		if rec := do(router, ordertest.Actor(orderStrangerID), http.MethodPost, "/v1/field-crypto-keys/rotations", ""); rec.Code != http.StatusForbidden {
+		if rec := do(router, ordertest.Profile(orderStrangerID), http.MethodPost, "/v1/field-crypto-keys/rotations", ""); rec.Code != http.StatusForbidden {
 			t.Errorf("forbidden+empty: got %d, want 403 - %s", rec.Code, rec.Body.String())
 		}
-		if rec := do(router, ordertest.Actor(orderAdminID), http.MethodPost, "/v1/field-crypto-keys/rotations", ""); rec.Code != http.StatusCreated {
+		if rec := do(router, ordertest.Profile(orderAdminID), http.MethodPost, "/v1/field-crypto-keys/rotations", ""); rec.Code != http.StatusCreated {
 			t.Errorf("authorized+empty: got %d, want 201 - %s", rec.Code, rec.Body.String())
 		}
 	})

@@ -18,7 +18,7 @@ import (
 // 0 is never a valid DB entity ID, but FromContext returns (0, false) for
 // missing keys, so we model unauthenticated by omitting the actor entirely).
 func actorCtx(entityID int64) context.Context {
-	return opctx.WithActor(context.Background(), entityID)
+	return opctx.WithAuthContext(context.Background(), opctx.AuthContext{PrincipalID: entityID, ProfileID: entityID})
 }
 
 // --- fake service implementations ---

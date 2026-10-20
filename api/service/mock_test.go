@@ -661,5 +661,5 @@ var _ coredb.Querier = (*mockQuerier)(nil)
 // authedCtx returns a context carrying an authenticated actor, as required by
 // entity.Resolver.AuthorizeResolve (which runs authz.RequireAuthenticated first).
 func authedCtx() context.Context {
-	return opctx.WithActor(context.Background(), 1)
+	return opctx.WithAuthContext(context.Background(), opctx.AuthContext{PrincipalID: 1, ProfileID: 1})
 }
