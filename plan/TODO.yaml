@@ -54,7 +54,7 @@ phases:
             branch: plan/identity-model-impl-01-003
             commit:
                 - 6487fe2
-            merge: null
+            merge: da3d805dd02ac48bf1f4c088fc0c731108402925
     - number: 2
       slug: identity-schema-and-entity-services
       title: Identity Schema and Entity Services
