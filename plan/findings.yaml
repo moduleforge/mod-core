@@ -63,6 +63,15 @@ items:
         - priority:unspecified
         - effort:unspecified
       text: Packages api/service, api/httpapi, api/internal/authztest, api/authz/setup do not compile until task 003 restores them (expected).
+    - title: Integration suites (-tags integration) compil
+      id: fZCM
+      date: "2026-10-20"
+      tags:
+        - type:ambiguity
+        - plan/phase:identity-schema-and-entity-services
+        - priority:unspecified
+        - effort:unspecified
+      text: 'Integration suites (-tags integration) compile but were not run: local Postgres has no users role.'
 closed:
     - id: 3RbA
       title: docs/architecture/identity-model-er.mmd and .
