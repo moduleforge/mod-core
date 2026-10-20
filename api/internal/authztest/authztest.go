@@ -17,6 +17,7 @@ import (
 	"context"
 	"fmt"
 	"sync/atomic"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -121,6 +122,46 @@ func SeedEntity(ctx context.Context, pool *pgxpool.Pool, typeSlug string) (int64
 	return ent.ID, nil
 }
 
+// SeedUserProfile inserts a user (entity + principal) and its personal profile
+// through mod-core's own queries and returns the profile's entity id. The user
+// owns itself (the self-owner default) and the profile is owned by the user, as
+// production creates them. Grants are held by profiles and the service layer
+// resolves the creating owner from the acting profile, so this is the actor to
+// use for tests that run the real Create paths. The profile has no creator: it
+// is seed data.
+func SeedUserProfile(ctx context.Context, pool *pgxpool.Pool) (int64, error) {
+	q := coredb.New(pool)
+	userType, err := q.GetTypeBySlug(ctx, "user")
+	if err != nil {
+		return 0, fmt.Errorf("resolve user type: %w", err)
+	}
+	profileType, err := q.GetTypeBySlug(ctx, "profile")
+	if err != nil {
+		return 0, fmt.Errorf("resolve profile type: %w", err)
+	}
+	user, err := q.CreateEntity(ctx, coredb.CreateEntityParams{FundamentalTypeID: userType.ID})
+	if err != nil {
+		return 0, fmt.Errorf("create user entity: %w", err)
+	}
+	if _, err := q.CreatePrincipal(ctx, user.ID); err != nil {
+		return 0, fmt.Errorf("create user principal: %w", err)
+	}
+	pe, err := q.CreateEntity(ctx, coredb.CreateEntityParams{
+		FundamentalTypeID: profileType.ID,
+		OwnerID:           pgtype.Int8{Int64: user.ID, Valid: true},
+	})
+	if err != nil {
+		return 0, fmt.Errorf("create profile entity: %w", err)
+	}
+	now := time.Now()
+	if _, err := q.CreateProfile(ctx, coredb.CreateProfileParams{
+		EntityID: pe.ID, HolderID: user.ID, Status: "active", Source: "manual", StartedAt: &now,
+	}); err != nil {
+		return 0, fmt.Errorf("create personal profile: %w", err)
+	}
+	return pe.ID, nil
+}
+
 // SeedNaturalPerson inserts entity -> legal_entity -> natural_person through
 // mod-core's own queries and returns the entity id. The person has a NULL
 // owner and no creator: it is seed data, not created by an acting profile.
@@ -186,7 +227,7 @@ type CollisionType struct {
 	// from TypeID.
 	TypeEntityID int64
 	// InstanceID is an unowned instance entity of the test-only type's sibling
-	// concrete type (corporation) whose entities.id equals TypeID.
+	// concrete type (organization) whose entities.id equals TypeID.
 	InstanceID int64
 }
 
@@ -288,9 +329,9 @@ FROM types WHERE slug = 'entity'`, InstanceCollisionSlug); err != nil {
 	if !typ.EntityID.Valid || typ.EntityID.Int64 == typ.ID {
 		return CollisionType{}, fmt.Errorf("%s type entity %+v must exist and differ from types.id %d", InstanceCollisionSlug, typ.EntityID, typ.ID)
 	}
-	corp, err := q.GetTypeBySlug(ctx, "corporation")
+	corp, err := q.GetTypeBySlug(ctx, "organization")
 	if err != nil {
-		return CollisionType{}, fmt.Errorf("resolve corporation type: %w", err)
+		return CollisionType{}, fmt.Errorf("resolve organization type: %w", err)
 	}
 	var taken bool
 	if err := pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM entities WHERE id = $1)`, typ.ID).Scan(&taken); err != nil {

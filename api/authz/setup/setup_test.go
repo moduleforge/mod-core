@@ -296,17 +296,17 @@ func TestGrantTableGenerator_Organization(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	// Under the shared generic template the corporation body DOES contain the
-	// own-arm text (e.owner_id = p_actor_entity_id). The "corporations have no
-	// self-access" invariant now lives in the ownership data model — corporation
+	// Under the shared generic template the organization body DOES contain the
+	// own-arm text (e.owner_id = p_actor_entity_id). The "organizations have no
+	// self-access" invariant now lives in the ownership data model — organization
 	// entities keep a NULL owner_id, so the own-arm matches nothing — and is
 	// verified by DB/integration tests, not by SQL-text inspection here.
 	if !strings.Contains(body, "type_is_or_descends_from(e.fundamental_type_id, 'organization')") {
-		t.Errorf("corporation body missing type predicate; got:\n%s", body)
+		t.Errorf("organization body missing type predicate; got:\n%s", body)
 	}
 	// Must still include the grants CTE path.
 	if !strings.Contains(body, "TargetChain") {
-		t.Errorf("corporation body missing TargetChain CTE; got:\n%s", body)
+		t.Errorf("organization body missing TargetChain CTE; got:\n%s", body)
 	}
 }
 
@@ -318,7 +318,7 @@ func TestGrantTableGenerator_LegalEntity(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	// Post-refactor legal_entity routes through the same generic body: the type
-	// predicate matches both natural_person and corporation (they descend from
+	// predicate matches both natural_person and organization (they descend from
 	// legal_entity), so the old delegation to the concrete sub-type functions is
 	// gone.
 	if !strings.Contains(body, "type_is_or_descends_from(e.fundamental_type_id, 'legal_entity')") {
@@ -438,7 +438,7 @@ func TestGrantTableGenerator_NoDownstreamTableRefs(t *testing.T) {
 	// Second pass: re-generate (bodies map is independent of t.Run's parallel
 	// subtests above) and assert none of the eight bodies contains any
 	// per-downstream-resource reference. legal_entity is included here too —
-	// post-refactor it no longer delegates to the natural_person/corporation
+	// post-refactor it no longer delegates to the natural_person/organization
 	// sub-type functions, so the same zero-knowledge invariant holds across
 	// all eight slugs.
 	for _, slug := range slugs {

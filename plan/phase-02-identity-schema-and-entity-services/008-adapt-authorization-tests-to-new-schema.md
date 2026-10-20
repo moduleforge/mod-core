@@ -79,3 +79,10 @@ authorization tests exercise their create paths). Parallel-eligible with
 - After the `api/authz/setup` tests pass.
 - After the `authztest` harness check.
 - After the service and httpapi type-level authorization tests pass.
+
+## Status
+
+Outcome: succeeded (2026-10-20).
+
+- Validation: full integration suite (`./authz/... ./internal/... ./service/... ./httpapi/...`), `cd api && go test ./...` and `cd api && make lint` pass. The corporation grep shows only `legal_form: "corporation"` values and comments quoting it. `api/authz/setup` diff beyond tests is the `grant_table.go` doc comment only. No skips.
+- Changed: `api/authz/setup/*_test.go` (organization fixtures; `seedNaturalPerson` self-owned through the three-argument `CreateEntity` using a peeked next entity id; `seedServiceAccount` takes an owner and writes principal and personal profile in one transaction; the service-account own arm is now exercised from the owning person's side), `api/authz/setup/grant_table.go` (comment), `api/internal/authztest/authztest.go` (corporation to organization; new `SeedUserProfile`), `api/service/type_level_authz_integration_test.go` and `api/httpapi/apps_type_level_authz_integration_test.go` (actors are user-held profiles), `api/httpapi/entity_update_integration_test.go` (allowed actor is a seeded user profile).

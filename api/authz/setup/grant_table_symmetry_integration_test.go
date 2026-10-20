@@ -88,27 +88,27 @@ func inTypeSubtree(t *testing.T, ctx context.Context, entity int64, slug string)
 
 func TestGrantVerification_TypeGrantListSingleRowSymmetry(t *testing.T) {
 	ctx := context.Background()
-	corpType := typeEntityID(t, ctx, "organization")
+	orgType := typeEntityID(t, ctx, "organization")
 	leType := typeEntityID(t, ctx, "legal_entity")
 	npType := typeEntityID(t, ctx, "natural_person")
 	sentinel := typeEntityID(t, ctx, "type")
 
 	// grantFixture installs the grants for a fresh actor. It runs after the
-	// first corporation exists and before the second, so the candidate set
+	// first organization exists and before the second, so the candidate set
 	// covers an instance created after the grant.
 	fixtures := []struct {
 		name  string
 		grant func(t *testing.T, actor int64)
 	}{
-		{"direct grant on corporation type entity", func(t *testing.T, actor int64) {
-			grantDirect(t, ctx, actor, corpType)
+		{"direct grant on organization type entity", func(t *testing.T, actor int64) {
+			grantDirect(t, ctx, actor, orgType)
 		}},
 		{"type-only target group held by an actor group", func(t *testing.T, actor int64) {
 			actorGroup := seedGroupEntity(t, ctx, "authz_actor_group")
 			if _, err := pool.Exec(ctx, `INSERT INTO authz_actor_group_members (group_id, member_id) VALUES ($1, $2)`, actorGroup, actor); err != nil {
 				t.Fatalf("add actor to group: %v", err)
 			}
-			grantDirect(t, ctx, actorGroup, seedTargetGroupOf(t, ctx, corpType))
+			grantDirect(t, ctx, actorGroup, seedTargetGroupOf(t, ctx, orgType))
 		}},
 		{"grant on legal_entity type entity", func(t *testing.T, actor int64) {
 			grantDirect(t, ctx, actor, leType)
@@ -124,19 +124,19 @@ func TestGrantVerification_TypeGrantListSingleRowSymmetry(t *testing.T) {
 		t.Run(fx.name, func(t *testing.T) {
 			actor := seedNaturalPerson(t, ctx)
 			otherNP := seedNaturalPerson(t, ctx)
-			corpBefore := seedOrganization(t, ctx, "Sym Corp Before")
+			orgBefore := seedOrganization(t, ctx, "Sym Corp Before")
 			fx.grant(t, actor)
-			corpAfter := seedOrganization(t, ctx, "Sym Corp After")
+			orgAfter := seedOrganization(t, ctx, "Sym Corp After")
 
 			candidates := []struct {
 				name string
 				id   int64
 			}{
-				{"corporation instance created before the grant", corpBefore},
-				{"corporation instance created after the grant", corpAfter},
+				{"organization instance created before the grant", orgBefore},
+				{"organization instance created after the grant", orgAfter},
 				{"the actor's own natural_person row", actor},
 				{"another natural_person instance", otherNP},
-				{"corporation type entity", corpType},
+				{"organization type entity", orgType},
 				{"legal_entity type entity", leType},
 				{"natural_person type entity", npType},
 				{"sentinel type entity", sentinel},
