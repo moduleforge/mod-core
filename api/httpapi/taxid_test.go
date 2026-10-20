@@ -35,10 +35,11 @@ func buildNPProfileWithSSN(entityID int64, givenName, familyName, ssn string) se
 	}
 }
 
-func buildCorpProfileWithEIN(entityID int64, legalName, ein string) service.EntityView {
+func buildOrgProfileWithTIN(entityID int64, legalName, tin string) service.EntityView {
 	entityUUID := uuid.New()
 	corp := &coredb.Organization{
 		LegalName: legalName,
+		LegalForm: "corporation",
 	}
 	return service.EntityView{
 		Entity: coredb.GetEntityByUUIDRow{
@@ -48,8 +49,8 @@ func buildCorpProfileWithEIN(entityID int64, legalName, ein string) service.Enti
 		},
 		Kind:         "organization",
 		Organization: corp,
-		TaxID:        ein,
-		TaxIDType:    "EIN",
+		TaxID:        tin,
+		TaxIDType:    "TIN",
 	}
 }
 
@@ -201,20 +202,21 @@ func TestUpdateNaturalPerson_OmitSSN_ExistingTaxIDPreserved(t *testing.T) {
 	}
 }
 
-// --- Test 5: Admin POST Corporation with EIN → 201 contains tax_id/tax_id_type ---
+// --- Test 5: Admin POST Organization with tax_id → 201 contains tax_id/tax_id_type ---
 
-func TestCreateOrganization_WithEIN_AdminSeesTaxID(t *testing.T) {
+func TestCreateOrganization_WithTaxID_AdminSeesTaxID(t *testing.T) {
 	entityUUID := uuid.New()
-	corpResult := coredb.Organization{LegalName: "Acme Corp"}
+	corpResult := coredb.Organization{LegalName: "Acme Corp", LegalForm: "corporation"}
 	corpSvc := &fakeOrganizationService{createCorp: corpResult, createUUID: entityUUID}
 	d := buildTestDeps(nil, nil, corpSvc, nil)
 	router := NewRouter(d)
 
-	body, _ := json.Marshal(createCorporationRequest{
+	body, _ := json.Marshal(createOrganizationRequest{
 		LegalName: "Acme Corp",
-		EIN:       "12-3456789",
+		LegalForm: "corporation",
+		TaxID:     "12-3456789",
 	})
-	req := adminReq(http.MethodPost, "/entities/corporations", bytes.NewBuffer(body))
+	req := adminReq(http.MethodPost, "/entities/organizations", bytes.NewBuffer(body))
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, req)
@@ -230,8 +232,8 @@ func TestCreateOrganization_WithEIN_AdminSeesTaxID(t *testing.T) {
 	if resp["tax_id"] != "12-3456789" {
 		t.Errorf("tax_id: got %v, want %q", resp["tax_id"], "12-3456789")
 	}
-	if resp["tax_id_type"] != "EIN" {
-		t.Errorf("tax_id_type: got %v, want %q", resp["tax_id_type"], "EIN")
+	if resp["tax_id_type"] != "TIN" {
+		t.Errorf("tax_id_type: got %v, want %q", resp["tax_id_type"], "TIN")
 	}
 }
 

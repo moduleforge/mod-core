@@ -149,13 +149,13 @@ func TestUpdateNaturalPerson_400_BadJSON(t *testing.T) {
 	}
 }
 
-// --- GET /entities/corporations/{uuid} ---
+// --- GET /entities/organizations/{uuid} ---
 
-func TestGetCorporation_401(t *testing.T) {
+func TestGetOrganization_401(t *testing.T) {
 	d := buildTestDeps(nil, nil, &fakeOrganizationService{}, nil)
 	router := NewRouter(d)
 
-	req := httptest.NewRequest(http.MethodGet, "/entities/corporations/"+uuid.New().String(), nil)
+	req := httptest.NewRequest(http.MethodGet, "/entities/organizations/"+uuid.New().String(), nil)
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, req)
 
@@ -164,13 +164,13 @@ func TestGetCorporation_401(t *testing.T) {
 	}
 }
 
-func TestGetCorporation_200(t *testing.T) {
+func TestGetOrganization_200(t *testing.T) {
 	profile := buildCorpProfile()
 	corpSvc := &fakeOrganizationService{profile: profile}
 	d := buildTestDeps(nil, nil, corpSvc, nil)
 	router := NewRouter(d)
 
-	req := httptest.NewRequest(http.MethodGet, "/entities/corporations/"+profile.Entity.Uuid.String(), nil)
+	req := httptest.NewRequest(http.MethodGet, "/entities/organizations/"+profile.Entity.Uuid.String(), nil)
 	req = withActor(req, 1)
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, req)
@@ -180,14 +180,14 @@ func TestGetCorporation_200(t *testing.T) {
 	}
 }
 
-// --- PUT /entities/corporations/{uuid} ---
+// --- PUT /entities/organizations/{uuid} ---
 
-func TestUpdateCorporation_401(t *testing.T) {
+func TestUpdateOrganization_401(t *testing.T) {
 	d := buildTestDeps(nil, nil, &fakeOrganizationService{}, nil)
 	router := NewRouter(d)
 
 	body, _ := json.Marshal(map[string]string{"legal_name": "X"})
-	req := httptest.NewRequest(http.MethodPut, "/entities/corporations/"+uuid.New().String(), bytes.NewBuffer(body))
+	req := httptest.NewRequest(http.MethodPut, "/entities/organizations/"+uuid.New().String(), bytes.NewBuffer(body))
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, req)
 
@@ -196,13 +196,13 @@ func TestUpdateCorporation_401(t *testing.T) {
 	}
 }
 
-func TestUpdateCorporation_403_NonAdmin(t *testing.T) {
+func TestUpdateOrganization_403_NonAdmin(t *testing.T) {
 	corpSvc := &fakeOrganizationService{err: service.ErrForbidden}
 	d := buildTestDeps(nil, nil, corpSvc, nil)
 	router := NewRouter(d)
 
 	body, _ := json.Marshal(map[string]string{"legal_name": "X"})
-	req := httptest.NewRequest(http.MethodPut, "/entities/corporations/"+uuid.New().String(), bytes.NewBuffer(body))
+	req := httptest.NewRequest(http.MethodPut, "/entities/organizations/"+uuid.New().String(), bytes.NewBuffer(body))
 	req = withActor(req, 2) // non-admin; authz denies via service
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, req)
@@ -212,14 +212,14 @@ func TestUpdateCorporation_403_NonAdmin(t *testing.T) {
 	}
 }
 
-func TestUpdateCorporation_200(t *testing.T) {
+func TestUpdateOrganization_200(t *testing.T) {
 	profile := buildCorpProfile()
 	corpSvc := &fakeOrganizationService{profile: profile}
 	d := buildTestDeps(nil, nil, corpSvc, nil)
 	router := NewRouter(d)
 
 	body, _ := json.Marshal(map[string]string{"legal_name": "New Name"})
-	req := httptest.NewRequest(http.MethodPut, "/entities/corporations/"+profile.Entity.Uuid.String(), bytes.NewBuffer(body))
+	req := httptest.NewRequest(http.MethodPut, "/entities/organizations/"+profile.Entity.Uuid.String(), bytes.NewBuffer(body))
 	req = withActor(req, 1)
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, req)

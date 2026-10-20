@@ -21,20 +21,52 @@ import (
 
 // CreateOrganizationInput carries the fields required to create an organization.
 type CreateOrganizationInput struct {
-	LegalName    string
-	Jurisdiction string // optional
-	// LegalForm is one of the organizations.legal_form values.
-	LegalForm string
-	TaxID     string // optional plaintext; "" means not recorded
+	LegalName string
+	// LegalForm is required; one of the organizations.legal_form values (see
+	// ValidOrganizationLegalForm).
+	LegalForm          string
+	Jurisdiction       string // optional
+	RegistrationNumber string // optional
+	TaxID              string // optional plaintext; "" means not recorded
+}
+
+// organizationLegalForms is the closed set of organizations.legal_form values,
+// mirroring the table's CHECK constraint.
+var organizationLegalForms = map[string]struct{}{
+	"corporation": {},
+	"llc":         {},
+	"partnership": {},
+	"nonprofit":   {},
+	"public_body": {},
+	"trust":       {},
+}
+
+// ValidOrganizationLegalForm reports whether form is an accepted
+// organizations.legal_form value.
+func ValidOrganizationLegalForm(form string) bool {
+	_, ok := organizationLegalForms[form]
+	return ok
+}
+
+// OrganizationLegalFormInvalid returns the field error for a missing or
+// unrecognized legal_form.
+func OrganizationLegalFormInvalid() error {
+	return apiresp.InvalidInput(apiresp.FieldError{
+		Field:   "legal_form",
+		Code:    "organizations.legal_form_invalid",
+		Message: "legal_form must be one of corporation, llc, partnership, nonprofit, public_body, trust",
+	})
 }
 
 // UpdateOrganizationInput carries the fields that may be updated on an organization.
 // Nil fields are left unchanged.
 // For TaxID: nil = leave unchanged; pointer-to-"" = clear; non-empty pointer = set.
 type UpdateOrganizationInput struct {
-	LegalName    *string
-	Jurisdiction *string
-	TaxID        *string
+	LegalName          *string
+	LegalForm          *string
+	Jurisdiction       *string
+	RegistrationNumber *string
+	TaxID              *string
 }
 
 // OrganizationServicer defines organization operations available to httpapi handlers.
@@ -67,22 +99,24 @@ func (s *OrganizationService) querier(tx pgx.Tx) coredb.Querier {
 }
 
 // Create inserts entity → legal_entity → organization rows atomically inside a
-// transaction. The caller-supplied q parameter is accepted for interface
-// compatibility but the service opens its own transaction via s.db.
-// Requires admin authorization.
+// transaction. The caller-supplied q is used only to resolve the acting
+// profile's ownership subject for the pre-create authorization; the mutation
+// opens its own transaction via s.db. The new organization is owned by that
+// ownership subject (there is no explicit-owner input).
 func (s *OrganizationService) Create(
 	ctx context.Context,
-	_ coredb.Querier,
+	q coredb.Querier,
 	in CreateOrganizationInput,
 ) (coredb.Organization, uuid.UUID, error) {
-	// 1. Type-level authorization: creating a resource of this type is a
-	// type-level question, answered through the type-level helper. Today that
-	// is wildcard-only authority. The type id is a types.id, never an
-	// entities.id, so it must NEVER be passed to Authorize as an entity
-	// target: an entity-semantic Authorizer would match it against an
-	// unrelated entity and grant create to its owner or a targeted grantee.
+	// 1. Type-level authorization against the owner CreateEntity will apply.
+	// The type id is a types.id, never an entities.id, so it must NEVER be
+	// passed to Authorize as an entity target.
+	owner, err := ResolveOwnershipSubject(ctx, q)
+	if err != nil {
+		return coredb.Organization{}, uuid.UUID{}, err
+	}
 	typeID := s.typeResolver.IDForSlugMust("organization")
-	if err := authz.AuthorizeType(ctx, s.az, "create", typeID); err != nil {
+	if err := authz.AuthorizeTypeIn(ctx, s.az, "create", typeID, owner); err != nil {
 		return coredb.Organization{}, uuid.UUID{}, err
 	}
 
@@ -95,6 +129,11 @@ func (s *OrganizationService) Create(
 		})
 	}
 
+	in.LegalForm = strings.TrimSpace(in.LegalForm)
+	if !ValidOrganizationLegalForm(in.LegalForm) {
+		return coredb.Organization{}, uuid.UUID{}, OrganizationLegalFormInvalid()
+	}
+
 	// 2. Mutate inside a transaction; observers participate in the same tx.
 	var (
 		org        coredb.Organization
@@ -102,16 +141,10 @@ func (s *OrganizationService) Create(
 		entityID   int64
 	)
 
-	err := txhelper.Run(ctx, s.db, func(ctx context.Context, tx pgx.Tx) error {
+	err = txhelper.Run(ctx, s.db, func(ctx context.Context, tx pgx.Tx) error {
 		q := s.querier(tx)
 
-		// Resolve the type ID for 'organization' from the registry.
-		t, err := q.GetTypeBySlug(ctx, "organization")
-		if err != nil {
-			return fmt.Errorf("organization.Create resolve type: %w", err)
-		}
-
-		ent, err := CreateEntity(ctx, q, t.ID)
+		ent, err := CreateEntity(ctx, q, typeID)
 		if err != nil {
 			return fmt.Errorf("organization.Create entity: %w", err)
 		}
@@ -132,20 +165,13 @@ func (s *OrganizationService) Create(
 			taxIDAudit = "set"
 		}
 
-		// TODO(organization-service-and-http): legal_form becomes a required
-		// request field; until then an unset form defaults to "corporation" so the
-		// NOT NULL column is satisfied.
-		legalForm := in.LegalForm
-		if legalForm == "" {
-			legalForm = "corporation"
-		}
-
 		org, err = q.CreateOrganization(ctx, coredb.CreateOrganizationParams{
-			EntityID:     ent.ID,
-			LegalName:    in.LegalName,
-			LegalForm:    legalForm,
-			Jurisdiction: pgtype.Text{String: in.Jurisdiction, Valid: in.Jurisdiction != ""},
-			TaxID:        taxIDBlob,
+			EntityID:           ent.ID,
+			LegalName:          in.LegalName,
+			LegalForm:          in.LegalForm,
+			Jurisdiction:       pgtype.Text{String: in.Jurisdiction, Valid: in.Jurisdiction != ""},
+			RegistrationNumber: pgtype.Text{String: in.RegistrationNumber, Valid: in.RegistrationNumber != ""},
+			TaxID:              taxIDBlob,
 		})
 		if err != nil {
 			return fmt.Errorf("organization.Create organization: %w", err)
@@ -155,10 +181,12 @@ func (s *OrganizationService) Create(
 		entityID = ent.ID
 
 		after := map[string]any{
-			"uuid":         ent.Uuid.String(),
-			"legal_name":   in.LegalName,
-			"jurisdiction": in.Jurisdiction,
-			"tax_id":       taxIDAudit,
+			"uuid":                ent.Uuid.String(),
+			"legal_name":          in.LegalName,
+			"legal_form":          in.LegalForm,
+			"jurisdiction":        in.Jurisdiction,
+			"registration_number": in.RegistrationNumber,
+			"tax_id":              taxIDAudit,
 		}
 		return s.obs.Observe(ctx, tx, "create", "organization", &entityID, nil, after)
 	})
@@ -170,6 +198,7 @@ func (s *OrganizationService) Create(
 	after := map[string]any{
 		"uuid":         entityUUID.String(),
 		"legal_name":   in.LegalName,
+		"legal_form":   in.LegalForm,
 		"jurisdiction": in.Jurisdiction,
 	}
 	s.obs.ObserveAfterCommit(ctx, "create", "organization", &entityID, after)
@@ -228,6 +257,11 @@ func (s *OrganizationService) UpdateByEntityUUID(
 		})
 	}
 
+	// A present legal_form must be one of the accepted values.
+	if in.LegalForm != nil && !ValidOrganizationLegalForm(strings.TrimSpace(*in.LegalForm)) {
+		return OrganizationLegalFormInvalid()
+	}
+
 	// 2. Mutate inside a transaction; observers participate in the same tx.
 	err = txhelper.Run(ctx, s.db, func(ctx context.Context, tx pgx.Tx) error {
 		txQ := s.querier(tx)
@@ -241,18 +275,28 @@ func (s *OrganizationService) UpdateByEntityUUID(
 		}
 
 		before := map[string]any{
-			"legal_name":   org.LegalName,
-			"jurisdiction": org.Jurisdiction.String,
-			"tax_id":       "unchanged",
+			"legal_name":          org.LegalName,
+			"legal_form":          org.LegalForm,
+			"jurisdiction":        org.Jurisdiction.String,
+			"registration_number": org.RegistrationNumber.String,
+			"tax_id":              "unchanged",
 		}
 
 		legalName := org.LegalName
+		legalForm := org.LegalForm
 		jurisdiction := org.Jurisdiction
+		registrationNumber := org.RegistrationNumber
 		if in.LegalName != nil {
 			legalName = strings.TrimSpace(*in.LegalName)
 		}
+		if in.LegalForm != nil {
+			legalForm = strings.TrimSpace(*in.LegalForm)
+		}
 		if in.Jurisdiction != nil {
 			jurisdiction = pgtype.Text{String: *in.Jurisdiction, Valid: true}
+		}
+		if in.RegistrationNumber != nil {
+			registrationNumber = pgtype.Text{String: *in.RegistrationNumber, Valid: true}
 		}
 
 		// taxIDParam: nil = leave unchanged (COALESCE keeps DB value); []byte{} = clear; non-empty = set.
@@ -276,18 +320,20 @@ func (s *OrganizationService) UpdateByEntityUUID(
 		if err := txQ.UpdateOrganization(ctx, coredb.UpdateOrganizationParams{
 			EntityID:           eid,
 			LegalName:          legalName,
-			LegalForm:          org.LegalForm,
+			LegalForm:          legalForm,
 			Jurisdiction:       jurisdiction,
-			RegistrationNumber: org.RegistrationNumber,
+			RegistrationNumber: registrationNumber,
 			TaxID:              taxIDParam,
 		}); err != nil {
 			return fmt.Errorf("organization.UpdateByEntityUUID update: %w", err)
 		}
 
 		after := map[string]any{
-			"legal_name":   legalName,
-			"jurisdiction": jurisdiction.String,
-			"tax_id":       taxIDAudit,
+			"legal_name":          legalName,
+			"legal_form":          legalForm,
+			"jurisdiction":        jurisdiction.String,
+			"registration_number": registrationNumber.String,
+			"tax_id":              taxIDAudit,
 		}
 
 		return s.obs.Observe(ctx, tx, "update", "organization", &eid, before, after)

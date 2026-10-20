@@ -284,7 +284,7 @@ func TestOrganizationService_Create_EncryptsTaxID(t *testing.T) {
 		entityResolver: testEntityResolver(),
 		typeResolver:   testTypeResolver(q),
 	}
-	in := CreateOrganizationInput{LegalName: "Acme Inc", TaxID: "12-3456789"}
+	in := CreateOrganizationInput{LegalName: "Acme Inc", LegalForm: "corporation", TaxID: "12-3456789"}
 	corp, _, err := svc.Create(authedCtx(), q, in)
 	if err != nil {
 		t.Fatalf("Create: %v", err)
@@ -317,7 +317,7 @@ func TestOrganizationService_GetDecryptedTaxID_RoundTrip(t *testing.T) {
 		entityResolver: testEntityResolver(),
 		typeResolver:   testTypeResolver(q),
 	}
-	_, _, err := svc.Create(authedCtx(), q, CreateOrganizationInput{LegalName: "Beta Corp", TaxID: "98-7654321"})
+	_, _, err := svc.Create(authedCtx(), q, CreateOrganizationInput{LegalName: "Beta Corp", LegalForm: "corporation", TaxID: "98-7654321"})
 	if err != nil {
 		t.Fatalf("Create: %v", err)
 	}
@@ -415,7 +415,7 @@ func TestLegalEntityService_GetTaxID_NaturalPerson(t *testing.T) {
 }
 
 // TestLegalEntityService_GetTaxID_Organization verifies GetTaxID returns
-// Type="EIN" for an organization entity.
+// Type="TIN" for an organization entity.
 func TestLegalEntityService_GetTaxID_Organization(t *testing.T) {
 	q := newMockQuerier()
 	cipher := testRotatingCipher(t)
@@ -430,7 +430,7 @@ func TestLegalEntityService_GetTaxID_Organization(t *testing.T) {
 	}
 	leSvc := &LegalEntityService{cipher: cipher}
 	_, _, err := orgSvc.Create(authedCtx(), q, CreateOrganizationInput{
-		LegalName: "Gamma LLC", TaxID: "77-8889999",
+		LegalName: "Gamma LLC", LegalForm: "llc", TaxID: "77-8889999",
 	})
 	if err != nil {
 		t.Fatalf("Create: %v", err)
@@ -446,8 +446,8 @@ func TestLegalEntityService_GetTaxID_Organization(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetTaxID: %v", err)
 	}
-	if taxID.Type != "EIN" {
-		t.Errorf("Type: got %q, want EIN", taxID.Type)
+	if taxID.Type != "TIN" {
+		t.Errorf("Type: got %q, want TIN", taxID.Type)
 	}
 	if taxID.Value != "77-8889999" {
 		t.Errorf("Value: got %q, want 77-8889999", taxID.Value)

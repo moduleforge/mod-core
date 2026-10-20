@@ -126,14 +126,14 @@ func TestEntityUpdateRoutes_Integration_UntrimmedValuesStoredTrimmed(t *testing.
 		return out.UUID
 	}
 	npUUID := create("/entities/natural-persons", `{"given_name":"Ada","family_name":"Lovelace"}`)
-	corpUUID := create("/entities/corporations", `{"legal_name":"Acme","jurisdiction":"DE"}`)
+	corpUUID := create("/entities/organizations", `{"legal_name":"Acme","legal_form":"corporation","jurisdiction":"DE"}`)
 	saUUID := create("/entities/service-accounts", `{"label":"old"}`)
 
 	cases := []struct {
 		name, path, valid, blank, want string
 	}{
 		{"natural person", "/entities/natural-persons/" + npUUID, `{"given_name":"  Grace  "}`, `{"family_name":"   "}`, `"Grace"`},
-		{"organization", "/entities/corporations/" + corpUUID, `{"legal_name":"  Acme Corp  "}`, `{"legal_name":" "}`, `"Acme Corp"`},
+		{"organization", "/entities/organizations/" + corpUUID, `{"legal_name":"  Acme Corp  "}`, `{"legal_name":" "}`, `"Acme Corp"`},
 		{"service account", "/entities/service-accounts/" + saUUID, `{"label":"  new  "}`, `{"label":"\t"}`, `"new"`},
 	}
 	for _, c := range cases {

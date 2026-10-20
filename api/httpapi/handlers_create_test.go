@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -87,17 +88,17 @@ func TestCreateNaturalPerson_422_ServiceError(t *testing.T) {
 	}
 }
 
-// --- POST /entities/corporations ---
+// --- POST /entities/organizations ---
 
-func TestCreateCorporation_201(t *testing.T) {
+func TestCreateOrganization_201(t *testing.T) {
 	entityUUID := uuid.New()
-	corpResult := coredb.Organization{LegalName: "Acme Corp"}
+	corpResult := coredb.Organization{LegalName: "Acme Corp", LegalForm: "llc"}
 	corpSvc := &fakeOrganizationService{createCorp: corpResult, createUUID: entityUUID}
 	d := buildTestDeps(nil, nil, corpSvc, nil)
 	router := NewRouter(d)
 
-	body, _ := json.Marshal(createCorporationRequest{LegalName: "Acme Corp"})
-	req := adminReq(http.MethodPost, "/entities/corporations", bytes.NewBuffer(body))
+	body, _ := json.Marshal(createOrganizationRequest{LegalName: "Acme Corp", LegalForm: "llc"})
+	req := adminReq(http.MethodPost, "/entities/organizations", bytes.NewBuffer(body))
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, req)
@@ -113,13 +114,57 @@ func TestCreateCorporation_201(t *testing.T) {
 	if resp["legal_name"] != "Acme Corp" {
 		t.Errorf("legal_name: got %v", resp["legal_name"])
 	}
+	if resp["legal_form"] != "llc" {
+		t.Errorf("legal_form: got %v, want llc", resp["legal_form"])
+	}
 }
 
-func TestCreateCorporation_400_BadJSON(t *testing.T) {
+func TestCreateOrganization_400_LegalForm(t *testing.T) {
+	for _, form := range []string{"", "   ", "inc", "LLC"} {
+		t.Run("form="+form, func(t *testing.T) {
+			// A forbidden service must not be reached: the stateless check
+			// answers 400 before authorization.
+			orgSvc := &fakeOrganizationService{err: service.ErrForbidden}
+			router := NewRouter(buildTestDeps(nil, nil, orgSvc, nil))
+
+			body, _ := json.Marshal(createOrganizationRequest{LegalName: "Acme", LegalForm: form})
+			req := httptest.NewRequest(http.MethodPost, "/entities/organizations", bytes.NewBuffer(body))
+			req = withActor(req, 2)
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, req)
+
+			if rec.Code != http.StatusBadRequest {
+				t.Fatalf("status: got %d, want %d — body: %s", rec.Code, http.StatusBadRequest, rec.Body.String())
+			}
+			if !strings.Contains(rec.Body.String(), "organizations.legal_form_invalid") {
+				t.Errorf("body missing organizations.legal_form_invalid: %s", rec.Body.String())
+			}
+		})
+	}
+}
+
+func TestUpdateOrganization_400_LegalForm(t *testing.T) {
+	orgSvc := &fakeOrganizationService{err: service.ErrForbidden}
+	router := NewRouter(buildTestDeps(nil, nil, orgSvc, nil))
+
+	req := httptest.NewRequest(http.MethodPut, "/entities/organizations/"+uuid.New().String(), bytes.NewBufferString(`{"legal_form":"inc"}`))
+	req = withActor(req, 2)
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status: got %d, want %d — body: %s", rec.Code, http.StatusBadRequest, rec.Body.String())
+	}
+	if !strings.Contains(rec.Body.String(), "organizations.legal_form_invalid") {
+		t.Errorf("body missing organizations.legal_form_invalid: %s", rec.Body.String())
+	}
+}
+
+func TestCreateOrganization_400_BadJSON(t *testing.T) {
 	d := buildTestDeps(nil, nil, &fakeOrganizationService{}, nil)
 	router := NewRouter(d)
 
-	req := adminReq(http.MethodPost, "/entities/corporations", bytes.NewBufferString("{bad"))
+	req := adminReq(http.MethodPost, "/entities/organizations", bytes.NewBufferString("{bad"))
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, req)
 
@@ -128,13 +173,13 @@ func TestCreateCorporation_400_BadJSON(t *testing.T) {
 	}
 }
 
-func TestCreateCorporation_403_NonAdmin(t *testing.T) {
+func TestCreateOrganization_403_NonAdmin(t *testing.T) {
 	corpSvc := &fakeOrganizationService{err: service.ErrForbidden}
 	d := buildTestDeps(nil, nil, corpSvc, nil)
 	router := NewRouter(d)
 
-	body, _ := json.Marshal(createCorporationRequest{LegalName: "X"})
-	req := httptest.NewRequest(http.MethodPost, "/entities/corporations", bytes.NewBuffer(body))
+	body, _ := json.Marshal(createOrganizationRequest{LegalName: "X", LegalForm: "llc"})
+	req := httptest.NewRequest(http.MethodPost, "/entities/organizations", bytes.NewBuffer(body))
 	req = withActor(req, 2) // non-admin actor; authz denies via service
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, req)

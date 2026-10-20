@@ -240,7 +240,7 @@ func TestGetDisplayName_EndToEnd_RealRegistry(t *testing.T) {
 		naturalPersonsByEntityID: map[int64]coredb.GetNaturalPersonByEntityIDRow{
 			1: {ID: 1, EntityID: 1, GivenName: pgtype.Text{String: "Ada", Valid: true}, FamilyName: pgtype.Text{String: "Lovelace", Valid: true}},
 		},
-		corporationsByEntityID: map[int64]coredb.Organization{
+		organizationsByEntityID: map[int64]coredb.Organization{
 			2: {EntityID: 2, LegalName: "Acme Corp"},
 		},
 		serviceAccountsByEntityID: map[int64]coredb.ServiceAccount{
@@ -277,7 +277,7 @@ func TestGetDisplayName_EndToEnd_RealRegistry(t *testing.T) {
 		}
 	})
 
-	t.Run("corporation renders legal name", func(t *testing.T) {
+	t.Run("organization renders legal name", func(t *testing.T) {
 		rec := getDisplayName(corpUUID)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status: got %d, want %d (body: %s)", rec.Code, http.StatusOK, rec.Body.String())

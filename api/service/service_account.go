@@ -205,7 +205,7 @@ func (s *ServiceAccountService) UpdateByEntityUUID(
 		txQ := s.querier(tx)
 
 		// The before-state feeds the audit record (as the natural-person and
-		// corporation updates do). A missing row surfaces as ErrNotFound here
+		// organization updates do). A missing row surfaces as ErrNotFound here
 		// or, if it vanishes before the update, from UpdateServiceAccountLabel.
 		cur, err := txQ.GetServiceAccountByEntityID(ctx, eid)
 		if err != nil {

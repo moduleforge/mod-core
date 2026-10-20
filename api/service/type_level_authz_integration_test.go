@@ -175,7 +175,7 @@ var typeLevelPaths = []typeLevelPath{
 	{
 		name: "organization",
 		create: func(ctx context.Context, s *service.Services, marker string) error {
-			_, _, err := s.Organization.Create(ctx, s.Querier(), service.CreateOrganizationInput{LegalName: marker})
+			_, _, err := s.Organization.Create(ctx, s.Querier(), service.CreateOrganizationInput{LegalName: marker, LegalForm: "corporation"})
 			return err
 		},
 		count: func(ctx context.Context, p *pgxpool.Pool, marker string) (n int, err error) {

@@ -698,7 +698,7 @@ func TestConcreteTypeAndAncestryResistTempTableShadow(t *testing.T) {
 		t.Fatalf("lookup app type: %v", err)
 	}
 	if err := tx.QueryRow(ctx, `SELECT id FROM public.types WHERE slug = 'organization'`).Scan(&corpID); err != nil {
-		t.Fatalf("lookup corporation type: %v", err)
+		t.Fatalf("lookup organization type: %v", err)
 	}
 	var deprecatedID int64
 	if err := tx.QueryRow(ctx, `
@@ -721,7 +721,7 @@ SELECT $1, id, true, 'x' FROM public.types WHERE slug = 'entity' RETURNING id`, 
 		t.Fatalf("ancestry query: %v", err)
 	}
 	if !got {
-		t.Error("type_is_or_descends_from(corporation, legal_entity) = false under an empty temp types shadow; want true")
+		t.Error("type_is_or_descends_from(organization, legal_entity) = false under an empty temp types shadow; want true")
 	}
 
 	// Shadow rows: the abstract and the deprecated type both claim to be

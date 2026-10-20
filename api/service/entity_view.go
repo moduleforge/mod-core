@@ -38,7 +38,7 @@ type EntityView struct {
 	Profile        *ProfileView
 	Type           *types.TypeInfo // populated when Kind is the type sentinel (types.SentinelSlug)
 	TaxID          string          // plaintext; "" if none or not decrypted
-	TaxIDType      string          // "SSN" | "EIN" | ""
+	TaxIDType      string          // "SSN" | "TIN" | ""
 }
 
 // ServiceAccountView is the service_account part of an EntityView.
@@ -125,8 +125,7 @@ func ResolveEntityView(ctx context.Context, q coredb.Querier, entityID int64, ci
 				return EntityView{}, fmt.Errorf("resolve entity view decrypt tax_id: %w", err)
 			}
 			view.TaxID = val
-			// TODO(organization-service-and-http): relabel as "TIN".
-			view.TaxIDType = "EIN"
+			view.TaxIDType = "TIN"
 		}
 
 	case "service_account":

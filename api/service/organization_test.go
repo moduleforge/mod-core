@@ -3,8 +3,14 @@ package service
 import (
 	"context"
 	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 
+	"github.com/jackc/pgx/v5/pgtype"
+
+	"github.com/moduleforge/core-api/apiresp"
 	"github.com/moduleforge/core-api/observer"
 )
 
@@ -34,7 +40,7 @@ func TestOrganizationService_Create_WritesObserver(t *testing.T) {
 		typeResolver:   testTypeResolver(q),
 	}
 
-	in := CreateOrganizationInput{LegalName: "Acme Corp", Jurisdiction: "DE"}
+	in := CreateOrganizationInput{LegalName: "Acme Corp", LegalForm: "corporation", Jurisdiction: "DE"}
 	corp, entityUUID, err := svc.Create(authedCtx(), q, in)
 	if err != nil {
 		t.Fatalf("Create: unexpected error: %v", err)
@@ -71,7 +77,7 @@ func TestOrganizationService_Create_AuthzDenied(t *testing.T) {
 		typeResolver:   testTypeResolver(q),
 	}
 
-	_, _, err := svc.Create(authedCtx(), q, CreateOrganizationInput{LegalName: "Foo"})
+	_, _, err := svc.Create(authedCtx(), q, CreateOrganizationInput{LegalName: "Foo", LegalForm: "corporation"})
 	if !errors.Is(err, authzErr) {
 		t.Errorf("expected authz error, got %v", err)
 	}
@@ -81,7 +87,7 @@ func TestOrganizationService_Create_EmptyLegalName(t *testing.T) {
 	q := newMockQuerier()
 	svc := newCorpService(t, q)
 
-	_, _, err := svc.Create(authedCtx(), q, CreateOrganizationInput{LegalName: "   "})
+	_, _, err := svc.Create(authedCtx(), q, CreateOrganizationInput{LegalName: "   ", LegalForm: "corporation"})
 	if !errors.Is(err, ErrInvalidInput) {
 		t.Errorf("expected ErrInvalidInput, got %v", err)
 	}
@@ -102,7 +108,7 @@ func TestOrganizationService_GetByEntityUUID_Found(t *testing.T) {
 	svc := newCorpService(t, q)
 
 	// Create via the service to set up all rows.
-	_, entityUUID, err := svc.Create(authedCtx(), q, CreateOrganizationInput{LegalName: "Beta LLC"})
+	_, entityUUID, err := svc.Create(authedCtx(), q, CreateOrganizationInput{LegalName: "Beta LLC", LegalForm: "corporation"})
 	if err != nil {
 		t.Fatalf("setup: %v", err)
 	}
@@ -122,7 +128,7 @@ func TestOrganizationService_Update_AuthzDenied(t *testing.T) {
 
 	// First create via allow-all service.
 	setupSvc := newCorpService(t, q)
-	_, entityUUID, err := setupSvc.Create(authedCtx(), q, CreateOrganizationInput{LegalName: "Gamma Inc"})
+	_, entityUUID, err := setupSvc.Create(authedCtx(), q, CreateOrganizationInput{LegalName: "Gamma Inc", LegalForm: "corporation"})
 	if err != nil {
 		t.Fatalf("setup: %v", err)
 	}
@@ -156,7 +162,7 @@ func TestOrganizationService_Update_AdminSucceeds(t *testing.T) {
 		typeResolver:   testTypeResolver(q),
 	}
 
-	_, entityUUID, err := svc.Create(authedCtx(), q, CreateOrganizationInput{LegalName: "Epsilon Corp"})
+	_, entityUUID, err := svc.Create(authedCtx(), q, CreateOrganizationInput{LegalName: "Epsilon Corp", LegalForm: "corporation"})
 	if err != nil {
 		t.Fatalf("setup: %v", err)
 	}
@@ -164,7 +170,7 @@ func TestOrganizationService_Update_AdminSucceeds(t *testing.T) {
 	rec.observeCalls = nil
 	rec.observeAfterCommitCalls = nil
 
-	ln := "Epsilon Corporation"
+	ln := "Epsilon Holdings"
 	err = svc.UpdateByEntityUUID(authedCtx(), q, entityUUID, UpdateOrganizationInput{LegalName: &ln})
 	if err != nil {
 		t.Fatalf("Update: unexpected error: %v", err)
@@ -191,7 +197,7 @@ func TestOrganizationService_UpdateByEntityUUID_NotFound(t *testing.T) {
 
 // TestOrganizationService_GetByEntityUUID_AuthzDenied verifies that a caller
 // blocked by the Authorizer receives ErrForbidden before any profile data is
-// read. This is the primary enforcement gate for the getCorporation path.
+// read. This is the primary enforcement gate for the getOrganization path.
 func TestOrganizationService_GetByEntityUUID_AuthzDenied(t *testing.T) {
 	q := newMockQuerier()
 	authzErr := errors.New("denied")
@@ -213,12 +219,12 @@ func TestOrganizationService_GetByEntityUUID_AuthzDenied(t *testing.T) {
 	}
 }
 
-// TestOrganizationService_GetByEntityUUID_AdminSeesEIN verifies that an admin
-// caller (Authorize passes) reading an organization with an EIN gets the EIN
+// TestOrganizationService_GetByEntityUUID_AdminSeesTIN verifies that an admin
+// caller (Authorize passes) reading an organization with a tax id gets the TIN
 // included in the returned Profile. The service always decrypts and populates
 // TaxID/TaxIDType when a cipher is configured; the Authorize gate is the only
 // access control at the service layer.
-func TestOrganizationService_GetByEntityUUID_AdminSeesEIN(t *testing.T) {
+func TestOrganizationService_GetByEntityUUID_AdminSeesTIN(t *testing.T) {
 	q := newMockQuerier()
 	cipher := testRotatingCipher(t)
 	svc := &OrganizationService{
@@ -231,12 +237,12 @@ func TestOrganizationService_GetByEntityUUID_AdminSeesEIN(t *testing.T) {
 		typeResolver:   testTypeResolver(q),
 	}
 
-	const plainEIN = "12-3456789"
-	einBlob, err := cipher.Encrypt(context.Background(), plainEIN)
+	const plainTIN = "12-3456789"
+	tinBlob, err := cipher.Encrypt(context.Background(), plainTIN)
 	if err != nil {
-		t.Fatalf("encrypt ein: %v", err)
+		t.Fatalf("encrypt tax_id: %v", err)
 	}
-	entityUUID := q.seedOrganization("Visible Corp", einBlob)
+	entityUUID := q.seedOrganization("Visible Corp", tinBlob)
 
 	profile, err := svc.GetByEntityUUID(context.Background(), q, entityUUID)
 	if err != nil {
@@ -245,22 +251,22 @@ func TestOrganizationService_GetByEntityUUID_AdminSeesEIN(t *testing.T) {
 	if profile.Kind != "organization" {
 		t.Errorf("kind: got %q, want organization", profile.Kind)
 	}
-	if profile.TaxIDType != "EIN" {
-		t.Errorf("TaxIDType: got %q, want EIN", profile.TaxIDType)
+	if profile.TaxIDType != "TIN" {
+		t.Errorf("TaxIDType: got %q, want TIN", profile.TaxIDType)
 	}
-	if profile.TaxID != plainEIN {
-		t.Errorf("TaxID: got %q, want %q", profile.TaxID, plainEIN)
+	if profile.TaxID != plainTIN {
+		t.Errorf("TaxID: got %q, want %q", profile.TaxID, plainTIN)
 	}
 }
 
-// TestOrganizationService_GetByEntityUUID_GrantedCallerSeesEIN verifies that a
+// TestOrganizationService_GetByEntityUUID_GrantedCallerSeesTIN verifies that a
 // non-admin caller whose Authorize check passes (grant-based) also receives the
-// full profile including EIN. For organizations there is no "subject" own-predicate
+// full profile including the TIN. For organizations there is no "subject" own-predicate
 // (non-admins are never organizations), so any caller that clears the Authorize
 // gate is treated equivalently at the service layer. The HTTP handler's
 // profileResponse includes tax_id for every authorized caller; further field-level
 // restriction is a future hardening step documented in next-steps.md.
-func TestOrganizationService_GetByEntityUUID_GrantedCallerSeesEIN(t *testing.T) {
+func TestOrganizationService_GetByEntityUUID_GrantedCallerSeesTIN(t *testing.T) {
 	q := newMockQuerier()
 	cipher := testRotatingCipher(t)
 	// allowAllAuthz simulates a non-admin caller whose grant-based check passed.
@@ -274,23 +280,130 @@ func TestOrganizationService_GetByEntityUUID_GrantedCallerSeesEIN(t *testing.T) 
 		typeResolver:   testTypeResolver(q),
 	}
 
-	const plainEIN = "98-7654321"
-	einBlob, err := cipher.Encrypt(context.Background(), plainEIN)
+	const plainTIN = "98-7654321"
+	tinBlob, err := cipher.Encrypt(context.Background(), plainTIN)
 	if err != nil {
-		t.Fatalf("encrypt ein: %v", err)
+		t.Fatalf("encrypt tax_id: %v", err)
 	}
-	entityUUID := q.seedOrganization("Granted Corp", einBlob)
+	entityUUID := q.seedOrganization("Granted Corp", tinBlob)
 
 	profile, err := svc.GetByEntityUUID(context.Background(), q, entityUUID)
 	if err != nil {
 		t.Fatalf("GetByEntityUUID: unexpected error: %v", err)
 	}
-	// Any caller cleared by Authorize receives the full profile including EIN.
+	// Any caller cleared by Authorize receives the full profile including the TIN.
 	// No secondary subject-based strip happens at the service layer for organizations.
-	if profile.TaxID != plainEIN {
-		t.Errorf("TaxID: got %q, want %q", profile.TaxID, plainEIN)
+	if profile.TaxID != plainTIN {
+		t.Errorf("TaxID: got %q, want %q", profile.TaxID, plainTIN)
 	}
-	if profile.TaxIDType != "EIN" {
-		t.Errorf("TaxIDType: got %q, want EIN", profile.TaxIDType)
+	if profile.TaxIDType != "TIN" {
+		t.Errorf("TaxIDType: got %q, want TIN", profile.TaxIDType)
+	}
+}
+
+// ownerAwareAuthz is an Authorizer that also implements the owner-scoped
+// type-level capability and records its calls.
+type ownerAwareAuthz struct {
+	allowAllAuthz
+	calls []ownerCall
+}
+
+type ownerCall struct {
+	op      string
+	typeID  int64
+	ownerID int64
+}
+
+func (a *ownerAwareAuthz) AuthorizeTypeIn(_ context.Context, op string, typeID, ownerID int64) error {
+	a.calls = append(a.calls, ownerCall{op, typeID, ownerID})
+	return nil
+}
+
+func TestOrganizationService_Create_LegalFormValidation(t *testing.T) {
+	for _, tc := range []struct {
+		form string
+		ok   bool
+	}{
+		{"corporation", true},
+		{"llc", true},
+		{"partnership", true},
+		{"nonprofit", true},
+		{"public_body", true},
+		{"trust", true},
+		{"", false},
+		{"  ", false},
+		{"inc", false},
+		{"LLC", false},
+	} {
+		t.Run(tc.form, func(t *testing.T) {
+			q := newMockQuerier()
+			svc := newCorpService(t, q)
+			_, _, err := svc.Create(authedCtx(), q, CreateOrganizationInput{LegalName: "Acme", LegalForm: tc.form})
+			if tc.ok {
+				if err != nil {
+					t.Fatalf("unexpected error: %v", err)
+				}
+				return
+			}
+			if !errors.Is(err, ErrInvalidInput) {
+				t.Fatalf("want ErrInvalidInput, got %v", err)
+			}
+			rec := httptest.NewRecorder()
+			apiresp.WriteError(rec, httptest.NewRequest(http.MethodPost, "/", nil), err)
+			if !strings.Contains(rec.Body.String(), "organizations.legal_form_invalid") {
+				t.Errorf("want organizations.legal_form_invalid detail, got %s", rec.Body.String())
+			}
+			if len(q.organizations) != 0 {
+				t.Errorf("an organization row was created for invalid legal_form %q", tc.form)
+			}
+		})
+	}
+}
+
+func TestOrganizationService_Create_AuthorizesTypeInResolvedOwner(t *testing.T) {
+	q := newMockQuerier()
+	q.ownershipSubject = pgtype.Int8{Int64: 77, Valid: true}
+	az := &ownerAwareAuthz{}
+	svc := newCorpService(t, q)
+	svc.az = az
+
+	_, _, err := svc.Create(authedCtx(), q, CreateOrganizationInput{
+		LegalName: "Acme", LegalForm: "trust", RegistrationNumber: "HRB 123",
+	})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	typeID := q.types["organization"].ID
+	if len(az.calls) != 1 || az.calls[0] != (ownerCall{"create", typeID, 77}) {
+		t.Errorf("AuthorizeTypeIn calls = %+v; want exactly [{create %d 77}]", az.calls, typeID)
+	}
+	for _, o := range q.organizations {
+		if o.LegalForm != "trust" || o.RegistrationNumber.String != "HRB 123" {
+			t.Errorf("stored organization = %+v; want legal_form trust, registration_number HRB 123", o)
+		}
+	}
+}
+
+func TestOrganizationService_Update_LegalFormAndRegistrationNumber(t *testing.T) {
+	q := newMockQuerier()
+	svc := newCorpService(t, q)
+	_, entityUUID, err := svc.Create(authedCtx(), q, CreateOrganizationInput{LegalName: "Acme", LegalForm: "llc"})
+	if err != nil {
+		t.Fatalf("setup: %v", err)
+	}
+
+	bad := "inc"
+	if err := svc.UpdateByEntityUUID(authedCtx(), q, entityUUID, UpdateOrganizationInput{LegalForm: &bad}); !errors.Is(err, ErrInvalidInput) {
+		t.Errorf("invalid legal_form: want ErrInvalidInput, got %v", err)
+	}
+
+	form, reg := "nonprofit", "R-1"
+	if err := svc.UpdateByEntityUUID(authedCtx(), q, entityUUID, UpdateOrganizationInput{LegalForm: &form, RegistrationNumber: &reg}); err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+	for _, o := range q.organizations {
+		if o.LegalForm != "nonprofit" || o.RegistrationNumber.String != "R-1" {
+			t.Errorf("stored organization = %+v", o)
+		}
 	}
 }
