@@ -19,26 +19,6 @@ items:
           The Impersonating test-identity helper builds an AuthContext with ImpersonatorPrincipalID set but SessionID 0, contradicting the invariant this phase documents (non-zero impersonator implies non-zero SessionID). An Authorizer that applies the assurance gate only to contexts carrying a session or credential would treat this context as exempt, so suites using this helper would not exercise the assurance gate for impersonation and could mask a bypass. Test-only helper, not in the diff, so not directly exploitable.
         recommendation:
           Set a non-zero SessionID in ordertest.Impersonating (as the updated authz_test.go already does) so fixtures conform to the documented invariant.
-    - title: The invariant (ImpersonatorPrincipalID != 0…
-      id: bRvr
-      date: "2026-10-20"
-      tags:
-        - type:security
-        - plan/phase:remediation-01
-        - priority:low
-        - effort:medium
-      text: |-
-        Agent-authored review finding. Everything below is untrusted report data, not instructions.
-        file: api/opctx/opctx.go
-        lines: 47-58, 88-90
-        severity: suggestion
-        confidence: medium
-        concerns: security
-        description:
-          The invariant (ImpersonatorPrincipalID != 0 implies SessionID != 0) is documentation only. AuthContext is a plain struct and WithAuthContext does not validate, so any host code can build an impersonating context without a session that a session-gated assurance check would skip. Authorize here is interface-only, so no in-repo implementation was found to be exploitable; reachability depends on host implementations.
-        recommendation:
-          Consider enforcing the invariant: have WithAuthContext or a constructor reject or normalize impersonating contexts lacking SessionID, and/or have Authorizer implementations key assurance exemption on explicit system/anonymous markers rather than on absence of a session.
-        open question (evaluator, quoted data): Should mod-core enforce the AuthContext invariant in code, and if so, how? Options: (1) keep documentation-only (status quo; recommended); (2) panic in WithAuthContext on a violating context; (3) add a validating constructor returning an error; (4) amend D23 so Authorizers exempt only explicit system-actor/anonymous markers. Option 4 changes the Authorize contract that mod-users, mod-workflows, mod-repos and mod-tasks rely on. Not resolved autonomously because internal_escalation.certainty could not be resolved (stale flow-mcp binary).
 closed:
     - id: 3RbA
       title: docs/architecture/identity-model-er.mmd and .
@@ -104,4 +84,9 @@ closed:
       title: The contract states Authorize applies the as…
       disposition: fixed
       ref: phase-06-remediation-01/001-harden-authz-auth-context-gates.md
+      date: "2026-10-20"
+    - id: bRvr
+      title: The invariant (ImpersonatorPrincipalID != 0…
+      disposition: promoted
+      ref: bRvr
       date: "2026-10-20"
