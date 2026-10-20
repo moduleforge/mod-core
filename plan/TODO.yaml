@@ -61,6 +61,7 @@ phases:
     - number: 2
       slug: identity-schema-and-entity-services
       title: Identity Schema and Entity Services
+      diff_base: e013ad1ad1fbc448abf78d5e2d24ca8f1de3ce61
       tasks:
         - number: 1
           slug: rewrite-baseline-schema
