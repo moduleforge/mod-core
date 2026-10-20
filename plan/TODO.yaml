@@ -151,11 +151,13 @@ phases:
           slug: adapt-authorization-tests-to-new-schema
           title: Adapt Authorization Tests to New Schema
           path: phase-02-identity-schema-and-entity-services/008-adapt-authorization-tests-to-new-schema.md
-          done: false
+          done: true
           tier: sonnet-med
+          digest: Adapted authorization generator and type-level tests to the new schema; natural persons self-owned, service accounts seeded with owner and personal profile, user-held profiles as Create-path actors, corporation fixtures renamed. Full integration suite green with no skips.
           git:
-            branch: null
-            commit: []
+            branch: plan/identity-model-impl-02-008
+            commit:
+                - f94a653
             merge: null
         - number: 9
           slug: service-layer-invariant-tests
