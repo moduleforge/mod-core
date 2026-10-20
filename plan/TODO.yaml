@@ -265,5 +265,6 @@ phases:
             - 4GCM
           git:
             branch: plan/identity-model-impl-06-001
-            commit: []
+            commit:
+                - f7a57cb
             merge: null
