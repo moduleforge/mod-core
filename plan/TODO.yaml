@@ -35,7 +35,7 @@ phases:
           slug: apiresp-action-required-error
           title: Apiresp Action Required Error
           path: phase-01-auth-context-and-authz-contract/004-apiresp-action-required-error.md
-          done: false
+          done: true
           tier: sonnet-med
           digest: Added ActionRequiredError and ActionRequired in api/apiresp/action_error.go. WriteError now delegates it to WriteActionRequired before classify, and Unwrap maps 409 to ErrConflict, 403 to ErrForbidden and anything else to nil. Also added the doc comments, a table-driven test file and the AGENTS.md apiresp row (including Conflict, ActionCode and WriteActionRequired).
           git:
