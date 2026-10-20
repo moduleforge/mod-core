@@ -23,7 +23,7 @@ phases:
           slug: opctx-auth-context
           title: Opctx Auth Context
           path: phase-01-auth-context-and-authz-contract/002-opctx-auth-context.md
-          done: false
+          done: true
           tier: sonnet-med
           digest: Replaced the opctx actor and sudo accessors with AuthContext, Auth, ProfileID and WithSystemActor, per section 7.1 of the API surface. Migrated all mod-core call sites, ordertest identities and tests. Rewrote the AGENTS.md opctx/ row. Build, test, lint and the full integration suite pass.
           git:
