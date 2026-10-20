@@ -84,7 +84,8 @@ phases:
           digest: 'Regenerated model/queries and model/db for the identity model: principals, system_actors, profiles, platform_settings, profile_policy_confirmations, organizations added; corporations removed; entities three-arg CreateEntity; service_accounts keyed by entity_id. SQLSTATE helpers MF003/MF004/MF005 added and MF002 helpers removed. Stub Queriers updated. Validation passes except a grep that remains only in task 003/007 owned test files.'
           git:
             branch: plan/identity-model-impl-02-002
-            commit: []
+            commit:
+                - 854c24f
             merge: null
         - number: 3
           slug: entity-types-and-service-core
