@@ -146,7 +146,7 @@ phases:
             branch: plan/identity-model-impl-02-007
             commit:
                 - 3d6e6c3
-            merge: null
+            merge: a20b956
         - number: 8
           slug: adapt-authorization-tests-to-new-schema
           title: Adapt Authorization Tests to New Schema
