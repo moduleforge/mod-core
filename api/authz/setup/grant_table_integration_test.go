@@ -8,7 +8,7 @@ package setup_test
 // accessible_<slug>_ids_for_actor SQL functions and inspecting actual query
 // results — correct row-level access for the six resource slugs mod-core can
 // exercise without depending on any downstream module's schema:
-// natural_person, corporation, service_account, legal_entity,
+// natural_person, organization, service_account, legal_entity,
 // authz_actor_group, authz_target_group. ("tag" and "task", which depend on
 // mod-tags/mod-tasks schema, are covered by sibling integration-verification
 // tasks in this phase.)
@@ -92,6 +92,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/moduleforge/core-api/authz/setup"
@@ -107,11 +108,11 @@ import (
 var pool *pgxpool.Pool
 
 // coreQ wraps pool with mod-core's own sqlc-generated queries (CreateEntity,
-// CreateLegalEntity, CreateNaturalPerson, CreateCorporation,
+// CreateLegalEntity, CreateNaturalPerson, CreateOrganization,
 // CreateServiceAccount, GetTypeBySlug) — the same queries mod-core's own
 // service layer uses, so seed data is created exactly the way production
 // code creates it. In particular, every CreateEntity call here exercises the
-// real entities_owner_self_default trigger from 0001_baseline.sql.
+// real owner-domain triggers from 0001_baseline.sql.
 var coreQ *coredb.Queries
 
 // coreGrantVerifyDB is the dedicated shadow database for this suite, distinct
@@ -373,19 +374,41 @@ ON CONFLICT (slug) DO NOTHING`
 // Entity seed helpers
 // ---------------------------------------------------------------------------
 
+// nextEntityID peeks the id the next entities INSERT will receive, so a
+// natural person can name itself as its own owner through the three-argument
+// core_create_entity (a natural person is a legal entity, inside the owner
+// domain, so it may own itself; only users default to self-ownership). The
+// suite runs its tests serially against its own database, so no other insert
+// can interleave between the peek and the create.
+func nextEntityID(t *testing.T, ctx context.Context) int64 {
+	t.Helper()
+	var id int64
+	const q = `SELECT CASE WHEN is_called THEN last_value + 1 ELSE last_value END
+FROM entities_id_seq`
+	if err := pool.QueryRow(ctx, q).Scan(&id); err != nil {
+		t.Fatalf("nextEntityID: %v", err)
+	}
+	return id
+}
+
 // seedNaturalPerson inserts entity -> legal_entity -> natural_person and
-// returns the entity's internal ID. The owns-itself trigger
-// (entities_owner_self_default, from 0001_baseline.sql) sets owner_id = id
-// automatically on the entities INSERT.
+// returns the entity's internal ID. The person is created self-owned
+// (owner_id = its own id) through the three-argument CreateEntity, because
+// natural persons are no longer self-owned by default; the own-arm tests rely
+// on the actor owning itself.
 func seedNaturalPerson(t *testing.T, ctx context.Context) int64 {
 	t.Helper()
 	typ, err := coreQ.GetTypeBySlug(ctx, "natural_person")
 	if err != nil {
 		t.Fatalf("seedNaturalPerson: resolve type: %v", err)
 	}
-	ent, err := coreQ.CreateEntity(ctx, coredb.CreateEntityParams{FundamentalTypeID: typ.ID})
+	self := nextEntityID(t, ctx)
+	ent, err := coreQ.CreateEntity(ctx, coredb.CreateEntityParams{FundamentalTypeID: typ.ID, OwnerID: pgtype.Int8{Int64: self, Valid: true}})
 	if err != nil {
 		t.Fatalf("seedNaturalPerson: create entity: %v", err)
+	}
+	if ent.ID != self {
+		t.Fatalf("seedNaturalPerson: entity id %d != peeked id %d", ent.ID, self)
 	}
 	if _, err := coreQ.CreateLegalEntity(ctx, ent.ID); err != nil {
 		t.Fatalf("seedNaturalPerson: create legal_entity: %v", err)
@@ -396,9 +419,9 @@ func seedNaturalPerson(t *testing.T, ctx context.Context) int64 {
 	return ent.ID
 }
 
-// seedOrganization inserts entity -> legal_entity -> corporation and returns
-// the entity's internal ID. No creation path ever sets owner_id for
-// corporations; it stays NULL.
+// seedOrganization inserts entity -> legal_entity -> organization (legal_form
+// "corporation") and returns the entity's internal ID. The organization is
+// created unowned; owner_id stays NULL.
 func seedOrganization(t *testing.T, ctx context.Context, legalName string) int64 {
 	t.Helper()
 	typ, err := coreQ.GetTypeBySlug(ctx, "organization")
@@ -413,26 +436,55 @@ func seedOrganization(t *testing.T, ctx context.Context, legalName string) int64
 		t.Fatalf("seedOrganization: create legal_entity: %v", err)
 	}
 	if _, err := coreQ.CreateOrganization(ctx, coredb.CreateOrganizationParams{EntityID: ent.ID, LegalName: legalName, LegalForm: "corporation"}); err != nil {
-		t.Fatalf("seedOrganization: create corporation: %v", err)
+		t.Fatalf("seedOrganization: create organization: %v", err)
 	}
 	return ent.ID
 }
 
-// seedServiceAccount inserts entity -> service_account and returns the
-// entity's internal ID. Like natural_person, the owns-itself trigger sets
-// owner_id = id automatically.
-func seedServiceAccount(t *testing.T, ctx context.Context, label string) int64 {
+// seedServiceAccount inserts entity -> principal -> service_account owned by
+// owner, plus the account's personal profile, and returns the account's entity
+// ID. A service account must be owned by a user or legal entity other than
+// itself, and the deferred profile invariant requires its one personal profile
+// to be committed with it, so everything is written in one transaction.
+func seedServiceAccount(t *testing.T, ctx context.Context, label string, owner int64) int64 {
 	t.Helper()
-	typ, err := coreQ.GetTypeBySlug(ctx, "service_account")
+	saType, err := coreQ.GetTypeBySlug(ctx, "service_account")
 	if err != nil {
 		t.Fatalf("seedServiceAccount: resolve type: %v", err)
 	}
-	ent, err := coreQ.CreateEntity(ctx, coredb.CreateEntityParams{FundamentalTypeID: typ.ID})
+	profileType, err := coreQ.GetTypeBySlug(ctx, "profile")
+	if err != nil {
+		t.Fatalf("seedServiceAccount: resolve profile type: %v", err)
+	}
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatalf("seedServiceAccount: begin: %v", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }() // no-op after a successful Commit
+	q := coreQ.WithTx(tx)
+	ownerID := pgtype.Int8{Int64: owner, Valid: true}
+	ent, err := q.CreateEntity(ctx, coredb.CreateEntityParams{FundamentalTypeID: saType.ID, OwnerID: ownerID})
 	if err != nil {
 		t.Fatalf("seedServiceAccount: create entity: %v", err)
 	}
-	if _, err := coreQ.CreateServiceAccount(ctx, coredb.CreateServiceAccountParams{EntityID: ent.ID, Label: label}); err != nil {
+	if _, err := q.CreatePrincipal(ctx, ent.ID); err != nil {
+		t.Fatalf("seedServiceAccount: create principal: %v", err)
+	}
+	if _, err := q.CreateServiceAccount(ctx, coredb.CreateServiceAccountParams{EntityID: ent.ID, Label: label}); err != nil {
 		t.Fatalf("seedServiceAccount: create service_account: %v", err)
+	}
+	pe, err := q.CreateEntity(ctx, coredb.CreateEntityParams{FundamentalTypeID: profileType.ID, OwnerID: ownerID})
+	if err != nil {
+		t.Fatalf("seedServiceAccount: create profile entity: %v", err)
+	}
+	now := time.Now()
+	if _, err := q.CreateProfile(ctx, coredb.CreateProfileParams{
+		EntityID: pe.ID, HolderID: ent.ID, Status: "active", Source: "manual", StartedAt: &now,
+	}); err != nil {
+		t.Fatalf("seedServiceAccount: create personal profile: %v", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatalf("seedServiceAccount: commit: %v", err)
 	}
 	return ent.ID
 }
@@ -591,23 +643,28 @@ func TestGrantVerification_NaturalPerson(t *testing.T) {
 func TestGrantVerification_ServiceAccount(t *testing.T) {
 	ctx := context.Background()
 
-	actorA := seedServiceAccount(t, ctx, "Service A")
-	actorB := seedServiceAccount(t, ctx, "Service B")
+	// A service account cannot own anything (it is outside the owner domain),
+	// so the own arm is exercised from the owning natural person's side: an
+	// owner sees the service accounts it owns, and not another owner's.
+	ownerA := seedNaturalPerson(t, ctx)
+	ownerB := seedNaturalPerson(t, ctx)
+	saA := seedServiceAccount(t, ctx, "Service A", ownerA)
+	saB := seedServiceAccount(t, ctx, "Service B", ownerB)
 
-	// Own arm: identical owns-itself semantics as natural_person.
-	ownIDs := accessibleIDs(t, ctx, "service_account", actorA)
-	if !containsID(ownIDs, actorA) {
-		t.Errorf("own arm: expected actorA (%d) to see itself; got %v", actorA, ownIDs)
+	// Own arm.
+	ownIDs := accessibleIDs(t, ctx, "service_account", ownerA)
+	if !containsID(ownIDs, saA) {
+		t.Errorf("own arm: expected owner A (%d) to see its service account %d; got %v", ownerA, saA, ownIDs)
 	}
-	if containsID(ownIDs, actorB) {
-		t.Errorf("own arm: actorA must not see actorB's (%d) row; got %v", actorB, ownIDs)
+	if containsID(ownIDs, saB) {
+		t.Errorf("own arm: owner A must not see owner B's service account %d; got %v", saB, ownIDs)
 	}
 
 	// Wildcard arm.
 	wildcardActor := seedNaturalPerson(t, ctx)
 	seedWildcardGrant(t, ctx, wildcardActor)
 	wildcardIDs := accessibleIDs(t, ctx, "service_account", wildcardActor)
-	for _, want := range []int64{actorA, actorB} {
+	for _, want := range []int64{saA, saB} {
 		if !containsID(wildcardIDs, want) {
 			t.Errorf("wildcard arm: expected to see entity %d; got %v", want, wildcardIDs)
 		}
@@ -615,8 +672,8 @@ func TestGrantVerification_ServiceAccount(t *testing.T) {
 
 	// Target-chain arm.
 	chainActor := seedNaturalPerson(t, ctx)
-	grantedTarget := seedServiceAccount(t, ctx, "Granted Service")
-	ungrantedControl := seedServiceAccount(t, ctx, "Ungranted Service")
+	grantedTarget := seedServiceAccount(t, ctx, "Granted Service", ownerB)
+	ungrantedControl := seedServiceAccount(t, ctx, "Ungranted Service", ownerB)
 	seedTargetChainGrant(t, ctx, chainActor, grantedTarget)
 	chainIDs := accessibleIDs(t, ctx, "service_account", chainActor)
 	if !containsID(chainIDs, grantedTarget) {
@@ -627,42 +684,42 @@ func TestGrantVerification_ServiceAccount(t *testing.T) {
 	}
 }
 
-func TestGrantVerification_Corporation(t *testing.T) {
+func TestGrantVerification_Organization(t *testing.T) {
 	ctx := context.Background()
 
-	corpA := seedOrganization(t, ctx, "Corp A")
+	orgA := seedOrganization(t, ctx, "Corp A")
 	requester := seedNaturalPerson(t, ctx) // any actor entity; corp ownership is never set
 
-	// Own arm invariant: no creation path ever sets a corporation's owner_id
+	// Own arm invariant: no creation path ever sets a organization's owner_id
 	// (the owns-itself trigger's predicate only matches natural_person /
 	// service_account), so it stays NULL. A plain, non-wildcard, non-granted
-	// actor must see NO corporation rows — this is now a data-layer
+	// actor must see NO organization rows — this is now a data-layer
 	// invariant, verified here against a live query result rather than by
 	// SQL-text inspection (see plan/notes/generic-generator-collapse.md).
 	noAccessIDs := accessibleIDs(t, ctx, "organization", requester)
-	if containsID(noAccessIDs, corpA) {
-		t.Errorf("own arm: non-owning actor must not see corporation %d; got %v", corpA, noAccessIDs)
+	if containsID(noAccessIDs, orgA) {
+		t.Errorf("own arm: non-owning actor must not see organization %d; got %v", orgA, noAccessIDs)
 	}
 
 	// Wildcard arm.
 	wildcardActor := seedNaturalPerson(t, ctx)
 	seedWildcardGrant(t, ctx, wildcardActor)
 	wildcardIDs := accessibleIDs(t, ctx, "organization", wildcardActor)
-	if !containsID(wildcardIDs, corpA) {
-		t.Errorf("wildcard arm: expected to see corporation %d; got %v", corpA, wildcardIDs)
+	if !containsID(wildcardIDs, orgA) {
+		t.Errorf("wildcard arm: expected to see organization %d; got %v", orgA, wildcardIDs)
 	}
 
 	// Target-chain arm.
 	chainActor := seedNaturalPerson(t, ctx)
-	grantedCorp := seedOrganization(t, ctx, "Granted Corp")
-	ungrantedCorp := seedOrganization(t, ctx, "Ungranted Corp")
-	seedTargetChainGrant(t, ctx, chainActor, grantedCorp)
+	grantedOrg := seedOrganization(t, ctx, "Granted Corp")
+	ungrantedOrg := seedOrganization(t, ctx, "Ungranted Corp")
+	seedTargetChainGrant(t, ctx, chainActor, grantedOrg)
 	chainIDs := accessibleIDs(t, ctx, "organization", chainActor)
-	if !containsID(chainIDs, grantedCorp) {
-		t.Errorf("target-chain arm: expected to see granted corporation %d; got %v", grantedCorp, chainIDs)
+	if !containsID(chainIDs, grantedOrg) {
+		t.Errorf("target-chain arm: expected to see granted organization %d; got %v", grantedOrg, chainIDs)
 	}
-	if containsID(chainIDs, ungrantedCorp) {
-		t.Errorf("target-chain arm: must not see ungranted corporation %d; got %v", ungrantedCorp, chainIDs)
+	if containsID(chainIDs, ungrantedOrg) {
+		t.Errorf("target-chain arm: must not see ungranted organization %d; got %v", ungrantedOrg, chainIDs)
 	}
 }
 
@@ -670,12 +727,12 @@ func TestGrantVerification_LegalEntity(t *testing.T) {
 	ctx := context.Background()
 
 	// Own arm: legal_entity's own-arm is the union of natural_person (owns
-	// itself) and corporation (never owned) rows, scoped by
+	// itself) and organization (never owned) rows, scoped by
 	// type_is_or_descends_from(..., 'legal_entity'). actorNP owns itself;
-	// corpA is never owned by anyone; otherNP is a different actor's row.
+	// orgA is never owned by anyone; otherNP is a different actor's row.
 	actorNP := seedNaturalPerson(t, ctx)
 	otherNP := seedNaturalPerson(t, ctx)
-	corpA := seedOrganization(t, ctx, "LE Corp A")
+	orgA := seedOrganization(t, ctx, "LE Corp A")
 
 	ownIDs := accessibleIDs(t, ctx, "legal_entity", actorNP)
 	if !containsID(ownIDs, actorNP) {
@@ -684,35 +741,35 @@ func TestGrantVerification_LegalEntity(t *testing.T) {
 	if containsID(ownIDs, otherNP) {
 		t.Errorf("own arm: must not see other actor's natural_person row %d; got %v", otherNP, ownIDs)
 	}
-	if containsID(ownIDs, corpA) {
-		t.Errorf("own arm: must not see unowned corporation %d; got %v", corpA, ownIDs)
+	if containsID(ownIDs, orgA) {
+		t.Errorf("own arm: must not see unowned organization %d; got %v", orgA, ownIDs)
 	}
 
-	// Wildcard arm: sees both natural_person and corporation rows under
+	// Wildcard arm: sees both natural_person and organization rows under
 	// legal_entity — proves the dropped sub-type delegation is behaviorally
 	// identical to the union the old delegation produced.
 	wildcardActor := seedNaturalPerson(t, ctx)
 	seedWildcardGrant(t, ctx, wildcardActor)
 	wildcardIDs := accessibleIDs(t, ctx, "legal_entity", wildcardActor)
-	for _, want := range []int64{actorNP, otherNP, corpA} {
+	for _, want := range []int64{actorNP, otherNP, orgA} {
 		if !containsID(wildcardIDs, want) {
 			t.Errorf("wildcard arm: expected to see legal_entity row %d; got %v", want, wildcardIDs)
 		}
 	}
 
-	// Target-chain arm, exercised against a corporation target — proves the
+	// Target-chain arm, exercised against a organization target — proves the
 	// chain works across concrete sub-types via the single generic
 	// legal_entity predicate (no per-subtype delegation).
 	chainActor := seedNaturalPerson(t, ctx)
-	grantedCorp := seedOrganization(t, ctx, "LE Granted Corp")
-	ungrantedCorp := seedOrganization(t, ctx, "LE Ungranted Corp")
-	seedTargetChainGrant(t, ctx, chainActor, grantedCorp)
+	grantedOrg := seedOrganization(t, ctx, "LE Granted Corp")
+	ungrantedOrg := seedOrganization(t, ctx, "LE Ungranted Corp")
+	seedTargetChainGrant(t, ctx, chainActor, grantedOrg)
 	chainIDs := accessibleIDs(t, ctx, "legal_entity", chainActor)
-	if !containsID(chainIDs, grantedCorp) {
-		t.Errorf("target-chain arm: expected to see granted corporation %d; got %v", grantedCorp, chainIDs)
+	if !containsID(chainIDs, grantedOrg) {
+		t.Errorf("target-chain arm: expected to see granted organization %d; got %v", grantedOrg, chainIDs)
 	}
-	if containsID(chainIDs, ungrantedCorp) {
-		t.Errorf("target-chain arm: must not see ungranted corporation %d; got %v", ungrantedCorp, chainIDs)
+	if containsID(chainIDs, ungrantedOrg) {
+		t.Errorf("target-chain arm: must not see ungranted organization %d; got %v", ungrantedOrg, chainIDs)
 	}
 }
 
@@ -797,19 +854,19 @@ func TestGrantVerification_CrossTypeIsolation(t *testing.T) {
 	ctx := context.Background()
 
 	actorNP := seedNaturalPerson(t, ctx) // owns itself
-	corpEntity := seedOrganization(t, ctx, "Isolation Corp")
+	orgEntity := seedOrganization(t, ctx, "Isolation Corp")
 
-	corpIDs := accessibleIDs(t, ctx, "organization", actorNP)
-	if containsID(corpIDs, actorNP) {
-		t.Errorf("cross-type isolation: actor's own natural_person entity %d leaked into corporation access; got %v", actorNP, corpIDs)
+	orgIDs := accessibleIDs(t, ctx, "organization", actorNP)
+	if containsID(orgIDs, actorNP) {
+		t.Errorf("cross-type isolation: actor's own natural_person entity %d leaked into organization access; got %v", actorNP, orgIDs)
 	}
 
 	npIDs := accessibleIDs(t, ctx, "natural_person", actorNP)
 	if !containsID(npIDs, actorNP) {
 		t.Errorf("cross-type isolation: expected actor to see its own natural_person row %d; got %v", actorNP, npIDs)
 	}
-	if containsID(npIDs, corpEntity) {
-		t.Errorf("cross-type isolation: corporation entity %d leaked into natural_person access; got %v", corpEntity, npIDs)
+	if containsID(npIDs, orgEntity) {
+		t.Errorf("cross-type isolation: organization entity %d leaked into natural_person access; got %v", orgEntity, npIDs)
 	}
 }
 
@@ -914,15 +971,15 @@ func assertIDSet(t *testing.T, label string, got, want []int64) {
 
 func TestGrantVerification_TypeGrantInstanceSemantics(t *testing.T) {
 	ctx := context.Background()
-	corpType := typeEntityID(t, ctx, "organization")
+	orgType := typeEntityID(t, ctx, "organization")
 	leType := typeEntityID(t, ctx, "legal_entity")
 	sentinel := typeEntityID(t, ctx, "type")
 
-	t.Run("direct grant on corporation type entity", func(t *testing.T) {
+	t.Run("direct grant on organization type entity", func(t *testing.T) {
 		actor := seedNaturalPerson(t, ctx)
 		otherNP := seedNaturalPerson(t, ctx)
 		seedOrganization(t, ctx, "Inst Corp 1")
-		grantDirect(t, ctx, actor, corpType)
+		grantDirect(t, ctx, actor, orgType)
 		// Created after the grant: still covered.
 		seedOrganization(t, ctx, "Inst Corp 2")
 
@@ -936,11 +993,11 @@ func TestGrantVerification_TypeGrantInstanceSemantics(t *testing.T) {
 		}
 
 		le := accessibleIDs(t, ctx, "legal_entity", actor)
-		assertIDSet(t, "legal_entity (corporations + own row)", le, append(append([]int64{}, corps...), actor))
+		assertIDSet(t, "legal_entity (organizations + own row)", le, append(append([]int64{}, corps...), actor))
 
 		// Direct arm: the granted type entity itself is listed under slug
 		// type, and no other type entity is.
-		assertIDSet(t, "type (direct arm only)", accessibleIDs(t, ctx, "type", actor), []int64{corpType})
+		assertIDSet(t, "type (direct arm only)", accessibleIDs(t, ctx, "type", actor), []int64{orgType})
 	})
 
 	t.Run("grant on legal_entity type entity is exact-type only", func(t *testing.T) {
@@ -948,7 +1005,7 @@ func TestGrantVerification_TypeGrantInstanceSemantics(t *testing.T) {
 		corp := seedOrganization(t, ctx, "Inst Corp LE")
 		grantDirect(t, ctx, actor, leType)
 		if ids := accessibleIDs(t, ctx, "organization", actor); containsID(ids, corp) || len(ids) != 0 {
-			t.Errorf("corporation: legal_entity grant must list no corporation; got %v", ids)
+			t.Errorf("organization: legal_entity grant must list no organization; got %v", ids)
 		}
 		// No concrete instance has fundamental type legal_entity.
 		assertIDSet(t, "legal_entity", accessibleIDs(t, ctx, "legal_entity", actor), []int64{actor})
@@ -957,7 +1014,7 @@ func TestGrantVerification_TypeGrantInstanceSemantics(t *testing.T) {
 	t.Run("type-only target group", func(t *testing.T) {
 		actor := seedNaturalPerson(t, ctx)
 		seedOrganization(t, ctx, "Inst Corp G")
-		group := seedTargetGroupOf(t, ctx, corpType)
+		group := seedTargetGroupOf(t, ctx, orgType)
 		grantDirect(t, ctx, actor, group)
 		assertIDSet(t, "organization", accessibleIDs(t, ctx, "organization", actor), instanceIDsOfType(t, ctx, "organization"))
 	})
@@ -965,7 +1022,7 @@ func TestGrantVerification_TypeGrantInstanceSemantics(t *testing.T) {
 	t.Run("nested type-only target group", func(t *testing.T) {
 		actor := seedNaturalPerson(t, ctx)
 		seedOrganization(t, ctx, "Inst Corp N")
-		inner := seedTargetGroupOf(t, ctx, corpType)
+		inner := seedTargetGroupOf(t, ctx, orgType)
 		outer := seedTargetGroupOf(t, ctx, inner)
 		grantDirect(t, ctx, actor, outer)
 		assertIDSet(t, "organization", accessibleIDs(t, ctx, "organization", actor), instanceIDsOfType(t, ctx, "organization"))
@@ -978,7 +1035,7 @@ func TestGrantVerification_TypeGrantInstanceSemantics(t *testing.T) {
 		if _, err := pool.Exec(ctx, `INSERT INTO authz_actor_group_members (group_id, member_id) VALUES ($1, $2)`, actorGroup, actor); err != nil {
 			t.Fatalf("add actor to group: %v", err)
 		}
-		grantDirect(t, ctx, actorGroup, corpType)
+		grantDirect(t, ctx, actorGroup, orgType)
 		assertIDSet(t, "organization", accessibleIDs(t, ctx, "organization", actor), instanceIDsOfType(t, ctx, "organization"))
 	})
 
@@ -986,11 +1043,11 @@ func TestGrantVerification_TypeGrantInstanceSemantics(t *testing.T) {
 		actor := seedNaturalPerson(t, ctx)
 		corp := seedOrganization(t, ctx, "Inst Corp Op")
 		const q = `INSERT INTO grants (actor_id, operation_id, target_id) VALUES ($1, $2, $3)`
-		if _, err := pool.Exec(ctx, q, actor, testOpID+1, corpType); err != nil {
+		if _, err := pool.Exec(ctx, q, actor, testOpID+1, orgType); err != nil {
 			t.Fatalf("insert grant: %v", err)
 		}
 		if ids := accessibleIDs(t, ctx, "organization", actor); containsID(ids, corp) || len(ids) != 0 {
-			t.Errorf("corporation: grant for another operation must list nothing; got %v", ids)
+			t.Errorf("organization: grant for another operation must list nothing; got %v", ids)
 		}
 	})
 
@@ -999,8 +1056,8 @@ func TestGrantVerification_TypeGrantInstanceSemantics(t *testing.T) {
 		grantDirect(t, ctx, actor, sentinel)
 		got := accessibleIDs(t, ctx, "type", actor)
 		assertIDSet(t, "type (direct arm only)", got, []int64{sentinel})
-		if containsID(got, corpType) {
-			t.Errorf("type: sentinel grant leaked corporation's type entity %d", corpType)
+		if containsID(got, orgType) {
+			t.Errorf("type: sentinel grant leaked organization's type entity %d", orgType)
 		}
 		// Every type entity is an instance of the sentinel type; none may be
 		// reachable through the instance arm.
@@ -1017,7 +1074,7 @@ func TestGrantVerification_TypeGrantInstanceSemantics(t *testing.T) {
 		actor := seedNaturalPerson(t, ctx)
 		seedOrganization(t, ctx, "Inst Corp None")
 		if ids := accessibleIDs(t, ctx, "organization", actor); len(ids) != 0 {
-			t.Errorf("corporation: actor with no grants must list nothing; got %v", ids)
+			t.Errorf("organization: actor with no grants must list nothing; got %v", ids)
 		}
 	})
 

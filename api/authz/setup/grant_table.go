@@ -81,7 +81,7 @@ const sharedCTEPrefix = `WITH RECURSIVE
 //     actor may own entities of different types; scoping every arm by type stops
 //     one type's rows (e.g. an actor's tags) leaking into another type's access
 //     function (e.g. task).
-//   - "corporation / authz-group have no self-access" now holds at the DATA
+//   - "organization / authz-group have no self-access" now holds at the DATA
 //     layer: those entities keep a NULL owner_id, so the own-arm text is present
 //     but matches nothing. The absence of self-access is no longer expressed by
 //     omitting SQL, and is verified by DB/integration tests, not SQL-text checks.
