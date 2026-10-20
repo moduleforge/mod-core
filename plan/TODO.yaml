@@ -107,7 +107,7 @@ phases:
           tier: sonnet-med
           digest: Organization rename completed across service, HTTP and OpenAPI with legal_form required on create, registration_number, tax_id (TIN), owner-aware creation. Unit validation green; integration cases blocked by shared authztest fixture owned by task 008.
           git:
-            branch: null
+            branch: plan/identity-model-impl-02-004
             commit: []
             merge: null
         - number: 5
