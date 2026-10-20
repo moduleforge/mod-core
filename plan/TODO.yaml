@@ -144,7 +144,8 @@ phases:
           digest: Added integration coverage for owner domain, immutability, profiles, deferred machine-profile check, ensure/claim functions, platform settings, organization legal_form and file-level test rewrites; all pass against throwaway Postgres; 20 mutation breaks each caught.
           git:
             branch: plan/identity-model-impl-02-007
-            commit: []
+            commit:
+                - 3d6e6c3
             merge: null
         - number: 8
           slug: adapt-authorization-tests-to-new-schema
