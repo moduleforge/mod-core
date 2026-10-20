@@ -9,7 +9,7 @@
 --
 -- Rewritten in place on 2026-10-20, still pre-release, for the identity model
 -- (docs/architecture/identity-model.md): the principal / profile / party type
--- tree, organizations in place of corporations, entity created-by stamping,
+-- tree, a single organization type with a legal form, entity created-by stamping,
 -- the generalized owner domain, profile and platform-settings invariants, and
 -- the seeded anonymous system actor. A database created from the earlier
 -- baseline must be dropped and recreated.

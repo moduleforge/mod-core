@@ -127,3 +127,35 @@ architectural_impact: true
 - After the ownership and created-by triggers on `entities`.
 - After the profile and platform-settings invariant triggers.
 - After the SQL functions, access-function stubs and the anonymous seed.
+
+## Status
+
+- **Outcome:** succeeded (2026-10-20).
+- **Files:** `model/migrations/0001_baseline.sql` (rewritten in place), `model/README.md` (baseline
+  rows, types.id statement).
+- **Validation:**
+  - `make verify`: goose validate passes. sqlc compile fails only on `model/queries/` (expected; fixed by
+    `regenerate-queries-and-sqlstate-helpers`): `corporations.sql` (relation `corporations` missing),
+    `entities.sql` (`core_create_entity(unknown)` and the removed `core_create_entity_with_owner`), and
+    `service_accounts.sql` (synthetic `id` column dropped).
+  - `make lint`: passes (applies cleanly to an ephemeral Postgres 16).
+  - Manual smoke check against a throwaway Postgres 16: all required checks pass (anonymous system actor
+    with an active personal profile; `core_ensure_system_actor('anonymous', 'x')` returns the same id
+    and leaves the name unchanged; profile owner raises `MF003`; NULL-owner user ends self-owned;
+    `core_claim_operator_party` true then false). About 40 further invariant checks pass (owner
+    domain, profile invariants 1 to 7, `MF005` guards, partial unique indexes, slug format, concurrent
+    `core_ensure_system_actor` serialization, SECURITY DEFINER call from an unprivileged role).
+  - The grep check matches only the MF002 retirement comment in the header and the required
+    `'corporation'` value in the `organizations.legal_form` CHECK list.
+  - Only the two files above changed.
+- **Name changes against the API surface (flag):** the owner-domain trigger is
+  `entities_owner_within_domain`, not `entities_owner_domain`. `entities_owner_domain` would sort before
+  `entities_owner_self_default` and fire before the self-default. `entities_owner_self_default` keeps
+  its name because other projects reference it.
+- **Additions not named in the API surface:** the internal helper
+  `profile_ownership_subject_for(holder, party)` (the BEFORE INSERT owner check must judge a row that
+  is not yet visible); `profiles_holder_id_idx`; a `system_actors.slug` format CHECK; `MF005` for
+  `core_claim_operator_party` given a non-legal-entity argument; the profiles type check raises `MF004`.
+- **Ordering constraint:** the `app` type seed must follow the last `ALTER TABLE entities`, because a
+  type insert queues deferred trigger events and ALTER TABLE then fails with 55006. This is documented
+  in the baseline.
