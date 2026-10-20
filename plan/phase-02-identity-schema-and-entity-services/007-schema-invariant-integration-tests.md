@@ -85,3 +85,22 @@ named index) through the `api/types` helpers where the test package can import t
 - After the profile invariant and deferred-check tests.
 - After the SQL function, platform-settings and organization tests.
 - After the invoker-shadow and type-entity test extensions.
+
+## Status
+
+Outcome: succeeded (2026-10-20). Baseline `model/migrations/0001_baseline.sql` was not changed; no test exposed a defect in it.
+
+Validation: `cd api && CORE_DEV_PG_HOST=127.0.0.1 CORE_DEV_PG_PORT=<port> go test -tags=integration -p 1 -count=1 ./types/...` passes (60 top-level tests; `-count=3` also passes); `cd model && DATABASE_URL=<throwaway url> go test -v ./db/...` passes with all four tests running (none skipped); `cd api && make lint` and `cd model && make verify` pass. Mutation check: 20 deliberate single-line breaks of the baseline's invariants were each caught by at least one new test (baseline restored afterwards).
+
+Requirement to test mapping (all in `api/types` unless noted):
+
+1. Owner domain: `TestOwnerDomainAccepted`, `TestOwnerDomainRejected`; `model/db`: `TestCreateEntity_OwnerDomain`.
+2. Immutability: `TestOwnerAndCreatedByImmutable`; `model/db`: `TestCreateEntity_CreatedByIsStampedAndImmutable`, `TestCreateEntity_SetsOwnerAtInsert`.
+3. Profiles: `TestProfileUniqueness`, `TestProfileHolderAndType`, `TestProfilePersonalStatus`, `TestProfileStatusTransitions`, `TestProfileEndedAt`, `TestProfileOwnerIsOwnershipSubject`.
+4. Deferred check: `TestMachinePrincipalProfileDeferredCheck`.
+5. Functions: `TestEnsureSystemActorIdempotent`, `TestEnsureSystemActorConcurrent`, `TestAnonymousSystemActorSeeded`, `TestClaimOperatorPartySingleWinnerSerialized`, `TestClaimOperatorPartySingleWinnerRace`, `TestClaimOperatorPartyRejections`, `TestIsProfile`, `TestProfileOwnershipSubject`, `TestProfileOwnSubject`, `TestCoreIsOperatorProfile`.
+6. Platform settings: `TestPlatformSettingsGuard`.
+7. Organizations: `TestOrganizationLegalForm`.
+8. Files: `model/db/entities_owner_test.go` and `model/db/entities_write_functions_test.go` rewritten for the three-argument `core_create_entity`; new `api/types/owner_domain_integration_test.go` (replaces the deleted natural-person owner test), `profile_invariants_integration_test.go`, `schema_functions_integration_test.go`, `schema_fixtures_integration_test.go` (shared helpers); `invoker_shadow_integration_test.go` extended (`TestOwnerAndProfileChecksResistTempShadows`, `TestProfileHelpersResistTempShadows`, `TestHelperFunctionAttributes`, widened `TestInvokerFunctionsArePinned`, updated for the new owner rules); `type_entities_integration_test.go` updated (`TestSeededTypeTree`, `TestAbstractSeedTypesCannotBeInstantiated`, eleven-type sentinel check, three-argument `core_create_entity`).
+
+Decisions: concurrency tests use an observed-state barrier (`pg_blocking_pids`) instead of sleeps; committed claim tests reset `platform_settings.operator_party_id` as superuser in cleanup so later tests see the pristine state; one finding filed (the `platform_settings` guard does not intercept TRUNCATE).
