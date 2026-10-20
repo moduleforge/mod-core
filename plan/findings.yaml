@@ -36,6 +36,15 @@ items:
         - priority:unspecified
         - effort:unspecified
       text: Go tests hardcoding type ids will break until tasks 002/003.
+    - title: Rename owner-domain trigger in API surface
+      id: j6Jn
+      date: "2026-10-20"
+      tags:
+        - type:ambiguity
+        - plan/phase:identity-schema-and-entity-services
+        - priority:unspecified
+        - effort:unspecified
+      text: Task 001 renamed the owner-domain trigger to entities_owner_within_domain (not entities_owner_domain) so it fires after entities_owner_self_default in Postgres name order. Update the API surface note section 3 trigger table to the new name and tell the other participants about the rename.
 closed:
     - id: 3RbA
       title: docs/architecture/identity-model-er.mmd and .
