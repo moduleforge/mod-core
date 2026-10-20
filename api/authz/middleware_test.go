@@ -81,7 +81,7 @@ func TestRequireAuthWithActor(t *testing.T) {
 func TestRequireAuthImpersonating(t *testing.T) {
 	p := &probe{status: http.StatusOK}
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
-	ctx := opctx.WithAuthContext(req.Context(), opctx.AuthContext{PrincipalID: 3, ProfileID: 9, ImpersonatorPrincipalID: 3})
+	ctx := opctx.WithAuthContext(req.Context(), opctx.AuthContext{PrincipalID: 3, ProfileID: 9, ImpersonatorPrincipalID: 3, SessionID: 1})
 	rec := httptest.NewRecorder()
 	authz.RequireAuth(p).ServeHTTP(rec, req.WithContext(ctx))
 	if !p.called {

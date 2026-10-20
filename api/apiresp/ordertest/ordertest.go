@@ -84,13 +84,16 @@ func Profile(profileID int64) Identity {
 }
 
 // Impersonating installs an AuthContext acting as profileID on behalf of the
-// administrator whose principal is impersonatorPrincipalID.
+// administrator whose principal is impersonatorPrincipalID. The context carries
+// a non-zero SessionID, per the opctx invariant that an AuthContext carries a
+// session.
 func Impersonating(profileID, impersonatorPrincipalID int64) Identity {
 	return func(ctx context.Context) context.Context {
 		return opctx.WithAuthContext(ctx, opctx.AuthContext{
 			PrincipalID:             profileID,
 			ProfileID:               profileID,
 			ImpersonatorPrincipalID: impersonatorPrincipalID,
+			SessionID:               1,
 		})
 	}
 }
