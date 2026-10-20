@@ -167,7 +167,7 @@ phases:
           tier: sonnet-high
           digest: Added identity invariant integration tests in api/service and api/httpapi covering ownership defaulting, explicit owner authorization, service-account creator rules and atomicity, natural-person ownership, error mapping and organization validation. Full integration suite passes; no service defects found.
           git:
-            branch: null
+            branch: plan/identity-model-impl-02-009
             commit: []
             merge: null
     - number: 3
