@@ -72,6 +72,24 @@ items:
         - priority:unspecified
         - effort:unspecified
       text: 'Integration suites (-tags integration) compile but were not run: local Postgres has no users role.'
+    - title: Organization integration cases need adapt-aut
+      id: Uprd
+      date: "2026-10-20"
+      tags:
+        - type:ambiguity
+        - plan/phase:identity-schema-and-entity-services
+        - priority:unspecified
+        - effort:unspecified
+      text: Organization integration cases need adapt-authorization-tests-to-new-schema (authztest.go corporation lookup) to land first, then re-run integration validation for this task.
+    - title: api/types integration tests fail on core_crea
+      id: pLUI
+      date: "2026-10-20"
+      tags:
+        - type:ambiguity
+        - plan/phase:identity-schema-and-entity-services
+        - priority:unspecified
+        - effort:unspecified
+      text: api/types integration tests fail on core_create_entity signature and seed type id drift; not confirmed as pre-existing.
 closed:
     - id: 3RbA
       title: docs/architecture/identity-model-er.mmd and .
