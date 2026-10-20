@@ -42,7 +42,7 @@ phases:
             branch: plan/identity-model-impl-01-004
             commit:
                 - "3484994"
-            merge: null
+            merge: 8eda17ea93a8fffdd63667c49b0159dbff7bcf7f
         - number: 3
           slug: authz-contract
           title: Authz Contract
