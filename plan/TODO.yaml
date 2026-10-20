@@ -115,7 +115,7 @@ phases:
           slug: principal-services-and-apps
           title: Principal Services and Apps
           path: phase-02-identity-schema-and-entity-services/005-principal-services-and-apps.md
-          done: false
+          done: true
           tier: sonnet-high
           digest: Service-account and natural-person creation ownership-aware; CreateServiceAccountInTx, SystemActorProfileID, apps.invite_only wired through service and HTTP with OpenAPI and docs. Unit tests and new principalit integration suite pass; pre-existing integration suites in service, httpapi, types and authz/setup still fail on the schema rewrite.
           git:
