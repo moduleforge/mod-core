@@ -1,14 +1,5 @@
 version: 2
 items:
-    - title: The ADR data-model prose does not describe lo
-      id: pzd4
-      date: "2026-10-20"
-      tags:
-        - type:ambiguity
-        - plan/phase:auth-context-and-authz-contract
-        - priority:unspecified
-        - effort:unspecified
-      text: The ADR data-model prose does not describe login_handoff rows beyond the kind name.
     - title: 'Requirement 7: file a followup for docs-mf-st'
       id: S25w
       date: "2026-10-20"
@@ -213,4 +204,9 @@ closed:
       title: docs/architecture/identity-model-er.mmd and .
       disposition: dismissed
       reason: 'Already fixed (the feared divergence does not exist). Stamped ambiguity by default; it is a conditional documentation-drift check. docs/architecture/identity-model-er.mmd is a 17-line relationship-only diagram with no attribute lists; its only policy line is "PARTY ||--o| PARTY_AUTHN_POLICY : publishes" (line 8), and grep for invite_only finds no match in identity-model-er.mmd or identity-model-er.svg (count 0). The ADR itself carries only apps.invite_only (docs/architecture/identity-model.md lines 183, 591, 828). The diagram therefore does not show party_authn_policies.invite_only and needs no update.'
+      date: "2026-10-20"
+    - id: pzd4
+      title: The ADR data-model prose does not describe lo
+      disposition: dismissed
+      reason: 'Already fixed. Stamped ambiguity by default; it is a documentation-completeness note. The ADR describes login_handoff beyond the kind name: docs/architecture/identity-model.md lines 389-390 state that the OIDC login return hands the tab a one-time code exchanged for that tab''s tokens (a login_handoff challenge) and that no token is ever placed in the redirect, and the auth_challenges sketch (lines 199-200) gives the row shape shared by every kind (code_hash, expires_at, consumed_at). That is exactly what phase 1 task 001 requirement 4 (decision D24) asked for; the row-level detail beyond that is mod-users'' implementation, not ADR content.'
       date: "2026-10-20"
