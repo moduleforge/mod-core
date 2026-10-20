@@ -11,11 +11,12 @@ import (
 // docs/mf-standards/architecture/http-error-precedence.md.
 //
 // It calls RequireAuthenticated on the request context; when the context has no
-// opctx.AuthContext, or the AuthContext is Anonymous, it writes the standard
+// opctx.AuthContext, the AuthContext is Anonymous, or its ProfileID is not
+// positive (a zero-value AuthContext fails closed), it writes the standard
 // 401 "unauthenticated" envelope via apiresp.WriteError and does not call next.
 // Otherwise it calls next with the request unchanged. Behavior change: the
 // anonymous actor no longer passes this gate; any other installed AuthContext
-// (normal, impersonating, system actor) counts as authenticated.
+// with a positive ProfileID (normal, impersonating, system actor) counts as authenticated.
 //
 // Mount it after the middleware that populates opctx (the AuthContext), and
 // apply it only to route groups that require authentication; public routes must

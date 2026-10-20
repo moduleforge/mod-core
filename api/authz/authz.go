@@ -98,7 +98,10 @@ import (
 // by the host's authentication middleware, not by Authorize. Authorize itself
 // applies only the operation-level assurance gate (the operation's minimum
 // authentication-context class and maximum authentication age), and only for
-// contexts that carry a session or credential. An assurance refusal is
+// contexts that carry a session or credential. A context with a non-zero
+// ImpersonatorPrincipalID always carries a session and is never exempt from
+// the operation-level assurance gate; only trusted system-actor contexts and
+// the anonymous context skip it. An assurance refusal is
 // returned as the shared action-required error built with apiresp.ActionRequired
 // (for example fmt.Errorf("...: %w", ErrStepUpRequired)), so apiresp.WriteError
 // renders it as an action wherever it surfaces rather than as a plain 403.
@@ -236,8 +239,10 @@ type OpResolver interface {
 // a non-anonymous effective actor on this context?", not "may this actor
 // perform this operation?"; the latter question stays with Authorizer.Authorize.
 // It returns apiresp.ErrUnauthenticated — which HTTP handlers map to 401 — when
-// ctx carries no opctx.AuthContext or the AuthContext has Anonymous set, and nil
-// otherwise. Impersonating and system-actor contexts pass.
+// ctx carries no opctx.AuthContext, the AuthContext has Anonymous set, or its
+// ProfileID is not positive (a zero-value or malformed AuthContext fails
+// closed), and nil otherwise. Impersonating and system-actor contexts with a
+// positive ProfileID pass.
 //
 // Behavior change: the anonymous actor no longer passes this 401 gate. An
 // anonymous AuthContext is installed so that unauthenticated callers still have
@@ -247,7 +252,7 @@ type OpResolver interface {
 // change.
 func RequireAuthenticated(ctx context.Context) error {
 	ac, ok := opctx.Auth(ctx)
-	if !ok || ac.Anonymous {
+	if !ok || ac.Anonymous || ac.ProfileID <= 0 {
 		return apiresp.ErrUnauthenticated
 	}
 	return nil
