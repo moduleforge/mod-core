@@ -281,11 +281,13 @@ phases:
           slug: conform-impersonating-fixtures-to-session-invariant
           title: Give Impersonating Test Fixtures A Non-Zero SessionID
           path: phase-07-remediation-02/001-conform-impersonating-fixtures-to-session-invariant.md
-          done: false
+          done: true
           tier: sonnet-low
+          digest: Impersonating fixtures now carry SessionID 1 (ordertest.Impersonating, TestRequireAuthImpersonating, and an opctx test literal). The Impersonating doc comment notes the opctx invariant, and the test asserts a non-zero SessionID.
           findings:
             - tajV
           git:
-            branch: null
-            commit: []
+            branch: plan/identity-model-impl-07-001
+            commit:
+                - ad2a1c3
             merge: null
