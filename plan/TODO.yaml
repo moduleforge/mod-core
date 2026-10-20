@@ -86,7 +86,7 @@ phases:
             branch: plan/identity-model-impl-02-002
             commit:
                 - 854c24f
-            merge: null
+            merge: 1f1a1fd
         - number: 3
           slug: entity-types-and-service-core
           title: Entity Types and Service Core
