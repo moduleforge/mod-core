@@ -81,6 +81,17 @@ type stubQuerier struct {
 	naturalPersonsByEntityID  map[int64]coredb.GetNaturalPersonByEntityIDRow
 	organizationsByEntityID   map[int64]coredb.Organization
 	serviceAccountsByEntityID map[int64]coredb.ServiceAccount
+
+	// ownershipSubject is returned by GetProfileOwnershipSubject (zero value:
+	// NULL).
+	ownershipSubject pgtype.Int8
+	// profilesByID seeds GetProfileByEntityID; a nil map reports
+	// pgx.ErrNoRows for every id.
+	profilesByID map[int64]coredb.Profile
+	// typesBySlug seeds GetTypeBySlug and GetTypeByID. A nil map keeps the
+	// zero-row, nil-error behaviour; a non-nil map reports pgx.ErrNoRows for
+	// an absent key.
+	typesBySlug map[string]coredb.Type
 }
 
 func (s *stubQuerier) GetEntityByUUID(_ context.Context, u uuid.UUID) (coredb.GetEntityByUUIDRow, error) {
@@ -98,7 +109,20 @@ func (s *stubQuerier) GetEntityByUUID(_ context.Context, u uuid.UUID) (coredb.Ge
 }
 
 func (s *stubQuerier) GetProfileOwnershipSubject(_ context.Context, _ int64) (pgtype.Int8, error) {
-	return pgtype.Int8{}, nil
+	return s.ownershipSubject, nil
+}
+func (s *stubQuerier) GetProfileByEntityID(_ context.Context, id int64) (coredb.Profile, error) {
+	p, ok := s.profilesByID[id]
+	if !ok {
+		return coredb.Profile{}, pgx.ErrNoRows
+	}
+	return p, nil
+}
+func (s *stubQuerier) CreatePrincipal(_ context.Context, id int64) (coredb.Principal, error) {
+	return coredb.Principal{EntityID: id}, nil
+}
+func (s *stubQuerier) CreateProfile(_ context.Context, _ coredb.CreateProfileParams) (coredb.Profile, error) {
+	return coredb.Profile{}, nil
 }
 func (s *stubQuerier) ArchiveEntity(_ context.Context, _ uuid.UUID) error { return nil }
 func (s *stubQuerier) CreateOrganization(_ context.Context, _ coredb.CreateOrganizationParams) (coredb.Organization, error) {
@@ -171,11 +195,26 @@ func (s *stubQuerier) GetServiceAccountByEntityID(_ context.Context, id int64) (
 	}
 	return row, nil
 }
-func (s *stubQuerier) GetTypeByID(_ context.Context, _ int64) (coredb.Type, error) {
-	return coredb.Type{}, nil
+func (s *stubQuerier) GetTypeByID(_ context.Context, id int64) (coredb.Type, error) {
+	if s.typesBySlug == nil {
+		return coredb.Type{}, nil
+	}
+	for _, t := range s.typesBySlug {
+		if t.ID == id {
+			return t, nil
+		}
+	}
+	return coredb.Type{}, pgx.ErrNoRows
 }
-func (s *stubQuerier) GetTypeBySlug(_ context.Context, _ string) (coredb.Type, error) {
-	return coredb.Type{}, nil
+func (s *stubQuerier) GetTypeBySlug(_ context.Context, slug string) (coredb.Type, error) {
+	if s.typesBySlug == nil {
+		return coredb.Type{}, nil
+	}
+	t, ok := s.typesBySlug[slug]
+	if !ok {
+		return coredb.Type{}, pgx.ErrNoRows
+	}
+	return t, nil
 }
 func (s *stubQuerier) InsertActiveFieldCryptoKey(_ context.Context, _ []byte) (coredb.FieldCryptoKey, error) {
 	return coredb.FieldCryptoKey{}, nil

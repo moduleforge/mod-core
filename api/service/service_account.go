@@ -140,19 +140,26 @@ func actingProfileHeldByUser(ctx context.Context, q coredb.Querier) (bool, error
 }
 
 // Create inserts the service account atomically inside a transaction: entity,
-// principal, service_accounts row and the account's personal profile. The
-// caller-supplied q parameter is accepted for interface compatibility but the
-// service opens its own transaction via s.db. Service accounts do not have a
+// principal, service_accounts row and the account's personal profile. Every
+// precondition and the type-level authorization are settled with the
+// caller-supplied q (typically pool-backed) before the transaction opens, so
+// an unauthorized caller never reaches the persistence layer; the writes run
+// in a transaction the service opens via s.db. Service accounts do not have a
 // legal_entity row. See CreateServiceAccountInTx for the rules.
 func (s *ServiceAccountService) Create(
 	ctx context.Context,
-	_ coredb.Querier,
+	q coredb.Querier,
 	in CreateServiceAccountInput,
 ) (CreatedServiceAccount, error) {
+	plan, err := s.prepareCreate(ctx, q, serviceAccountTypeSlug, in)
+	if err != nil {
+		return CreatedServiceAccount{}, err
+	}
+
 	var res CreatedServiceAccount
-	err := txhelper.Run(ctx, s.db, func(ctx context.Context, tx pgx.Tx) error {
+	err = txhelper.Run(ctx, s.db, func(ctx context.Context, tx pgx.Tx) error {
 		var err error
-		res, err = s.CreateServiceAccountInTx(ctx, tx, serviceAccountTypeSlug, in)
+		res, err = s.writeCreate(ctx, tx, plan)
 		return err
 	})
 	if err != nil {
@@ -172,6 +179,14 @@ func serviceAccountAudit(res CreatedServiceAccount) map[string]any {
 		"label":        res.ServiceAccount.Label,
 		"profile_uuid": res.ProfileUUID.String(),
 	}
+}
+
+// createPlan is the validated, authorized outcome of prepareCreate.
+type createPlan struct {
+	typeID int64
+	owner  int64
+	label  string
+	appID  pgtype.Int8
 }
 
 // CreateServiceAccountInTx creates a service account of typeSlug inside the
@@ -199,31 +214,47 @@ func (s *ServiceAccountService) CreateServiceAccountInTx(
 	typeSlug string,
 	in CreateServiceAccountInput,
 ) (CreatedServiceAccount, error) {
-	q := s.querier(tx)
+	plan, err := s.prepareCreate(ctx, s.querier(tx), typeSlug, in)
+	if err != nil {
+		return CreatedServiceAccount{}, err
+	}
+	return s.writeCreate(ctx, tx, plan)
+}
 
+// prepareCreate runs every read-only precondition and the authorization for
+// CreateServiceAccountInTx, in the documented order, using q. It writes
+// nothing.
+func (s *ServiceAccountService) prepareCreate(
+	ctx context.Context,
+	q coredb.Querier,
+	typeSlug string,
+	in CreateServiceAccountInput,
+) (createPlan, error) {
 	// 1. The account type: service_account or one of its descendants.
 	t, err := q.GetTypeBySlug(ctx, typeSlug)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return CreatedServiceAccount{}, fmt.Errorf("%w: the type is not a service account type", ErrInvalidInput)
+			return createPlan{}, fmt.Errorf("%w: the type is not a service account type", ErrInvalidInput)
 		}
-		return CreatedServiceAccount{}, fmt.Errorf("service_account.Create resolve type: %w", err)
+		return createPlan{}, fmt.Errorf("service_account.Create resolve type: %w", err)
 	}
-	isServiceAccountType, err := typeDescendsFrom(ctx, q, t.ID, serviceAccountTypeSlug)
-	if err != nil {
-		return CreatedServiceAccount{}, fmt.Errorf("service_account.Create type ancestry: %w", err)
-	}
-	if !isServiceAccountType {
-		return CreatedServiceAccount{}, fmt.Errorf("%w: the type is not a service account type", ErrInvalidInput)
+	if typeSlug != serviceAccountTypeSlug {
+		isServiceAccountType, err := typeDescendsFrom(ctx, q, t.ID, serviceAccountTypeSlug)
+		if err != nil {
+			return createPlan{}, fmt.Errorf("service_account.Create type ancestry: %w", err)
+		}
+		if !isServiceAccountType {
+			return createPlan{}, fmt.Errorf("%w: the type is not a service account type", ErrInvalidInput)
+		}
 	}
 
 	// 2. Only a user may create a service account.
 	byUser, err := actingProfileHeldByUser(ctx, q)
 	if err != nil {
-		return CreatedServiceAccount{}, fmt.Errorf("service_account.Create acting profile: %w", err)
+		return createPlan{}, fmt.Errorf("service_account.Create acting profile: %w", err)
 	}
 	if !byUser {
-		return CreatedServiceAccount{}, ErrForbidden
+		return createPlan{}, ErrForbidden
 	}
 
 	// 3. Resolve the owner.
@@ -231,15 +262,15 @@ func (s *ServiceAccountService) CreateServiceAccountInTx(
 	if in.OwnerUUID != nil {
 		owner, err = s.entityResolver.Resolve(ctx, q, *in.OwnerUUID, "service_account_owner")
 		if err != nil {
-			return CreatedServiceAccount{}, err
+			return createPlan{}, err
 		}
 	} else {
 		subject, err := ResolveOwnershipSubject(ctx, q)
 		if err != nil {
-			return CreatedServiceAccount{}, err
+			return createPlan{}, err
 		}
 		if subject == nil {
-			return CreatedServiceAccount{}, fmt.Errorf("%w: a service account requires an owner", ErrInvalidInput)
+			return createPlan{}, fmt.Errorf("%w: a service account requires an owner", ErrInvalidInput)
 		}
 		owner = *subject
 	}
@@ -248,12 +279,12 @@ func (s *ServiceAccountService) CreateServiceAccountInTx(
 	// id is a types.id, never an entities.id, so it must NEVER be passed to
 	// Authorize as an entity target.
 	if err := authz.AuthorizeTypeIn(ctx, s.az, "create", t.ID, &owner); err != nil {
-		return CreatedServiceAccount{}, err
+		return createPlan{}, err
 	}
 
-	in.Label = strings.TrimSpace(in.Label)
-	if in.Label == "" {
-		return CreatedServiceAccount{}, apiresp.InvalidInput(apiresp.FieldError{
+	label := strings.TrimSpace(in.Label)
+	if label == "" {
+		return createPlan{}, apiresp.InvalidInput(apiresp.FieldError{
 			Field:   "label",
 			Code:    "service_accounts.label_required",
 			Message: "label is required",
@@ -264,10 +295,10 @@ func (s *ServiceAccountService) CreateServiceAccountInTx(
 	if in.AppUUID != nil {
 		app, err := q.GetAppByUUID(ctx, *in.AppUUID)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			return CreatedServiceAccount{}, fmt.Errorf("service_account.Create resolve app: %w", err)
+			return createPlan{}, fmt.Errorf("service_account.Create resolve app: %w", err)
 		}
 		if err != nil || app.ArchivedAt != nil {
-			return CreatedServiceAccount{}, apiresp.Unprocessable(apiresp.FieldError{
+			return createPlan{}, apiresp.Unprocessable(apiresp.FieldError{
 				Field:   "app_uuid",
 				Code:    "service_accounts.app_not_found",
 				Message: "app_uuid does not name an existing app",
@@ -276,13 +307,20 @@ func (s *ServiceAccountService) CreateServiceAccountInTx(
 		appID = pgtype.Int8{Int64: app.ID, Valid: true}
 	}
 
+	return createPlan{typeID: t.ID, owner: owner, label: label, appID: appID}, nil
+}
+
+// writeCreate performs the writes of a prepared service-account creation in
+// tx: entity, principal, service_accounts row, personal profile, observer.
+func (s *ServiceAccountService) writeCreate(ctx context.Context, tx pgx.Tx, plan createPlan) (CreatedServiceAccount, error) {
+	q := s.querier(tx)
+
 	profileType, err := q.GetTypeBySlug(ctx, "profile")
 	if err != nil {
 		return CreatedServiceAccount{}, fmt.Errorf("service_account.Create resolve profile type: %w", err)
 	}
 
-	// 5. Writes: entity, principal, service account, personal profile.
-	ent, err := CreateEntity(ctx, q, t.ID, WithOwner(owner))
+	ent, err := CreateEntity(ctx, q, plan.typeID, WithOwner(plan.owner))
 	if err != nil {
 		return CreatedServiceAccount{}, fmt.Errorf("service_account.Create entity: %w", err)
 	}
@@ -291,8 +329,8 @@ func (s *ServiceAccountService) CreateServiceAccountInTx(
 	}
 	sa, err := q.CreateServiceAccount(ctx, coredb.CreateServiceAccountParams{
 		EntityID: ent.ID,
-		Label:    in.Label,
-		AppID:    appID,
+		Label:    plan.label,
+		AppID:    plan.appID,
 	})
 	if err != nil {
 		return CreatedServiceAccount{}, fmt.Errorf("service_account.Create service_account: %w", err)
@@ -300,7 +338,7 @@ func (s *ServiceAccountService) CreateServiceAccountInTx(
 
 	// The personal profile is owned by the account's ownership subject, which
 	// for a service account is its owner (profile_ownership_subject).
-	profileEnt, err := CreateEntity(ctx, q, profileType.ID, WithOwner(owner))
+	profileEnt, err := CreateEntity(ctx, q, profileType.ID, WithOwner(plan.owner))
 	if err != nil {
 		return CreatedServiceAccount{}, fmt.Errorf("service_account.Create profile entity: %w", err)
 	}

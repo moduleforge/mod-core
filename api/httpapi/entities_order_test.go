@@ -131,7 +131,20 @@ func newEntityOrderFixture() *entityOrderFixture {
 		serviceAccountsByEntityID: map[int64]coredb.ServiceAccount{
 			13: {EntityID: 13, Label: "ci-bot"},
 		},
+		// Service-account creation needs the acting profile to be held by a
+		// user and a non-NULL ownership subject. Both actors act as
+		// personal profiles of the same user.
+		ownershipSubject: pgtype.Int8{Int64: orderUserID, Valid: true},
+		profilesByID: map[int64]coredb.Profile{
+			orderOwnerID:    {EntityID: orderOwnerID, HolderID: orderUserID, Status: "active"},
+			orderStrangerID: {EntityID: orderStrangerID, HolderID: orderUserID, Status: "active"},
+		},
+		typesBySlug: map[string]coredb.Type{
+			"service_account": {ID: 103, Slug: "service_account", Concrete: true},
+			"user":            {ID: 104, Slug: "user", Concrete: true},
+		},
 	}
+	q.entitiesByID[orderUserID] = coredb.GetEntityByIDRow{ID: orderUserID, Uuid: uuid.New(), FundamentalTypeID: 104, FundamentalTypeSlug: "user"}
 	// The natural-person profile read decrypts the (empty) SSN blob, so the
 	// service needs a real cipher.
 	cipher, err := fieldcrypto.NewFromKey(bytes.Repeat([]byte{7}, 32))

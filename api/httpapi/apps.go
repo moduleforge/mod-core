@@ -117,19 +117,23 @@ func (h *AppsHandler) querier(tx pgx.Tx) coredb.Querier {
 }
 
 // appRowResponse builds the wire shape shared by create/list/get/update:
-// uuid, slug, name, created_at. Internal ids are never exposed.
-func appRowResponse(appUUID uuid.UUID, slug, name string, createdAt pgtype.Timestamptz) map[string]any {
+// uuid, slug, name, invite_only, created_at. Internal ids are never exposed.
+func appRowResponse(appUUID uuid.UUID, slug, name string, inviteOnly bool, createdAt pgtype.Timestamptz) map[string]any {
 	return map[string]any{
-		"uuid":       appUUID.String(),
-		"slug":       slug,
-		"name":       name,
-		"created_at": createdAt.Time,
+		"uuid":        appUUID.String(),
+		"slug":        slug,
+		"name":        name,
+		"invite_only": inviteOnly,
+		"created_at":  createdAt.Time,
 	}
 }
 
 type createAppRequest struct {
 	Slug string `json:"slug"`
 	Name string `json:"name"`
+	// InviteOnly, when true, makes starting a session for the app require a
+	// login grant on the app (enforced by mod-users). Defaults to false.
+	InviteOnly bool `json:"invite_only"`
 }
 
 // Create handles POST /apps (admin).
@@ -183,18 +187,20 @@ func (h *AppsHandler) Create(w http.ResponseWriter, r *http.Request) {
 			return fmt.Errorf("apps.create resolve type: %w", err)
 		}
 
-		// TODO(principal-services-and-apps): decide the app owner (apps are
-		// platform content); until then the acting profile's ownership subject
-		// owns the app.
-		ent, err := service.CreateEntity(ctx, q, t.ID)
+		// Apps are platform content: unowned (NULL owner). The authorization
+		// above is type-level (AuthorizeType, the AuthorizeTypeIn case with no
+		// owner), matching the NULL owner written here. An app is outside the
+		// owner domain, so it can never own anything either.
+		ent, err := service.CreateEntity(ctx, q, t.ID, service.WithoutOwner())
 		if err != nil {
 			return fmt.Errorf("apps.create entity: %w", err)
 		}
 
 		app, err = q.InsertApp(ctx, coredb.InsertAppParams{
-			ID:   ent.ID,
-			Slug: req.Slug,
-			Name: req.Name,
+			ID:         ent.ID,
+			Slug:       req.Slug,
+			Name:       req.Name,
+			InviteOnly: req.InviteOnly,
 		})
 		if err != nil {
 			return fmt.Errorf("apps.create app: %w", err)
@@ -205,9 +211,10 @@ func (h *AppsHandler) Create(w http.ResponseWriter, r *http.Request) {
 		createdAt = ent.CreatedAt
 
 		after := map[string]any{
-			"uuid": entityUUID.String(),
-			"slug": app.Slug,
-			"name": app.Name,
+			"uuid":        entityUUID.String(),
+			"slug":        app.Slug,
+			"name":        app.Name,
+			"invite_only": app.InviteOnly,
 		}
 		return h.observers.Observe(ctx, tx, "create", "app", &entityID, nil, after)
 	})
@@ -217,13 +224,14 @@ func (h *AppsHandler) Create(w http.ResponseWriter, r *http.Request) {
 	}
 
 	after := map[string]any{
-		"uuid": entityUUID.String(),
-		"slug": app.Slug,
-		"name": app.Name,
+		"uuid":        entityUUID.String(),
+		"slug":        app.Slug,
+		"name":        app.Name,
+		"invite_only": app.InviteOnly,
 	}
 	h.observers.ObserveAfterCommit(r.Context(), "create", "app", &entityID, after)
 
-	apiresp.WriteJSON(w, http.StatusCreated, appRowResponse(entityUUID, app.Slug, app.Name, createdAt))
+	apiresp.WriteJSON(w, http.StatusCreated, appRowResponse(entityUUID, app.Slug, app.Name, app.InviteOnly, createdAt))
 }
 
 // List handles GET /apps (admin).
@@ -242,7 +250,7 @@ func (h *AppsHandler) List(w http.ResponseWriter, r *http.Request) {
 
 	resp := make([]map[string]any, 0, len(rows))
 	for _, row := range rows {
-		resp = append(resp, appRowResponse(row.Uuid, row.Slug, row.Name, row.CreatedAt))
+		resp = append(resp, appRowResponse(row.Uuid, row.Slug, row.Name, row.InviteOnly, row.CreatedAt))
 	}
 	apiresp.WriteJSON(w, http.StatusOK, map[string]any{"apps": resp})
 }
@@ -267,12 +275,14 @@ func (h *AppsHandler) GetApp(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	apiresp.WriteJSON(w, http.StatusOK, appRowResponse(app.Uuid, app.Slug, app.Name, app.CreatedAt))
+	apiresp.WriteJSON(w, http.StatusOK, appRowResponse(app.Uuid, app.Slug, app.Name, app.InviteOnly, app.CreatedAt))
 }
 
 type updateAppRequest struct {
 	Slug string `json:"slug"`
 	Name string `json:"name"`
+	// InviteOnly is optional: absent (or null) leaves the flag unchanged.
+	InviteOnly *bool `json:"invite_only"`
 }
 
 // appsSlugConstraint is the Postgres name of the inline UNIQUE constraint on
@@ -338,10 +348,17 @@ func (h *AppsHandler) UpdateApp(w http.ResponseWriter, r *http.Request) {
 		newName = reqName
 	}
 
+	// An absent invite_only means "leave unchanged".
+	newInviteOnly := app.InviteOnly
+	if req.InviteOnly != nil {
+		newInviteOnly = *req.InviteOnly
+	}
+
 	before := map[string]any{
-		"uuid": app.Uuid.String(),
-		"slug": app.Slug,
-		"name": app.Name,
+		"uuid":        app.Uuid.String(),
+		"slug":        app.Slug,
+		"name":        app.Name,
+		"invite_only": app.InviteOnly,
 	}
 
 	updated := app
@@ -351,7 +368,7 @@ func (h *AppsHandler) UpdateApp(w http.ResponseWriter, r *http.Request) {
 			ID:         app.ID,
 			Slug:       newSlug,
 			Name:       newName,
-			InviteOnly: app.InviteOnly,
+			InviteOnly: newInviteOnly,
 		}); err != nil {
 			return fmt.Errorf("apps.update app: %w", err)
 		}
@@ -362,14 +379,16 @@ func (h *AppsHandler) UpdateApp(w http.ResponseWriter, r *http.Request) {
 			// source handler's behaviour on a re-fetch failure).
 			updated.Slug = newSlug
 			updated.Name = newName
+			updated.InviteOnly = newInviteOnly
 		} else {
 			updated = row
 		}
 
 		after := map[string]any{
-			"uuid": updated.Uuid.String(),
-			"slug": updated.Slug,
-			"name": updated.Name,
+			"uuid":        updated.Uuid.String(),
+			"slug":        updated.Slug,
+			"name":        updated.Name,
+			"invite_only": updated.InviteOnly,
 		}
 		return h.observers.Observe(ctx, tx, "update", "app", &app.ID, before, after)
 	})
@@ -379,13 +398,14 @@ func (h *AppsHandler) UpdateApp(w http.ResponseWriter, r *http.Request) {
 	}
 
 	after := map[string]any{
-		"uuid": updated.Uuid.String(),
-		"slug": updated.Slug,
-		"name": updated.Name,
+		"uuid":        updated.Uuid.String(),
+		"slug":        updated.Slug,
+		"name":        updated.Name,
+		"invite_only": updated.InviteOnly,
 	}
 	h.observers.ObserveAfterCommit(r.Context(), "update", "app", &app.ID, after)
 
-	apiresp.WriteJSON(w, http.StatusOK, appRowResponse(updated.Uuid, updated.Slug, updated.Name, updated.CreatedAt))
+	apiresp.WriteJSON(w, http.StatusOK, appRowResponse(updated.Uuid, updated.Slug, updated.Name, updated.InviteOnly, updated.CreatedAt))
 }
 
 // DeleteApp handles DELETE /apps/{uuid} (admin) — archives the app's
@@ -412,9 +432,10 @@ func (h *AppsHandler) DeleteApp(w http.ResponseWriter, r *http.Request) {
 	}
 
 	before := map[string]any{
-		"uuid": app.Uuid.String(),
-		"slug": app.Slug,
-		"name": app.Name,
+		"uuid":        app.Uuid.String(),
+		"slug":        app.Slug,
+		"name":        app.Name,
+		"invite_only": app.InviteOnly,
 	}
 
 	txErr := txhelper.Run(r.Context(), h.pool, func(ctx context.Context, tx pgx.Tx) error {
