@@ -1,14 +1,5 @@
 version: 2
 items:
-    - title: 'Coupling to coordinate: app-mfmanager/api/pgo'
-      id: sD70
-      date: "2026-10-21"
-      tags:
-        - type:ambiguity
-        - plan/phase:access-function-generator
-        - priority:unspecified
-        - effort:unspecified
-      text: 'Coupling to coordinate: app-mfmanager/api/pgownership/accessfuncs.go must add authz_operations to accessFuncCanonicalRelations and make accessFuncCanonicalFunction a list including profile_own_subject. Until then its managed-mode rewriter may fail closed. Confirm another project''s plan tracks this.'
     - title: The symmetry suite reference query no longer
       id: ueLj
       date: "2026-10-21"
@@ -556,4 +547,9 @@ closed:
       disposition: dismissed
       reason: 'Fixed by phase 9 task 001 (merge a4a227c): the legacy token purge is best-effort and sessionStorage is cleared before it runs; phase 9 correctness and full security lenses found nothing.'
       ref: phase-09-remediation-04/001-harden-legacy-token-purge.md
+      date: "2026-10-21"
+    - id: sD70
+      title: 'Coupling to coordinate: app-mfmanager/api/pgo'
+      disposition: dismissed
+      reason: 'Reclassified from the default ambiguity stamp: it is a latent cross-repo breakage, not an open question. Not actionable in mod-core: the required change is in app-mfmanager''s api/pgownership/accessfuncs.go, mod-core''s side is complete (api/authz/setup/qualify.go:29-41 lists authz_operations and profile_own_subject and its COUPLING comment names the lockstep change), and the companion change is already tracked by app-mfmanager''s identity-model-impl plan, phase-80-mfmanager-identity-adoption task 007-update-managed-mode-privileges.md lines 24-25 (canonical relations gain authz_operations; the canonical function becomes the list {type_is_or_descends_from, profile_own_subject}). Same issue as yuGJ (also dismissed on this ground).'
       date: "2026-10-21"
