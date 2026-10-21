@@ -382,7 +382,7 @@ phases:
           slug: platform-settings-truncate-guard
           title: Reject TRUNCATE On Platform Settings
           path: phase-08-remediation-03/005-platform-settings-truncate-guard.md
-          done: false
+          done: true
           tier: sonnet-low
           digest: Added a BEFORE TRUNCATE statement trigger that reuses platform_settings_guard to raise MF005, plus a regression subtest. Lint, verify and the integration suite are green.
           findings:
