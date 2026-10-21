@@ -445,7 +445,7 @@ phases:
             branch: plan/identity-model-impl-09-001
             commit:
                 - 4cfa80b
-            merge: null
+            merge: a4a227c
         - number: 2
           slug: openapi-entity-view-disabled-at
           title: Correct Entity View disabled_at And deprecated_at In OpenAPI
