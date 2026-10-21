@@ -67,7 +67,7 @@ WHERE p.pronamespace = 'public'::regnamespace
 		if bare := setup.BareCanonicalCounts(prosrc); len(bare) != 0 {
 			t.Errorf("%s: installed body still names canonical references bare: %v", slug, bare)
 		}
-		for _, name := range append(append([]string{}, setup.CanonicalRelations...), setup.CanonicalFunction) {
+		for _, name := range append(append([]string{}, setup.CanonicalRelations...), setup.CanonicalFunctions...) {
 			if !strings.Contains(prosrc, `"public"."`+name+`"`) {
 				t.Errorf("%s: installed body does not contain %q", slug, `"public"."`+name+`"`)
 			}

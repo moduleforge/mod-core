@@ -28,9 +28,9 @@ import (
 // Each generated body then adds a UNION of five SELECTs implementing the four
 // authorization arms (see GrantTableGenerator):
 //  1. wildcard: every row when WildcardAdmin is non-empty;
-//  2. entity grant: a join against TargetChain;
-//     and its instance (type-entity) form: instances of exactly the type whose
-//     type entity is in TargetChain (never type entities themselves);
+//  2. entity grant: a join against TargetChain, plus its instance
+//     (type-entity) form: instances of exactly the type whose type entity is
+//     in TargetChain (never type entities themselves);
 //  3. owned-scope: an owned-scope grant whose target_id is the row's owner;
 //  4. own: the row's owner is profile_own_subject(actor) and an operation in
 //     p_op_ids confers ownership.
@@ -196,4 +196,3 @@ SELECT e.id FROM entities e
     AND e.owner_id = profile_own_subject(p_actor_entity_id)
     AND EXISTS (SELECT 1 FROM authz_operations o WHERE o.id = ANY(p_op_ids) AND o.ownership_confers)`, slug), nil
 }
-

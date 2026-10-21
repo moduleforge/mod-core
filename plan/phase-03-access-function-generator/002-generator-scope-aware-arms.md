@@ -112,3 +112,26 @@ architectural_impact: true
 - After the generator body and its doc comments.
 - After the canonical-list change in `qualify.go` and its unit tests.
 - After existing integration tests and `AGENTS.md` are green and current.
+
+## Status
+
+- Outcome: succeeded (2026-10-21).
+- Validation: `make build`, `make test`, `cd api && make lint`, `cd model && make verify` pass; the
+  full integration run under the throwaway-Postgres recipe passes (all 16 packages `ok`). The
+  `owner_id = p_actor_entity_id` grep on `grant_table.go` is empty; `created_by_profile_id` appears in
+  `api/authz/setup` only in a doc comment and as a banned-substring literal in the new
+  `TestGrantTableGenerator_ScopeAwareArms` negative assertion; both canonical additions are listed
+  in `qualify.go`. The manual check is captured by `TestGrantTableGenerator_ScopeAwareArms` (golden
+  substrings for all four arms over `GenerateFuncs` output; `g.scope = 'entity'` exactly twice).
+- Files: `api/authz/setup/grant_table.go`, `qualify.go`, `setup.go`, `export_test.go`,
+  `setup_test.go`, `qualify_test.go`, `qualify_integration_test.go`,
+  `grant_table_integration_test.go`, `grant_table_symmetry_integration_test.go`.
+- No binding API-surface name changed. No new SQL helper: the `include_subtypes` match resolves the
+  grant type's slug from `types` and reuses `type_is_or_descends_from`.
+- Integration harness: `setupLocalAuthzSchema` now delegates to `authztest.SetupSchema` (it had its
+  own stand-in without the task-001 columns, so `ApplyFuncs` failed to resolve `authz_operations`);
+  `testOpID` is `authztest.OpCreate` (conferring). Own-arm assertions now use a user's personal
+  profile as the actor; expectations that relied on a self-owned natural person seeing its own row
+  were changed to the new semantics. The symmetry suite's ported single-row reference was adapted to
+  the scope-entity grant filter and the new own arm (documented in its comment).
+- `AGENTS.md`: no change; it does not describe the access-function arms or the canonical-name coupling.
