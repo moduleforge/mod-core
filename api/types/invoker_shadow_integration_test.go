@@ -294,8 +294,9 @@ func TestProfileHelpersResistTempShadows(t *testing.T) {
 // path of the new helpers: the profile read helpers are STABLE invoker-rights
 // functions with a pinned search_path; core_claim_operator_party is a VOLATILE
 // invoker-rights writer; the commit-time checks and creation routines are
-// SECURITY DEFINER, pinned, and not executable by PUBLIC (core_ensure_system_actor
-// stays executable by PUBLIC on purpose).
+// SECURITY DEFINER, pinned, and not executable by PUBLIC (this includes
+// core_ensure_system_actor, whose EXECUTE is granted only to the owner and
+// explicitly granted roles).
 func TestHelperFunctionAttributes(t *testing.T) {
 	type attrs struct {
 		volatility string // 's' stable, 'v' volatile
@@ -310,7 +311,7 @@ func TestHelperFunctionAttributes(t *testing.T) {
 		"profile_own_subject":                   {"s", false, true},
 		"core_is_operator_profile":              {"s", false, true},
 		"core_claim_operator_party":             {"v", false, true},
-		"core_ensure_system_actor":              {"v", true, true},
+		"core_ensure_system_actor":              {"v", true, false},
 		"types_create_entity_for":               {"v", true, false},
 		"types_create_entity_trigger":           {"v", true, false},
 		"types_check_entity_id_set":             {"v", true, false},
