@@ -404,7 +404,8 @@ phases:
             - FRPy
           git:
             branch: plan/identity-model-impl-08-006
-            commit: []
+            commit:
+                - 8f49ca47ce3e907525a85b9122eb6d483670b58b
             merge: null
         - number: 7
           slug: revoke-public-execute-on-ensure-system-actor
