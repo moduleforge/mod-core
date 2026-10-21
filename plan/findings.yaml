@@ -18,15 +18,6 @@ items:
         - priority:medium
         - effort:small
       text: 'model/migrations/0001_baseline.sql: the invariant "a service_account or system_actor principal has exactly one profile, its personal one" is enforced only by the deferred constraint trigger principals_machine_personal_profile (AFTER INSERT ON principals, function principals_check_machine_profile). A later hard DELETE FROM profiles of a machine principal''s personal profile (when no FK such as entities.created_by_profile_id or grants references it) leaves the principal with zero profiles and is not rejected. Fix: add a deferred constraint trigger AFTER DELETE ON profiles that re-checks OLD.holder_id with the same rule, or reject DELETE on profiles outright (entities are soft-deleted via archived_at, so no hard-delete path is expected). holder_id/party_id are already immutable, so UPDATE cannot break the invariant.'
-    - title: Go tests hardcoding type ids will break until
-      id: Xs68
-      date: "2026-10-20"
-      tags:
-        - type:ambiguity
-        - plan/phase:identity-schema-and-entity-services
-        - priority:unspecified
-        - effort:unspecified
-      text: Go tests hardcoding type ids will break until tasks 002/003.
     - title: Rename owner-domain trigger in API surface
       id: j6Jn
       date: "2026-10-20"
@@ -643,4 +634,15 @@ closed:
         change could resolve it. Delivery is verified by
         phase-05-identity-final-coordination/002-cross-project-coordinating-scan
         (requirement 6, migration-note-mapping delivery check).
+      date: "2026-10-21"
+    - id: Xs68
+      title: Go tests hardcoding type ids will break until
+      disposition: dismissed
+      reason: |-
+        Already fixed. Tasks 002 and 003 landed, and the 009 status records make build,
+        make test and the full integration suite (go test -tags=integration ./...) green.
+        A grep for literal type ids in *_test.go now finds only hand-built mock rows
+        (for example api/service/entity_owner_test.go:55, api/display/registry_test.go:201),
+        which do not depend on database seed ids. 007 resolves type ids by slug in the
+        integration suites.
       date: "2026-10-21"
