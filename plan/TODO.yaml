@@ -184,7 +184,7 @@ phases:
           tier: sonnet-high
           digest: 'Extended authztest stand-ins: grant scope/target_type_id/include_subtypes, authz_operations table with impersonate, four Authorize arms, AuthorizeTypeIn, seed helpers; callers updated; integration tests added.'
           git:
-            branch: null
+            branch: plan/identity-model-impl-03-001
             commit: []
             merge: null
         - number: 2
