@@ -346,7 +346,8 @@ phases:
             - g1hZ
           git:
             branch: plan/identity-model-impl-08-002
-            commit: []
+            commit:
+                - c1438c23d7aa0c688ace5a4038e8a96187944aef
             merge: null
         - number: 3
           slug: openapi-entity-view-kinds
