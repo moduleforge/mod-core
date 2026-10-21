@@ -19,3 +19,13 @@ This task fixes finding `pYf0`. The work targets the plan branch `plan/identity-
 ## References
 
 - Finding `pYf0` in this plan's `plan/findings.yaml`.
+
+## Status
+
+- Outcome: succeeded (2026-10-21, re-validated after scope narrowing).
+- Requirements 1 and 2 implemented in `api/openapi.fragment.yaml`: Profile `deprecated_at` description is type-only; Profile gains `disabled_at` (string, date-time), present only when kind is `service_account` and the account is disabled.
+- Validation 1 (narrowed to `deprecated_at` and `disabled_at`) passed: `api/httpapi/response.go` emits `deprecated_at` under kind `type` and `disabled_at` under kind `service_account`; both appear on the Profile schema with matching kind conditions.
+- Validation 2 passed: `make lint` and `go test ./...` exit 0 in `api`.
+- The five pre-existing kind-key gaps (given_name, family_name, legal_name, jurisdiction, label) are out of scope, tracked as followup kRoH.
+- Affected file: `api/openapi.fragment.yaml`.
+- Logs: `.flow/validation-logs/02-make-lint.log`, `03-go-test.log` (worktree-local).
