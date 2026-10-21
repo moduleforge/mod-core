@@ -27,15 +27,6 @@ items:
         - priority:medium
         - effort:small
       text: Task 001 renamed the owner-domain trigger to entities_owner_within_domain (not entities_owner_domain) so it fires after entities_owner_self_default in Postgres name order. Update the API surface note section 3 trigger table to the new name and tell the other participants about the rename.
-    - title: Integration suites (-tags integration) compil
-      id: fZCM
-      date: "2026-10-20"
-      tags:
-        - type:ambiguity
-        - plan/phase:identity-schema-and-entity-services
-        - priority:unspecified
-        - effort:unspecified
-      text: 'Integration suites (-tags integration) compile but were not run: local Postgres has no users role.'
     - title: Organization integration cases need adapt-aut
       id: Uprd
       date: "2026-10-20"
@@ -645,4 +636,13 @@ closed:
         -tags integration passing. Task 009's status records make build, make test and the
         full integration suite passing, including api/service, api/httpapi and
         api/authz/setup.
+      date: "2026-10-21"
+    - id: fZCM
+      title: Integration suites (-tags integration) compil
+      disposition: dismissed
+      reason: |-
+        Stale. The integration suites have since run green against a throwaway Postgres 16:
+        007 ran ./types/... (with -count=3) and model/db/..., 008 ran ./authz/...
+        ./internal/... ./service/... ./httpapi/..., and 009 ran the full
+        go test -tags=integration -p 1 -count=1 ./... (status sections of 007, 008, 009).
       date: "2026-10-21"
