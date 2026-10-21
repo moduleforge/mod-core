@@ -3,7 +3,7 @@ version: 1
 title: ""
 remediation:
     rounds: 3
-    tasks_added: 2
+    tasks_added: 3
 phases:
     - number: 1
       slug: auth-context-and-authz-contract
@@ -314,5 +314,21 @@ phases:
       slug: remediation-03
       title: Remediation Round 3
       kind: remediation
+      security_review: required
+      tasks_added: 1
       remediates_phase: 2
-      tasks: []
+      tasks:
+        - number: 1
+          slug: guard-profile-deletion-and-ended-freeze
+          title: Guard Machine Personal Profile Deletion And Freeze Ended Profiles
+          path: phase-08-remediation-03/001-guard-profile-deletion-and-ended-freeze.md
+          done: false
+          tier: sonnet-med
+          findings:
+            - xgZR
+            - QC3E
+            - 8QwY
+          git:
+            branch: null
+            commit: []
+            merge: null
