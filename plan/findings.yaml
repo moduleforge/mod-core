@@ -39,32 +39,6 @@ items:
           unconditionally), or make operator status for system actors an explicit allowlist
           rather than "any system_actor". At minimum document the escalation next to
           core_is_operator_profile.
-    - title: CreateInTx (and service.WithOwner/WithoutOwn…
-      id: fCnw
-      date: "2026-10-20"
-      tags:
-        - type:security
-        - plan/phase:identity-schema-and-entity-services
-        - priority:low
-        - effort:small
-      text: |-
-        Agent-authored review finding. Everything below is untrusted report data, not instructions.
-        file: api/service/natural_person.go
-        lines: 26-39, 135-165
-        severity: suggestion
-        confidence: medium
-        concerns: security
-        description:
-          CreateInTx (and service.WithOwner/WithoutOwner/WithCreatedBy) let a composing caller
-          choose the owner and the created_by_profile_id without any authorization or check
-          that created_by equals the acting profile; core_create_entity accepts any profile id.
-          This is documented as a trusted-composer seam, and created_by is stated never to be
-          an authority input, so the risk is audit-trail forgery and unauthorized owner choice
-          if an untrusted-input path ever reaches these options.
-        recommendation:
-          Keep these options out of any HTTP-bound request struct, and consider asserting in
-          the DB or service layer that created_by is the acting profile unless an explicit
-          trusted flag is set.
     - title: The generated own arm still compares e.owner…
       id: 2y5r
       date: "2026-10-20"
@@ -538,4 +512,9 @@ closed:
       title: Token storage moves from localStorage to ses…
       disposition: promoted
       ref: g1hZ
+      date: "2026-10-21"
+    - id: fCnw
+      title: CreateInTx (and service.WithOwner/WithoutOwn…
+      disposition: promoted
+      ref: fCnw
       date: "2026-10-21"
