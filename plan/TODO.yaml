@@ -187,7 +187,7 @@ phases:
             branch: plan/identity-model-impl-03-001
             commit:
                 - c233377
-            merge: null
+            merge: 1cdb481f586fa17299574dca0da7a32f4fe5482e
         - number: 2
           slug: generator-scope-aware-arms
           title: Generator Scope-Aware Arms
