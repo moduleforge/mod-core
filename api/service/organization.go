@@ -169,8 +169,8 @@ func (s *OrganizationService) Create(
 			EntityID:           ent.ID,
 			LegalName:          in.LegalName,
 			LegalForm:          in.LegalForm,
-			Jurisdiction:       pgtype.Text{String: in.Jurisdiction, Valid: in.Jurisdiction != ""},
-			RegistrationNumber: pgtype.Text{String: in.RegistrationNumber, Valid: in.RegistrationNumber != ""},
+			Jurisdiction:       textOrNull(in.Jurisdiction),
+			RegistrationNumber: textOrNull(in.RegistrationNumber),
 			TaxID:              taxIDBlob,
 		})
 		if err != nil {
@@ -184,8 +184,8 @@ func (s *OrganizationService) Create(
 			"uuid":                ent.Uuid.String(),
 			"legal_name":          in.LegalName,
 			"legal_form":          in.LegalForm,
-			"jurisdiction":        in.Jurisdiction,
-			"registration_number": in.RegistrationNumber,
+			"jurisdiction":        org.Jurisdiction.String,
+			"registration_number": org.RegistrationNumber.String,
 			"tax_id":              taxIDAudit,
 		}
 		return s.obs.Observe(ctx, tx, "create", "organization", &entityID, nil, after)
@@ -199,7 +199,7 @@ func (s *OrganizationService) Create(
 		"uuid":         entityUUID.String(),
 		"legal_name":   in.LegalName,
 		"legal_form":   in.LegalForm,
-		"jurisdiction": in.Jurisdiction,
+		"jurisdiction": org.Jurisdiction.String,
 	}
 	s.obs.ObserveAfterCommit(ctx, "create", "organization", &entityID, after)
 

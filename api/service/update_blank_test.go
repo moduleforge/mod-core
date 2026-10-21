@@ -251,10 +251,49 @@ func TestOrganizationService_Update_ClearsJurisdictionAndRegistrationNumber(t *t
 		}); err != nil {
 			t.Fatalf("clear %q: %v", blank, err)
 		}
+		if len(q.organizations) != 1 {
+			t.Fatalf("blank %q: want exactly 1 organization, got %d", blank, len(q.organizations))
+		}
 		for _, org := range q.organizations {
 			if org.Jurisdiction.Valid || org.RegistrationNumber.Valid {
 				t.Errorf("blank %q: want NULL, got jurisdiction=%+v registration_number=%+v", blank, org.Jurisdiction, org.RegistrationNumber)
 			}
+		}
+	}
+}
+
+func TestOrganizationService_Create_NormalizesBlankAndPaddedFields(t *testing.T) {
+	for _, blank := range []string{"", "   ", "\t\n"} {
+		q := newMockQuerier()
+		svc := newCorpService(t, q)
+		if _, _, err := svc.Create(authedCtx(), q, CreateOrganizationInput{
+			LegalName: "Acme", LegalForm: "corporation", Jurisdiction: blank, RegistrationNumber: blank,
+		}); err != nil {
+			t.Fatalf("create blank %q: %v", blank, err)
+		}
+		if len(q.organizations) != 1 {
+			t.Fatalf("blank %q: want exactly 1 organization, got %d", blank, len(q.organizations))
+		}
+		for _, org := range q.organizations {
+			if org.Jurisdiction.Valid || org.RegistrationNumber.Valid {
+				t.Errorf("blank %q: want NULL, got jurisdiction=%+v registration_number=%+v", blank, org.Jurisdiction, org.RegistrationNumber)
+			}
+		}
+	}
+
+	q := newMockQuerier()
+	svc := newCorpService(t, q)
+	if _, _, err := svc.Create(authedCtx(), q, CreateOrganizationInput{
+		LegalName: "Acme", LegalForm: "corporation", Jurisdiction: "  DE ", RegistrationNumber: "\tR1 ",
+	}); err != nil {
+		t.Fatalf("create padded: %v", err)
+	}
+	if len(q.organizations) != 1 {
+		t.Fatalf("want exactly 1 organization, got %d", len(q.organizations))
+	}
+	for _, org := range q.organizations {
+		if !org.Jurisdiction.Valid || org.Jurisdiction.String != "DE" || !org.RegistrationNumber.Valid || org.RegistrationNumber.String != "R1" {
+			t.Errorf("padded: want trimmed DE/R1, got jurisdiction=%+v registration_number=%+v", org.Jurisdiction, org.RegistrationNumber)
 		}
 	}
 }
