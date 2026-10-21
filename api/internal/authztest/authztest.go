@@ -538,8 +538,10 @@ FROM types WHERE slug = 'entity'`, InstanceCollisionSlug); err != nil {
 //     actor chain on an operation id that satisfies the verb (the only arm
 //     that applies to a nil target);
 //   - entity grant: a scope 'entity' grant on the target, directly or through
-//     the target-group closure (scope 'owned' grants are never considered
-//     here: their target_id is an owner, not a granted entity);
+//     the target-group closure, or its instance (type-entity) form: a grant
+//     on the type entity of the target's exact fundamental type, unless the
+//     target is itself a type entity (scope 'owned' grants are never
+//     considered here: their target_id is an owner, not a granted entity);
 //   - owned-scope: a scope 'owned' grant whose target_id equals the target's
 //     owner_id and whose target_type_id is NULL, equals the target's type, or,
 //     with include_subtypes, is an ancestor of it;
@@ -619,9 +621,22 @@ func (a *EntitySemantic) Authorize(ctx context.Context, operation string, target
 		return apiresp.ErrForbidden
 	}
 
+	// Entity grant: the target itself is in the scope 'entity' closure, or its
+	// instance (type-entity) form: the closure holds the type entity of the
+	// target's exact fundamental type and the target is not itself a type
+	// entity (a grant on the sentinel "type" entity must not cover every
+	// type).
 	var granted bool
 	if err := a.Pool.QueryRow(ctx, actorChainCTE+entityTargetChainCTE+`
-SELECT EXISTS (SELECT 1 FROM TargetChain WHERE tid = $3)`,
+SELECT EXISTS (SELECT 1 FROM TargetChain WHERE tid = $3)
+    OR EXISTS (
+        SELECT 1
+        FROM entities e
+        JOIN types t ON t.id = e.fundamental_type_id
+        JOIN TargetChain tc ON tc.tid = t.entity_id
+        WHERE e.id = $3
+          AND NOT EXISTS (SELECT 1 FROM types tt WHERE tt.entity_id = e.id)
+    )`,
 		actor, ops, *target).Scan(&granted); err != nil {
 		return fmt.Errorf("authztest: targeted grant check: %w", err)
 	}

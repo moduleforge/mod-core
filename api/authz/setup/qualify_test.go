@@ -148,6 +148,12 @@ func TestGenerateFuncs_CanonicalNamesAppearBare(t *testing.T) {
 		t.Fatalf("GenerateFuncs: %v", err)
 	}
 	bare := setup.BareCanonicalCounts(out)
+	// The identity model's additions to the canonical lists must appear bare.
+	for _, name := range []string{"authz_operations", "profile_own_subject"} {
+		if bare[name] == 0 {
+			t.Errorf("identity-model canonical name %q does not appear bare in GenerateFuncs output", name)
+		}
+	}
 	for _, name := range allCanonicalNames() {
 		if bare[name] == 0 {
 			t.Errorf("canonical name %q does not appear bare in GenerateFuncs output", name)

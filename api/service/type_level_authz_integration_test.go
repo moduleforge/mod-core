@@ -42,6 +42,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync/atomic"
 	"testing"
 
 	"github.com/google/uuid"
@@ -193,7 +194,7 @@ var typeLevelPaths = []typeLevelPath{
 	{
 		name: "organization",
 		create: func(ctx context.Context, s *service.Services, marker string) error {
-			_, _, err := s.Organization.Create(ctx, s.Querier(), service.CreateOrganizationInput{LegalName: marker, LegalForm: "corporation"})
+			_, _, err := s.Organization.Create(ctx, s.Querier(), service.CreateOrganizationInput{LegalName: marker, LegalForm: "llc"})
 			return err
 		},
 		count: func(ctx context.Context, p *pgxpool.Pool, marker string) (n int, err error) {
@@ -443,5 +444,153 @@ func TestTypeLevelAuthz_WildcardHoldersAllowed(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// countingTypeOnlyAuthorizer is a type-aware authorizer WITHOUT the owner-scoped
+// capability: it answers Authorize and AuthorizeType (delegating to a
+// TypeAware) but does not implement authz.OwnerScopedTypeAuthorizer, so
+// authz.AuthorizeTypeIn must fall back to AuthorizeType for it.
+type countingTypeOnlyAuthorizer struct {
+	inner     *authztest.TypeAware
+	typeCalls atomic.Int64
+}
+
+func (a *countingTypeOnlyAuthorizer) Authorize(ctx context.Context, operation string, target *int64) error {
+	return a.inner.Authorize(ctx, operation, target)
+}
+
+func (a *countingTypeOnlyAuthorizer) AuthorizeType(ctx context.Context, operation string, typeID int64) error {
+	a.typeCalls.Add(1)
+	return a.inner.AuthorizeType(ctx, operation, typeID)
+}
+
+// ownedScopeActor seeds a party and an actor (a party profile of a fresh user
+// in that party, so the owner a create resolves to is the party) holding an
+// untyped owned-scope create grant over the party's content. It returns the
+// actor and the party.
+func ownedScopeActor(t *testing.T) (actor, party int64) {
+	t.Helper()
+	ctx := context.Background()
+	party, err := authztest.SeedOrganization(ctx, pool, "Owned Scope Party")
+	if err != nil {
+		t.Fatalf("seed party: %v", err)
+	}
+	user, _, err := authztest.SeedUser(ctx, pool)
+	if err != nil {
+		t.Fatalf("seed user: %v", err)
+	}
+	actor, err = authztest.SeedPartyProfile(ctx, pool, user, party)
+	if err != nil {
+		t.Fatalf("seed party profile: %v", err)
+	}
+	if err := authztest.GrantOwned(ctx, pool, actor, authztest.OpCreate, party, nil, false); err != nil {
+		t.Fatal(err)
+	}
+	return actor, party
+}
+
+// An owned-scope grant on an owner is a grant over that owner's content, not a
+// type-level grant: it does not satisfy AuthorizeType (type-level, ownerless) for
+// any type, while AuthorizeTypeIn with that owner is allowed and with another
+// owner, or with no owner, is not.
+func TestTypeLevelAuthz_OwnedScopeGrant_TypeLevelVersusOwnerScoped(t *testing.T) {
+	ctx := context.Background()
+	actor, party := ownedScopeActor(t)
+	otherOwner, err := authztest.SeedOrganization(ctx, pool, "Owned Scope Other Owner")
+	if err != nil {
+		t.Fatal(err)
+	}
+	az := authztest.NewTypeAware(pool)
+	actx := opctx.WithAuthContext(ctx, opctx.AuthContext{PrincipalID: actor, ProfileID: actor})
+
+	for _, slug := range typeLevelSlugs {
+		typeID := typeLevelFx.TypeIDs[slug]
+		t.Run(slug, func(t *testing.T) {
+			before := az.TypeCalls()
+			if err := authz.AuthorizeType(actx, az, "create", typeID); !errors.Is(err, apiresp.ErrForbidden) {
+				t.Errorf("AuthorizeType(create, %d) = %v; want ErrForbidden (an owned-scope grant is not type-level)", typeID, err)
+			}
+			if got := az.TypeCalls() - before; got != 1 {
+				t.Errorf("AuthorizeType invoked %d time(s); want 1", got)
+			}
+			if err := authz.AuthorizeTypeIn(actx, az, "create", typeID, &party); err != nil {
+				t.Errorf("AuthorizeTypeIn(create, %d, owner %d) = %v; want nil", typeID, party, err)
+			}
+			if err := authz.AuthorizeTypeIn(actx, az, "create", typeID, &otherOwner); !errors.Is(err, apiresp.ErrForbidden) {
+				t.Errorf("AuthorizeTypeIn(create, %d, other owner) = %v; want ErrForbidden", typeID, err)
+			}
+			if err := authz.AuthorizeTypeIn(actx, az, "create", typeID, nil); !errors.Is(err, apiresp.ErrForbidden) {
+				t.Errorf("AuthorizeTypeIn(create, %d, nil owner) = %v; want ErrForbidden (delegates to AuthorizeType)", typeID, err)
+			}
+			if err := authz.AuthorizeTypeIn(actx, az, "update", typeID, &party); !errors.Is(err, apiresp.ErrForbidden) {
+				t.Errorf("AuthorizeTypeIn(update, ...) = %v; want ErrForbidden (the grant is for create)", err)
+			}
+		})
+	}
+}
+
+// The real create paths resolve the owner (the party the acting profile
+// belongs to) and authorize through AuthorizeTypeIn, so the owned-scope grant on
+// that party admits every path, and no path is admitted through AuthorizeType.
+func TestTypeLevelAuthz_OwnedScopeGrant_CreatePathsAllowedWithOwnerScopedCapability(t *testing.T) {
+	actor, _ := ownedScopeActor(t)
+	az := authztest.NewTypeAware(pool)
+	svcs := newTypeLevelServices(t, az)
+	typeBefore, inBefore := az.TypeCalls(), az.TypeInCalls()
+	assertAllowedRow(t, svcs, actor)
+	if got := az.TypeInCalls() - inBefore; got != int64(len(typeLevelPaths)) {
+		t.Errorf("AuthorizeTypeIn invoked %d time(s); want %d (one per path)", got, len(typeLevelPaths))
+	}
+	if got := az.TypeCalls() - typeBefore; got != 0 {
+		t.Errorf("AuthorizeType invoked %d time(s); want 0 (the owner-scoped capability answers)", got)
+	}
+}
+
+// An authorizer without the owner-scoped capability falls back to AuthorizeType
+// and fails closed for an owned-scope grant holder, on every path and with no
+// row created. With no type-level capability at all the fallback is the
+// nil-target Authorize, which only a wildcard satisfies.
+func TestTypeLevelAuthz_OwnedScopeGrant_WithoutCapabilityFallsBackToAuthorizeType(t *testing.T) {
+	actor, _ := ownedScopeActor(t)
+
+	t.Run("type-aware without the owner-scoped capability", func(t *testing.T) {
+		az := &countingTypeOnlyAuthorizer{inner: authztest.NewTypeAware(pool)}
+		var asAuthorizer authz.Authorizer = az
+		if _, ok := asAuthorizer.(authz.OwnerScopedTypeAuthorizer); ok {
+			t.Fatal("test setup: the wrapper must not implement OwnerScopedTypeAuthorizer")
+		}
+		svcs := newTypeLevelServices(t, az)
+		assertDeniedNoRow(t, svcs, actor)
+		if got := az.typeCalls.Load(); got != int64(len(typeLevelPaths)) {
+			t.Errorf("AuthorizeType fallback invoked %d time(s); want %d (one per path)", got, len(typeLevelPaths))
+		}
+	})
+
+	t.Run("entity-semantic authorizer with no type-level capability", func(t *testing.T) {
+		svcs := newTypeLevelServices(t, &authztest.EntitySemantic{Pool: pool})
+		assertDeniedNoRow(t, svcs, actor)
+	})
+}
+
+// The fallback is AuthorizeType, not a blanket deny: a holder of a grant on the
+// exact type's entity is still admitted through an authorizer without the
+// owner-scoped capability.
+func TestTypeLevelAuthz_TypeOnlyAuthorizer_ExactTypeEntityGrantAllowedViaFallback(t *testing.T) {
+	targets := make([]int64, 0, len(typeLevelSlugs))
+	for _, slug := range typeLevelSlugs {
+		targets = append(targets, typeLevelFx.TypeEntityIDs[slug])
+	}
+	actors := grantActors(t, targets)
+	az := &countingTypeOnlyAuthorizer{inner: authztest.NewTypeAware(pool)}
+	svcs := newTypeLevelServices(t, az)
+	for arm, actor := range actors {
+		t.Run(arm, func(t *testing.T) {
+			before := az.typeCalls.Load()
+			assertAllowedRow(t, svcs, actor)
+			if got := az.typeCalls.Load() - before; got != int64(len(typeLevelPaths)) {
+				t.Errorf("AuthorizeType fallback invoked %d time(s); want %d", got, len(typeLevelPaths))
+			}
+		})
 	}
 }

@@ -303,6 +303,46 @@ func TestEntitySemanticArms(t *testing.T) {
 		}
 	})
 
+	t.Run("type-entity grant covers the exact type's instances only", func(t *testing.T) {
+		entityOf := func(slug string) int64 {
+			return must[coredb.Type](t)(coreQ.GetTypeBySlug(ctx, slug)).EntityID.Int64
+		}
+		orgTE, npTE, sentinel := entityOf("organization"), entityOf("natural_person"), entityOf("type")
+		_, holder, err := authztest.SeedUser(ctx, pool)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := authztest.Grant(ctx, pool, holder, authztest.OpRead, &orgTE); err != nil {
+			t.Fatal(err)
+		}
+		if !allowed(az.Authorize(as(holder), "read", &orgOwnedOrg)) {
+			t.Error("a grant on the organization type entity must cover an organization instance")
+		}
+		if allowed(az.Authorize(as(holder), "read", &orgOwnedNP)) {
+			t.Error("a grant on the organization type entity must not cover a natural_person instance")
+		}
+		if allowed(az.Authorize(as(holder), "update", &orgOwnedOrg)) {
+			t.Error("the instance form must respect the operation")
+		}
+		if !allowed(az.Authorize(as(holder), "read", &orgTE)) {
+			t.Error("the direct grant must authorize the type entity itself")
+		}
+		if allowed(az.Authorize(as(holder), "read", &npTE)) {
+			t.Error("a grant on one type entity must not cover another type entity")
+		}
+
+		_, sentinelHolder, err := authztest.SeedUser(ctx, pool)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := authztest.Grant(ctx, pool, sentinelHolder, authztest.OpRead, &sentinel); err != nil {
+			t.Fatal(err)
+		}
+		if allowed(az.Authorize(as(sentinelHolder), "read", &orgTE)) {
+			t.Error("a grant on the sentinel type entity must not cover every type entity")
+		}
+	})
+
 	t.Run("entity grants and wildcard", func(t *testing.T) {
 		_, holder, err := authztest.SeedUser(ctx, pool)
 		if err != nil {
