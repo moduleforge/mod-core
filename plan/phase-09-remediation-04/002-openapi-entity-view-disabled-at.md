@@ -13,7 +13,7 @@ This task fixes finding `pYf0`. The work targets the plan branch `plan/identity-
 
 ## Validation
 
-1. Cross-check every kind-specific key `api/httpapi/response.go` emits against the Profile schema properties: each emitted key appears, with a matching kind condition.
+1. Cross-check the kind-specific keys this task touches (`deprecated_at` and `disabled_at`) that `api/httpapi/response.go` emits against the Profile schema properties: each appears, with a matching kind condition. (Manager scope decision: the five pre-existing gaps given_name, family_name, legal_name, jurisdiction, label, and the flat-versus-nested shape of the Profile schema, are out of scope and tracked as a separate followup.)
 2. `cd api && make lint` and `go test ./...` pass.
 
 ## References
