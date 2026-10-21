@@ -27,15 +27,6 @@ items:
         - priority:medium
         - effort:small
       text: Task 001 renamed the owner-domain trigger to entities_owner_within_domain (not entities_owner_domain) so it fires after entities_owner_self_default in Postgres name order. Update the API surface note section 3 trigger table to the new name and tell the other participants about the rename.
-    - title: Packages api/service, api/httpapi, api/intern
-      id: Ikpd
-      date: "2026-10-20"
-      tags:
-        - type:ambiguity
-        - plan/phase:identity-schema-and-entity-services
-        - priority:unspecified
-        - effort:unspecified
-      text: Packages api/service, api/httpapi, api/internal/authztest, api/authz/setup do not compile until task 003 restores them (expected).
     - title: Integration suites (-tags integration) compil
       id: fZCM
       date: "2026-10-20"
@@ -645,4 +636,13 @@ closed:
         exists, and grep -rn "IsNaturalPersonOwnerError|CreateEntityWithOwner" api model
         --include=*.go returns nothing at HEAD f3ec33c. Task 007 rewrote
         model/db/entities_owner_test.go and model/db/entities_write_functions_test.go.
+      date: "2026-10-21"
+    - id: Ikpd
+      title: Packages api/service, api/httpapi, api/intern
+      disposition: dismissed
+      reason: |-
+        Already fixed. Task 003's status records go build ./... and go vet with and without
+        -tags integration passing. Task 009's status records make build, make test and the
+        full integration suite passing, including api/service, api/httpapi and
+        api/authz/setup.
       date: "2026-10-21"
