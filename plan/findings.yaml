@@ -49,10 +49,10 @@ items:
       id: wZYK
       date: "2026-10-20"
       tags:
-        - type:ambiguity
+        - type:security
         - plan/phase:identity-schema-and-entity-services
-        - priority:unspecified
-        - effort:unspecified
+        - priority:medium
+        - effort:small
       text: core_is_operator_profile does not judge profile status; an ended operator-party membership still reports true. Confirm intent.
     - title: api/httpapi/entity_update_integration_test.go
       id: 7YW9
