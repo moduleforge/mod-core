@@ -551,3 +551,11 @@ items:
         recommendation:
           Switch the own arm to profile_own_subject(p_actor_entity_id) in the planned
           authorization task, with a test that a user's personal profile lists its owned rows.
+    - title: Profile OpenAPI schema lacks kind keys
+      id: kRoH
+      date: "2026-10-21"
+      tags:
+        - type:bug
+        - priority:low
+        - effort:unspecified
+      text: 'The OpenAPI Profile (entity view) schema has no properties for five kind-specific keys that api/httpapi/response.go emits: given_name, family_name, legal_name, jurisdiction, label. The schema also nests given_name/family_name under natural_person and legal_name/jurisdiction under organization, while response.go emits them flat. Reconcile the schema with the emitted shape and add a cross-check test. Found while executing identity-model-impl phase 9 task 002; deliberately out of that task''s scope.'
