@@ -221,6 +221,8 @@ items:
           Authorize the acting profile against the app (for example an update/manage check on
           the app entity) when app_uuid is supplied, and return the same masked error for
           unknown and unauthorized apps.
+
+        Open question (surfaced, quoted evaluator data): When POST /entities/service-accounts names an app_uuid, must the acting profile hold authority over that app, and should unknown and unauthorized apps share one masked error? Options: (1) Authorize the acting profile against the app entity (e.g. 'update' through the masked resolver) and return the same error for unknown, archived and unauthorized apps; (2) Keep binding unauthorized, treat app_id as descriptive metadata only, document that, and mask only unknown versus archived; (3) Accept as is. Recommended: option 1. Context: api/service/service_account.go:201-210, 281, 295-305; decision D19. 4s1w is the probe half of this item.
     - title: Invariant 7 (a machine principal has exactly…
       id: xgZR
       date: "2026-10-20"
