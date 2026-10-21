@@ -355,6 +355,7 @@ phases:
           path: phase-08-remediation-03/003-openapi-entity-view-kinds.md
           done: false
           tier: sonnet-low
+          digest: Extended api/openapi.fragment.yaml so GET /entities/{uuid} documents the system_actor and profile kinds and every optional per-kind property that response.go emits. Lint and tests pass.
           findings:
             - G6pN
           git:
