@@ -348,7 +348,7 @@ phases:
             branch: plan/identity-model-impl-08-002
             commit:
                 - c1438c23d7aa0c688ace5a4038e8a96187944aef
-            merge: null
+            merge: f89b1eac26bd33895cb4af1fd98647896b152f3c
         - number: 3
           slug: openapi-entity-view-kinds
           title: Describe All Entity View Kinds And Fields In OpenAPI
