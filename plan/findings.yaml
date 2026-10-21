@@ -27,15 +27,6 @@ items:
         - priority:medium
         - effort:small
       text: Task 001 renamed the owner-domain trigger to entities_owner_within_domain (not entities_owner_domain) so it fires after entities_owner_self_default in Postgres name order. Update the API surface note section 3 trigger table to the new name and tell the other participants about the rename.
-    - title: api/types integration tests fail on core_crea
-      id: pLUI
-      date: "2026-10-20"
-      tags:
-        - type:ambiguity
-        - plan/phase:identity-schema-and-entity-services
-        - priority:unspecified
-        - effort:unspecified
-      text: api/types integration tests fail on core_create_entity signature and seed type id drift; not confirmed as pre-existing.
     - title: Confirm which task owns the pre-existing //go
       id: dRS6
       date: "2026-10-20"
@@ -646,4 +637,13 @@ closed:
         suite green, including the organization cases
         TestIdentityInvariantsHTTP_Organization_ValidationCodes and
         _TaxIDEncryptedAtRestLabeledTIN.
+      date: "2026-10-21"
+    - id: pLUI
+      title: api/types integration tests fail on core_crea
+      disposition: dismissed
+      reason: |-
+        Already fixed. Task 007 updated the api/types integration tests for the
+        three-argument core_create_entity and slug-resolved type ids
+        (type_entities_integration_test.go and others). Its status records
+        ./types/... passing (60 top-level tests, -count=3), and 009's full suite is green.
       date: "2026-10-21"
