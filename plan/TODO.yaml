@@ -369,6 +369,7 @@ phases:
           path: phase-08-remediation-03/004-propagate-owner-within-domain-trigger-name.md
           done: false
           tier: haiku-med
+          digest: Renamed the domain owner trigger to entities_owner_within_domain across AGENTS.md, the API surface note, and the OwnerDomainSQLState doc comment, with the ordering reason recorded. Lint passes. The stale-name grep still matches two historical task-doc lines, which were left as history.
           findings:
             - kmsX
             - j6Jn
