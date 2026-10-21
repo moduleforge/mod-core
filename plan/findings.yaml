@@ -31,15 +31,6 @@ items:
           try { window.localStorage?.removeItem('auth_token'); } catch { /* ignore */ },
           and in onUnauthenticated clear sessionStorage before calling the purge so
           the live token is always removed first.
-    - title: Status subsection is recorded in the task doc
-      id: 8qGa
-      date: "2026-10-21"
-      tags:
-        - type:ambiguity
-        - plan/phase:remediation-04
-        - priority:unspecified
-        - effort:unspecified
-      text: Status subsection is recorded in the task doc as validation failed. Commit 0afca18 is on plan/identity-model-impl-09-002 and contains only api/openapi.fragment.yaml and the assigned task doc.
 closed:
     - id: 3RbA
       title: docs/architecture/identity-model-er.mmd and .
@@ -450,4 +441,13 @@ closed:
         plan/phase-09-remediation-04/002-openapi-entity-view-disabled-at.md Validation 1), the
         five Profile gaps and the flat-versus-nested shape are tracked as project followup kRoH,
         and task 002 was re-validated and marked succeeded.
+      date: "2026-10-21"
+    - id: 8qGa
+      title: Status subsection is recorded in the task doc
+      disposition: dismissed
+      reason: |-
+        Stale: it reports task 002's interim "validation failed" status caused by the pre-narrowing
+        check 1. After the manager's scope decision, task 002's Status now reads "succeeded
+        (2026-10-21, re-validated after scope narrowing)" and its fix is on plan branch HEAD
+        (api/openapi.fragment.yaml:1053-1060). Nothing remains to act on.
       date: "2026-10-21"
