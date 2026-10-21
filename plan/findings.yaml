@@ -9,6 +9,15 @@ items:
         - priority:unspecified
         - effort:unspecified
       text: 'Coupling to coordinate: app-mfmanager/api/pgownership/accessfuncs.go must add authz_operations to accessFuncCanonicalRelations and make accessFuncCanonicalFunction a list including profile_own_subject. Until then its managed-mode rewriter may fail closed. Confirm another project''s plan tracks this.'
+    - title: The symmetry suite reference query no longer
+      id: ueLj
+      date: "2026-10-21"
+      tags:
+        - type:ambiguity
+        - plan/phase:access-function-generator
+        - priority:unspecified
+        - effort:unspecified
+      text: The symmetry suite reference query no longer copies mod-users checkGrantOrOwn verbatim; it encodes the identity-model own arm and entity-scope filter. mod-users' own port should match the same semantics.
 closed:
     - id: 3RbA
       title: docs/architecture/identity-model-er.mmd and .
