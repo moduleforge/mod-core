@@ -3,7 +3,7 @@ version: 1
 title: ""
 remediation:
     rounds: 3
-    tasks_added: 4
+    tasks_added: 5
 phases:
     - number: 1
       slug: auth-context-and-authz-contract
@@ -315,7 +315,7 @@ phases:
       title: Remediation Round 3
       kind: remediation
       security_review: required
-      tasks_added: 2
+      tasks_added: 3
       remediates_phase: 2
       tasks:
         - number: 1
@@ -340,6 +340,18 @@ phases:
           tier: haiku-med
           findings:
             - g1hZ
+          git:
+            branch: null
+            commit: []
+            merge: null
+        - number: 3
+          slug: openapi-entity-view-kinds
+          title: Describe All Entity View Kinds And Fields In OpenAPI
+          path: phase-08-remediation-03/003-openapi-entity-view-kinds.md
+          done: false
+          tier: sonnet-low
+          findings:
+            - G6pN
           git:
             branch: null
             commit: []
