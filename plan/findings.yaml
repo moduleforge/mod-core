@@ -27,15 +27,6 @@ items:
         - priority:medium
         - effort:small
       text: Task 001 renamed the owner-domain trigger to entities_owner_within_domain (not entities_owner_domain) so it fires after entities_owner_self_default in Postgres name order. Update the API surface note section 3 trigger table to the new name and tell the other participants about the rename.
-    - title: 'Merge note: this task and organization-servic'
-      id: 6GxJ
-      date: "2026-10-20"
-      tags:
-        - type:ambiguity
-        - plan/phase:identity-schema-and-entity-services
-        - priority:unspecified
-        - effort:unspecified
-      text: 'Merge note: this task and organization-service-and-http both touch api/httpapi/router.go and api/openapi.fragment.yaml; router.go was not edited by this task.'
     - title: 'Behaviour: service-account creator can learn'
       id: 4s1w
       date: "2026-10-20"
@@ -647,4 +638,12 @@ closed:
         entity_update_integration_test.go), and 009 took the rest, running the full
         integration suite green across api/service, api/httpapi, api/types and
         api/authz/setup.
+      date: "2026-10-21"
+    - id: 6GxJ
+      title: 'Merge note: this task and organization-servic'
+      disposition: dismissed
+      reason: |-
+        Stale. This was a merge-coordination note. Both tasks merged:
+        api/httpapi/router.go:69-75 carries both the organization routes and the
+        service-account routes, and the phase builds and tests green (009 status).
       date: "2026-10-21"
