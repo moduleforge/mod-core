@@ -1,5 +1,32 @@
 version: 2
-items: []
+items:
+    - title: 'Coupling to coordinate: app-mfmanager/api/pgo'
+      id: sD70
+      date: "2026-10-21"
+      tags:
+        - type:ambiguity
+        - plan/phase:access-function-generator
+        - priority:unspecified
+        - effort:unspecified
+      text: 'Coupling to coordinate: app-mfmanager/api/pgownership/accessfuncs.go must add authz_operations to accessFuncCanonicalRelations and make accessFuncCanonicalFunction a list including profile_own_subject. Until then its managed-mode rewriter may fail closed. Confirm another project''s plan tracks this.'
+    - title: The symmetry suite reference query no longer
+      id: ueLj
+      date: "2026-10-21"
+      tags:
+        - type:ambiguity
+        - plan/phase:access-function-generator
+        - priority:unspecified
+        - effort:unspecified
+      text: The symmetry suite reference query no longer copies mod-users checkGrantOrOwn verbatim; it encodes the identity-model own arm and entity-scope filter. mod-users' own port should match the same semantics.
+    - title: Validation check 4 (created_by_profile_id) ha
+      id: e5KM
+      date: "2026-10-21"
+      tags:
+        - type:ambiguity
+        - plan/phase:access-function-generator
+        - priority:unspecified
+        - effort:unspecified
+      text: Validation check 4 (created_by_profile_id) has one non-comment hit at setup_test.go:78, a substring the new test requires absent. If the check is literal, drop that list entry and rely on the grep.
 closed:
     - id: 3RbA
       title: docs/architecture/identity-model-er.mmd and .
