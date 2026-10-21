@@ -389,7 +389,8 @@ phases:
             - FLv3
           git:
             branch: plan/identity-model-impl-08-005
-            commit: []
+            commit:
+                - 58971f26c3e9c3080710f53b1b5f0de03bff3140
             merge: null
         - number: 6
           slug: organization-empty-field-normalization
