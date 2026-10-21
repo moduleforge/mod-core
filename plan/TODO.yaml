@@ -396,7 +396,7 @@ phases:
           slug: organization-empty-field-normalization
           title: Normalize Organization Empty Fields And Tax ID Echo
           path: phase-08-remediation-03/006-organization-empty-field-normalization.md
-          done: false
+          done: true
           tier: sonnet-low
           digest: Update now stores NULL for blank jurisdiction and registration_number, and the organization create response reports a trimmed tax_id only when non-blank. Unit and HTTP tests cover both. Integration tests were not run because no database was available.
           findings:
