@@ -3,7 +3,7 @@ version: 1
 title: ""
 remediation:
     rounds: 4
-    tasks_added: 10
+    tasks_added: 11
 phases:
     - number: 1
       slug: auth-context-and-authz-contract
@@ -427,7 +427,7 @@ phases:
       title: Remediation Round 4
       kind: remediation
       security_review: required
-      tasks_added: 1
+      tasks_added: 2
       remediates_phase: 2
       tasks:
         - number: 1
@@ -439,6 +439,18 @@ phases:
           findings:
             - XFM6
             - koge
+          git:
+            branch: null
+            commit: []
+            merge: null
+        - number: 2
+          slug: openapi-entity-view-disabled-at
+          title: Correct Entity View disabled_at And deprecated_at In OpenAPI
+          path: phase-09-remediation-04/002-openapi-entity-view-disabled-at.md
+          done: false
+          tier: haiku-med
+          findings:
+            - pYf0
           git:
             branch: null
             commit: []
