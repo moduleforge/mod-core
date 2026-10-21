@@ -466,6 +466,7 @@ phases:
           path: phase-09-remediation-04/003-organization-create-blank-normalization.md
           done: false
           tier: sonnet-low
+          digest: Create now normalizes jurisdiction and registration_number the same way Update does. The clear test has a one-organization guard, and a new create-side test covers blank and padded input. Unit tests and lint pass, and the integration suites that phase 8 skipped ran against a throwaway Postgres with no skips and passed.
           findings:
             - 3dAZ
             - RAKi
