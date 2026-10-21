@@ -502,5 +502,6 @@ phases:
             - oigF
           git:
             branch: plan/identity-model-impl-10-001
-            commit: []
+            commit:
+                - 58e5622
             merge: null
