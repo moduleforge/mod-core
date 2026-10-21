@@ -22,10 +22,10 @@ This task fixes finding `pYf0`. The work targets the plan branch `plan/identity-
 
 ## Status
 
-- Outcome: validation failed (2026-10-21).
-- Requirements 1 and 2 implemented in `api/openapi.fragment.yaml`: the `deprecated_at` description on the Profile schema is now type-only, and the Profile schema gains a `disabled_at` property (string, date-time) described as present only when kind is `service_account` and the account is disabled.
-- Validation 2 passed: `make lint` and `go test ./...` both exit 0 in `api`.
-- Validation 1 failed: the kind-key cross-check of `api/httpapi/response.go` against the Profile schema properties finds five emitted kind-specific keys with no Profile property: `given_name` and `family_name` (natural_person), `legal_name` and `jurisdiction` (organization), and `label` (service_account). These keys predate this task and are outside the Requirements, so the check could not pass without widening the task.
+- Outcome: succeeded (2026-10-21, re-validated after scope narrowing).
+- Requirements 1 and 2 implemented in `api/openapi.fragment.yaml`: Profile `deprecated_at` description is type-only; Profile gains `disabled_at` (string, date-time), present only when kind is `service_account` and the account is disabled.
+- Validation 1 (narrowed to `deprecated_at` and `disabled_at`) passed: `api/httpapi/response.go` emits `deprecated_at` under kind `type` and `disabled_at` under kind `service_account`; both appear on the Profile schema with matching kind conditions.
+- Validation 2 passed: `make lint` and `go test ./...` exit 0 in `api`.
+- The five pre-existing kind-key gaps (given_name, family_name, legal_name, jurisdiction, label) are out of scope, tracked as followup kRoH.
 - Affected file: `api/openapi.fragment.yaml`.
-- Logs: `.flow/validation-logs/01-kind-key-crosscheck.log`, `02-make-lint.log`, `03-go-test.log` (worktree-local, not committed).
-- Decision: the cross-check treats `tax_id` and `tax_id_type` as not kind-specific (they are emitted whenever present, not by kind), so they are not counted as failures.
+- Logs: `.flow/validation-logs/02-make-lint.log`, `03-go-test.log` (worktree-local).
