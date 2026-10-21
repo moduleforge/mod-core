@@ -6,8 +6,8 @@ items:
       tags:
         - type:security
         - plan/phase:identity-schema-and-entity-services
-        - priority:unspecified
-        - effort:unspecified
+        - priority:high
+        - effort:medium
       text: 'model/migrations/0001_baseline.sql: core_ensure_system_actor(p_slug, p_name) is SECURITY DEFINER and keeps the default PUBLIC EXECUTE (by design, so any module''s migrations can call it). core_is_operator_profile() returns true for every system actor''s profile. Together, any database role that can connect (including a managed app''s runtime role in app-mfmanager managed mode) can create a new system actor and obtain a profile the schema classifies as an operator actor, which mod-authz''s wildcard/type-entity grant trigger admits as a holder of wildcard grants. Exploitation additionally needs INSERT on grants, so the practical risk depends on managed-mode grants, but the classification itself is unrestricted. Options: revoke EXECUTE from PUBLIC and grant it to module migration roles; or restrict core_is_operator_profile''s system-actor arm to an allow-list or a flag on system_actors; or pair this with followup O75M (exclude anonymous). Reproduce: as an unprivileged role, SELECT core_ensure_system_actor(''x.y'',''x'') succeeds and core_is_operator_profile(&lt;its profile&gt;) is true.'
     - title: Profile DELETE escapes machine-profile check
       id: QC3E
