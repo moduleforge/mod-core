@@ -3,7 +3,7 @@ version: 1
 title: ""
 remediation:
     rounds: 4
-    tasks_added: 9
+    tasks_added: 10
 phases:
     - number: 1
       slug: auth-context-and-authz-contract
@@ -426,5 +426,20 @@ phases:
       slug: remediation-04
       title: Remediation Round 4
       kind: remediation
+      security_review: required
+      tasks_added: 1
       remediates_phase: 2
-      tasks: []
+      tasks:
+        - number: 1
+          slug: harden-legacy-token-purge
+          title: Make Legacy Token Purge Best-Effort And Run Once
+          path: phase-09-remediation-04/001-harden-legacy-token-purge.md
+          done: false
+          tier: sonnet-med
+          findings:
+            - XFM6
+            - koge
+          git:
+            branch: null
+            commit: []
+            merge: null
