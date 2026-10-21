@@ -180,7 +180,7 @@ phases:
           slug: extend-authz-stand-ins
           title: Extend Authz Stand-Ins
           path: phase-03-access-function-generator/001-extend-authz-stand-ins.md
-          done: false
+          done: true
           tier: sonnet-high
           digest: 'Extended authztest stand-ins: grant scope/target_type_id/include_subtypes, authz_operations table with impersonate, four Authorize arms, AuthorizeTypeIn, seed helpers; callers updated; integration tests added.'
           git:
