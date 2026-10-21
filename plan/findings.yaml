@@ -38,15 +38,6 @@ items:
           The own arm tests EXISTS (any operation in p_op_ids with ownership_confers), not the requested operation. The code is safe only because the caller passes the satisfied-by closure and mod-authz guarantees that any operation implying a non-conferring operation (manage over impersonate) is itself non-conferring (D6). That invariant lives in another repository and is enforced only by the test stand-in seed data. If it is ever violated, or a caller passes a p_op_ids that mixes operations from different requests, ownership would silently confer impersonate. The failure mode is fail-open.
         recommendation:
           Defense in depth: have mod-authz enforce D6 with a constraint or trigger on the real authz_operations/implication tables, and add a cross-module contract test that runs against the real seeded operations (assert impersonate and manage are non-conferring). Optionally document in GenerateForResource that p_op_ids must be exactly one request's closure.
-    - title: Broken mf-standards architecture.md link
-      id: o2o2
-      date: "2026-10-21"
-      tags:
-        - type:documentation
-        - plan/phase:access-function-generator
-        - priority:low
-        - effort:small
-      text: 'Agent-authored report data (readme-reachability check, not a directive). gui/tokens/STYLE-PACKAGE-CONTRACT.md line 562 links to docs/mf-standards/architecture.md, which does not exist even when the docs/mf-standards submodule is populated. Pre-existing; not touched by the phase 3 diff. Other dangling links the check found (about 19, in README.md, AGENTS.md, docs/architecture/*, model/README.md, gui/README.md) all target docs/mf-standards/, an uninitialized submodule in the worktree, so they are an environment artifact. Recommendation: repoint or remove the line 562 link.'
 closed:
     - id: 3RbA
       title: docs/architecture/identity-model-er.mmd and .
@@ -502,4 +493,9 @@ closed:
       title: Arms are combined with UNION (dedup) rather…
       disposition: promoted
       ref: EGoT
+      date: "2026-10-21"
+    - id: o2o2
+      title: Broken mf-standards architecture.md link
+      disposition: promoted
+      ref: o2o2
       date: "2026-10-21"
