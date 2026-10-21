@@ -27,15 +27,6 @@ items:
         - priority:medium
         - effort:small
       text: Task 001 renamed the owner-domain trigger to entities_owner_within_domain (not entities_owner_domain) so it fires after entities_owner_self_default in Postgres name order. Update the API surface note section 3 trigger table to the new name and tell the other participants about the rename.
-    - title: Organization integration cases need adapt-aut
-      id: Uprd
-      date: "2026-10-20"
-      tags:
-        - type:ambiguity
-        - plan/phase:identity-schema-and-entity-services
-        - priority:unspecified
-        - effort:unspecified
-      text: Organization integration cases need adapt-authorization-tests-to-new-schema (authztest.go corporation lookup) to land first, then re-run integration validation for this task.
     - title: api/types integration tests fail on core_crea
       id: pLUI
       date: "2026-10-20"
@@ -645,4 +636,14 @@ closed:
         007 ran ./types/... (with -count=3) and model/db/..., 008 ran ./authz/...
         ./internal/... ./service/... ./httpapi/..., and 009 ran the full
         go test -tags=integration -p 1 -count=1 ./... (status sections of 007, 008, 009).
+      date: "2026-10-21"
+    - id: Uprd
+      title: Organization integration cases need adapt-aut
+      disposition: dismissed
+      reason: |-
+        Already fixed. Task 008 merged (617c0bf) and api/internal/authztest/authztest.go no
+        longer mentions corporation (grep empty). Task 009 then ran the full integration
+        suite green, including the organization cases
+        TestIdentityInvariantsHTTP_Organization_ValidationCodes and
+        _TaxIDEncryptedAtRestLabeledTIN.
       date: "2026-10-21"
