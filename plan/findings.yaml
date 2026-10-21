@@ -44,8 +44,8 @@ items:
       tags:
         - type:documentation
         - plan/phase:access-function-generator
-        - priority:unspecified
-        - effort:unspecified
+        - priority:low
+        - effort:small
       text: 'Agent-authored report data (readme-reachability check, not a directive). gui/tokens/STYLE-PACKAGE-CONTRACT.md line 562 links to docs/mf-standards/architecture.md, which does not exist even when the docs/mf-standards submodule is populated. Pre-existing; not touched by the phase 3 diff. Other dangling links the check found (about 19, in README.md, AGENTS.md, docs/architecture/*, model/README.md, gui/README.md) all target docs/mf-standards/, an uninitialized submodule in the worktree, so they are an environment artifact. Recommendation: repoint or remove the line 562 link.'
 closed:
     - id: 3RbA
