@@ -27,18 +27,6 @@ items:
         - priority:medium
         - effort:small
       text: Task 001 renamed the owner-domain trigger to entities_owner_within_domain (not entities_owner_domain) so it fires after entities_owner_self_default in Postgres name order. Update the API surface note section 3 trigger table to the new name and tell the other participants about the rename.
-    - title: 'Behaviour: service-account creator can learn'
-      id: 4s1w
-      date: "2026-10-20"
-      tags:
-        - type:security
-        - plan/phase:identity-schema-and-entity-services
-        - priority:low
-        - effort:small
-      text: |-
-        Behaviour: service-account creator can learn whether an app_uuid exists via 422 vs 201.
-
-        Open question (surfaced, quoted evaluator data; same decision as GPMQ): Should service-account creation authorize the acting profile against the app named by app_uuid and return one masked error for unknown and unauthorized apps? Options: (1) Authorize against the app and mask unknown and unauthorized apps with one error; (2) Keep the binding unauthorized and only stop distinguishing a missing app from an archived one. Recommended: option 1. Context: api/service/service_account.go:295-305.
     - title: platform_settings guard misses TRUNCATE
       id: FLv3
       date: "2026-10-20"
@@ -578,4 +566,9 @@ closed:
         architecture.md, architecture/db-considerations.md,
         architecture/http-error-precedence.md, building-applications.md (including the
         #first-time-setup heading at line 175), building-modules.md and manifest-spec.md.
+      date: "2026-10-21"
+    - id: 4s1w
+      title: 'Behaviour: service-account creator can learn'
+      disposition: promoted
+      ref: 4s1w
       date: "2026-10-21"
