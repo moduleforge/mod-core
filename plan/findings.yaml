@@ -31,15 +31,6 @@ items:
           try { window.localStorage?.removeItem('auth_token'); } catch { /* ignore */ },
           and in onUnauthenticated clear sessionStorage before calling the purge so
           the live token is always removed first.
-    - title: Decide how check 1 should be resolved before
-      id: 2Aa8
-      date: "2026-10-21"
-      tags:
-        - type:ambiguity
-        - plan/phase:remediation-04
-        - priority:unspecified
-        - effort:unspecified
-      text: 'Decide how check 1 should be resolved before this task can be marked succeeded. Options: (a) widen Requirements to add given_name, family_name, legal_name, jurisdiction and label as top-level Profile properties with kind conditions, then re-run the check; or (b) narrow check 1 to the keys named in pYf0 (deprecated_at and disabled_at) and file the five gaps as a separate finding. response.go emits these keys flat, while the Profile schema nests given_name and family_name under natural_person and legal_name and jurisdiction under organization, so the nesting disagrees with the handler.'
     - title: Status subsection is recorded in the task doc
       id: 8qGa
       date: "2026-10-21"
@@ -449,4 +440,14 @@ closed:
         Already fixed (phase 9 task 001): gui/src/lib/api-client.ts:92 adds module-level
         legacyTokenPurged flag; getToken (:108-115) purges only when the flag is unset, so the
         localStorage removeItem runs at most once per page load; the 401 path still purges (:119).
+      date: "2026-10-21"
+    - id: 2Aa8
+      title: Decide how check 1 should be resolved before
+      disposition: dismissed
+      reason: |-
+        Stale: the decision it asks for has been made. The manager chose option (b): task 002's
+        validation 1 is narrowed to deprecated_at and disabled_at (recorded in
+        plan/phase-09-remediation-04/002-openapi-entity-view-disabled-at.md Validation 1), the
+        five Profile gaps and the flat-versus-nested shape are tracked as project followup kRoH,
+        and task 002 was re-validated and marked succeeded.
       date: "2026-10-21"
