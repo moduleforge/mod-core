@@ -18,15 +18,6 @@ items:
         - priority:medium
         - effort:small
       text: 'model/migrations/0001_baseline.sql: the invariant "a service_account or system_actor principal has exactly one profile, its personal one" is enforced only by the deferred constraint trigger principals_machine_personal_profile (AFTER INSERT ON principals, function principals_check_machine_profile). A later hard DELETE FROM profiles of a machine principal''s personal profile (when no FK such as entities.created_by_profile_id or grants references it) leaves the principal with zero profiles and is not rejected. Fix: add a deferred constraint trigger AFTER DELETE ON profiles that re-checks OLD.holder_id with the same rule, or reject DELETE on profiles outright (entities are soft-deleted via archived_at, so no hard-delete path is expected). holder_id/party_id are already immutable, so UPDATE cannot break the invariant.'
-    - title: Other projects (mod-users) still seed system_
-      id: dsCh
-      date: "2026-10-20"
-      tags:
-        - type:ambiguity
-        - plan/phase:identity-schema-and-entity-services
-        - priority:unspecified
-        - effort:unspecified
-      text: Other projects (mod-users) still seed system_actor type/table/anonymous actor; collides with this baseline until mod-users phase removes them.
     - title: Go tests hardcoding type ids will break until
       id: Xs68
       date: "2026-10-20"
@@ -640,3 +631,16 @@ closed:
       disposition: fixed
       ref: phase-07-remediation-02/001-conform-impersonating-fixtures-to-session-invariant.md
       date: "2026-10-20"
+    - id: dsCh
+      title: Other projects (mod-users) still seed system_
+      disposition: dismissed
+      reason: |-
+        Not actionable in mod-core. The overlap is transitional and expected: mod-core
+        runs first by design, and removing mod-users' system_actor type seed, system_actors
+        table, anonymous seed and entities_no_system_actor_owner is mod-users' own plan
+        work. It is assigned in plan/notes/mod-core-api-surface.md:420 and in
+        migration-note-mapping.md row 18 ("mod-users (delete its guard)"). No mod-core
+        change could resolve it. Delivery is verified by
+        phase-05-identity-final-coordination/002-cross-project-coordinating-scan
+        (requirement 6, migration-note-mapping delivery check).
+      date: "2026-10-21"
