@@ -495,12 +495,13 @@ phases:
           slug: exclude-owner-row-from-owned-scope-arm
           title: Exclude the Owner's Own Record From the Owned-Scope Arm
           path: phase-10-remediation-05/001-exclude-owner-row-from-owned-scope-arm.md
-          done: false
+          done: true
           tier: sonnet-med
           findings:
             - KUfk
             - oigF
           git:
-            branch: null
-            commit: []
+            branch: plan/identity-model-impl-10-001
+            commit:
+                - 58e5622
             merge: null
