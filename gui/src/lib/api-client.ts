@@ -83,13 +83,22 @@ function isValidRedirectUrl(value: unknown): value is string {
   }
 }
 
+// Legacy purge: earlier versions persisted `auth_token` in localStorage, where
+// it outlives the tab. The default handler never reads that value as a
+// credential; it only removes it, on every default token lookup and on 401.
+function purgeLegacyLocalToken(): void {
+  window.localStorage.removeItem('auth_token');
+}
+
 const defaultAuthHandler: ApiClientAuthHandler = {
   getToken: () => {
     if (typeof window === 'undefined') return null;
+    purgeLegacyLocalToken();
     return window.sessionStorage.getItem('auth_token');
   },
   onUnauthenticated: () => {
     if (typeof window === 'undefined') return;
+    purgeLegacyLocalToken();
     window.sessionStorage.removeItem('auth_token');
     window.location.href = unauthenticatedRedirectUrl;
   },

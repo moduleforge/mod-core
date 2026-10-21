@@ -17,3 +17,11 @@ This task fixes finding `g1hZ`. The work targets the plan branch `plan/identity-
 ## References
 
 - Finding `g1hZ` (type:security) in this plan's plan/findings.yaml.
+
+## Status
+
+- Outcome: succeeded
+- Date: 2026-10-21
+- Validation: `api-client.test.ts` 25 pass / 0 fail; full gui `bun test` 134 pass / 0 fail; `bun run typecheck` exit 0; `bun run build` exit 0. Logs under `.flow/validation-logs/` (01 to 04).
+- Source files: `gui/src/lib/api-client.ts` (default handler purges legacy `localStorage` `auth_token` via `removeItem` only, on each default `getToken` and in `onUnauthenticated`; never read), `gui/src/lib/api-client.test.ts` (added removal assertions for the request path and the 401 path).
+- Decision: purge runs on every default token lookup rather than once at first use, so tests that seed localStorage after module load stay deterministic; `removeItem` is idempotent.
