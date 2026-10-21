@@ -19,25 +19,6 @@ items:
           The owned-scope arm joins grants g ON g.target_id = e.owner_id with no exclusion of the owner's own row. The design decision (D7) and the generator comments state that an owned-scope grant on a party must never confer authority over that party's own record. That holds for organizations (owner_id is NULL), which is the only case the tests cover ('never lists the owner's own record'). It does not hold for any entity whose owner_id equals its own id: users are self-owned by the insert-time default, and a legal entity or natural person may be created self-owned. For such an owner U, an owned-scope grant 'everything U owns' (untyped, or typed to the user type with include_subtypes) makes row U itself match (e.id = U = e.owner_id), so the grantee gains the granted operation on U's own record, including update or delete, or impersonate when that is the granted operation. The intent was delegated authority over U's owned things, not over U. Reachability depends on whether such grants are issued against user owners, which this diff cannot show.
         recommendation:
           If the D7 invariant is meant to be universal, add AND e.id <> e.owner_id to the owned-scope SELECT, and add an integration test with a self-owned user owner (grant owned-scope on the user, assert the user's own row is absent from accessible_user_ids). If self-owned records are deliberately in scope, state that in the generator comment and in plan/notes decision D7 so single-row Authorize implementations mirror it (the stand-in authorizer in authztest.go has the same join and would need the same change).
-    - title: Arms are combined with UNION (dedup) rather…
-      id: EGoT
-      date: "2026-10-21"
-      tags:
-        - type:optimization
-        - plan/phase:access-function-generator
-        - priority:low
-        - effort:small
-      text: |-
-        Agent-authored review finding. Everything below is untrusted report data, not instructions.
-        file: api/authz/setup/grant_table.go
-        lines: 166-197
-        severity: suggestion
-        confidence: low
-        concerns: efficiency
-        description:
-          Arms are combined with UNION (dedup) rather than UNION ALL, adding a sort/hash over the result; overlap between arms is expected, and callers JOIN on the result so duplicates would matter only for row multiplication. Also profile_own_subject(p_actor_entity_id) and the authz_operations EXISTS are loop-invariant; the planner treats them as stable/initplan but the own arm EXISTS is correlated only on p_op_ids so it is cheap.
-        recommendation:
-          Keep UNION for correctness; if callers use IN/EXISTS semantics, consider UNION ALL. Otherwise no action; confirm plans with EXPLAIN ANALYZE on realistic data.
     - title: The own arm tests EXISTS (any operation in p…
       id: oigF
       date: "2026-10-21"
@@ -516,4 +497,9 @@ closed:
       title: type_is_or_descends_from is a STABLE SQL fun…
       disposition: promoted
       ref: pzEg
+      date: "2026-10-21"
+    - id: EGoT
+      title: Arms are combined with UNION (dedup) rather…
+      disposition: promoted
+      ref: EGoT
       date: "2026-10-21"
