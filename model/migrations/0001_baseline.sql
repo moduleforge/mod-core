@@ -533,7 +533,10 @@ END $$;
 --     actor without write access to mod-core's tables.
 -- The EXECUTE grant of the trigger and creation routines is revoked from
 -- PUBLIC (triggers do not need EXECUTE at fire time). core_ensure_system_actor
--- keeps the default PUBLIC EXECUTE on purpose (see its definition).
+-- is revoked from PUBLIC too, like the other creation routines: it mints an
+-- operator-trusted identity, so EXECUTE is held only by the function owner (the
+-- migration-running role) and by the managed mod_<module>_owner roles of
+-- modules whose migrations seed system actors (see its definition).
 --
 -- Deliberately excluded from the rule:
 --   * core_create_entity, core_archive_entity and core_unarchive_entity: they
@@ -1858,8 +1861,18 @@ $$;
 --
 -- SECURITY DEFINER with a pinned search_path, writing public.entities
 -- directly (never through the shadowable core_create_entity), like
--- types_create_entity_for. EXECUTE stays granted to PUBLIC so any module's
--- migrations can call it; managed mode reviews that policy (app-mfmanager).
+-- types_create_entity_for.
+--
+-- EXECUTE is revoked from PUBLIC, like the other creation routines: a system
+-- actor's profile is operator-trusted (core_is_operator_profile), so an
+-- unrestricted caller could mint an operator identity. EXECUTE is held only by:
+--   * the function owner (the migration-running role), which keeps it
+--     implicitly; this is how the anonymous seed below and every migration run
+--     by that role call it;
+--   * the managed-mode mod_<module>_owner roles of modules whose migrations
+--     seed system actors. The baseline creates no roles, so it cannot name them;
+--     app-mfmanager's managed-mode setup grants EXECUTE to those roles when it
+--     creates them.
 --
 -- Concurrency: callers serialize on the system_actors slug unique index. A
 -- concurrent caller for the same slug blocks on that index until the first
@@ -1917,6 +1930,8 @@ BEGIN
 END;
 $$;
 -- +goose StatementEnd
+
+REVOKE EXECUTE ON FUNCTION core_ensure_system_actor(TEXT, TEXT) FROM PUBLIC;
 
 -- Seed: the anonymous system actor. Unauthenticated requests carry its
 -- profile, which holds no grants. Seeded last, once every object it touches

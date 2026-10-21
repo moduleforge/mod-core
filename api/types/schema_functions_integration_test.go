@@ -244,6 +244,86 @@ SELECT count(*) FROM entities e
 	}
 }
 
+// ensureActorRole creates a NOLOGIN role (pre-cleaning a leftover from a
+// crashed run) and drops it on cleanup. The role holds no grants.
+func ensureActorRole(t *testing.T, role string) {
+	t.Helper()
+	ctx := context.Background()
+	for _, stmt := range []string{"DROP OWNED BY " + role, "DROP ROLE " + role} {
+		_, _ = pool.Exec(ctx, stmt) // best-effort pre-clean
+	}
+	if _, err := pool.Exec(ctx, "CREATE ROLE "+role+" NOLOGIN"); err != nil {
+		t.Fatalf("create role %s: %v", role, err)
+	}
+	t.Cleanup(func() {
+		_, _ = pool.Exec(ctx, "DROP OWNED BY "+role)
+		_, _ = pool.Exec(ctx, "DROP ROLE "+role)
+	})
+}
+
+// TestEnsureSystemActorExecutePrivilege: EXECUTE on core_ensure_system_actor
+// is revoked from PUBLIC. A role without a grant gets insufficient_privilege
+// (42501) and creates nothing; the owner (the migration-running role) can
+// still call it; a role explicitly granted EXECUTE can call it.
+func TestEnsureSystemActorExecutePrivilege(t *testing.T) {
+	ctx := context.Background()
+	const fn = "public.core_ensure_system_actor(text, text)"
+	ungranted := "tg_actor_ungranted"
+	granted := "tg_actor_granted"
+	ensureActorRole(t, ungranted)
+	ensureActorRole(t, granted)
+	if _, err := pool.Exec(ctx, "GRANT EXECUTE ON FUNCTION "+fn+" TO "+granted); err != nil {
+		t.Fatalf("grant execute: %v", err)
+	}
+
+	// PUBLIC holds no EXECUTE (acl grantee 0 is PUBLIC).
+	if got := queryInt(t, `
+SELECT count(*) FROM pg_proc p, aclexplode(COALESCE(p.proacl, acldefault('f', p.proowner))) a
+ WHERE p.oid = 'public.core_ensure_system_actor(text, text)'::regprocedure
+   AND a.grantee = 0 AND a.privilege_type = 'EXECUTE'`); got != 0 {
+		t.Error("PUBLIC still holds EXECUTE on core_ensure_system_actor")
+	}
+	if got := queryInt(t, `SELECT has_function_privilege($1, $2, 'EXECUTE')::int`, ungranted, fn); got != 0 {
+		t.Error("a role without a grant reports EXECUTE on core_ensure_system_actor")
+	}
+	if got := queryInt(t, `SELECT has_function_privilege($1, $2, 'EXECUTE')::int`, granted, fn); got != 1 {
+		t.Error("the explicitly granted role does not report EXECUTE")
+	}
+
+	callAs := func(role, slug string) (int64, error) {
+		tx, err := pool.Begin(ctx)
+		if err != nil {
+			t.Fatalf("begin: %v", err)
+		}
+		defer tx.Rollback(ctx) //nolint:errcheck // always rolled back
+		if _, err := tx.Exec(ctx, "SET LOCAL ROLE "+role); err != nil {
+			t.Fatalf("set role: %v", err)
+		}
+		var id int64
+		err = tx.QueryRow(ctx, `SELECT public.core_ensure_system_actor($1, 'Priv Test')`, slug).Scan(&id)
+		return id, err
+	}
+
+	// No grant: refused, and nothing is created.
+	denied := newSlug("denied")
+	_, err := callAs(ungranted, denied)
+	requireSQLState(t, "ungranted role", err, "42501")
+	if got := queryInt(t, `SELECT count(*) FROM public.system_actors WHERE slug = $1`, denied); got != 0 {
+		t.Errorf("%d system actors created by the refused call, want 0", got)
+	}
+
+	// Explicit grant: allowed.
+	if id, err := callAs(granted, newSlug("granted")); err != nil || id == 0 {
+		t.Errorf("granted role: id %d, err %v; want success", id, err)
+	}
+
+	// The owner (the migration-running role) keeps EXECUTE.
+	f := newFx(t)
+	if id := f.scanInt(`SELECT public.core_ensure_system_actor($1, 'Owner Call')`, newSlug("owner")); id == 0 {
+		t.Error("owner call returned no id")
+	}
+}
+
 func TestAnonymousSystemActorSeeded(t *testing.T) {
 	f := newFx(t)
 	actor := f.scanInt(`SELECT entity_id FROM public.system_actors WHERE slug = 'anonymous'`)

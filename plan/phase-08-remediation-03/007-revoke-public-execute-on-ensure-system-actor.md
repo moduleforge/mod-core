@@ -27,3 +27,13 @@ This task fixes findings `CTiR` and `RSc6` (both priority high, type security). 
 
 - Finding `CTiR` (type:security) in this plan's plan/findings.yaml.
 - Finding `RSc6` (type:security) in this plan's plan/findings.yaml.
+
+## Status
+
+Outcome: succeeded (2026-10-21).
+
+- Baseline `model/migrations/0001_baseline.sql`: added `REVOKE EXECUTE ON FUNCTION core_ensure_system_actor(TEXT, TEXT) FROM PUBLIC;` after the function's `StatementEnd`, before the `anonymous` seed; rewrote the search-path rule comment and the function header comment to name the grant list (function owner implicit; managed `mod_<module>_owner` roles granted by app-mfmanager's managed-mode setup). No in-baseline GRANT: the baseline and its tests create no role that needs one.
+- Tests: `api/types/schema_functions_integration_test.go` (`TestEnsureSystemActorExecutePrivilege`: ungranted role gets 42501 and creates nothing, granted role and owner succeed, PUBLIC has no EXECUTE); `api/types/invoker_shadow_integration_test.go` now expects no PUBLIC EXECUTE. No existing test called the function as a non-owner role (the pool is the superuser owner), so none needed to change.
+- Docs: `docs/architecture/identity-model.md`, `plan/notes/decisions-and-resolutions.md` (D12), `plan/notes/mod-core-api-surface.md` (section 4 row, section 8 note). `model/README.md` does not describe the EXECUTE policy; unchanged.
+- Validation: `make verify`, `make lint`, `go build ./...`, and the full `go test -tags=integration -p 1 -count=1 ./...` all pass.
+- Downstream survey: no reference to `core_ensure_system_actor` exists in mod-users, mod-authz or app-mfmanager (checked files in those project directories); nothing to list.

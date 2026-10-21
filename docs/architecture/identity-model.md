@@ -579,8 +579,11 @@ Computing liveness per request replaces three families of cascade-revocation tri
   creates ordinary explicit grants.
 - **System actors** are principals with no credentials and no sessions; trusted code places their
   profile on the context directly. They never own and may hold grants. They move to mod-core with
-  `core_ensure_system_actor(slug, name)`, callable from any module's migrations, which unblocks
-  `billing.paddle_sync`. The anonymous system actor stays: unauthenticated requests carry its
+  `core_ensure_system_actor(slug, name)`, callable from the migrations of any module that holds
+  EXECUTE on it, which unblocks `billing.paddle_sync`. EXECUTE is revoked from `PUBLIC` because a
+  system actor's profile is operator-trusted; it is held by the function owner (the
+  migration-running role) and granted to the managed `mod_<module>_owner` roles of modules whose
+  migrations seed system actors. The anonymous system actor stays: unauthenticated requests carry its
   profile, which holds no grants.
 - **Anonymous guests** are users with `is_guest`, no person, and an `anon` credential (a device
   token hash, replacing `anon_tokens`). Upgrade happens in place (add an identifier and credential,
