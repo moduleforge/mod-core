@@ -525,3 +525,29 @@ items:
           Keep these options out of any HTTP-bound request struct, and consider asserting in
           the DB or service layer that created_by is the acting profile unless an explicit
           trusted flag is set.
+    - title: The generated own arm still compares e.owner…
+      id: 2y5r
+      date: "2026-10-20"
+      tags:
+        - type:security
+        - priority:low
+        - effort:small
+        - plan/phase:identity-schema-and-entity-services
+        - plan/slug:identity-model-impl
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: api/authz/setup/grant_table.go
+        lines: 130-138
+        severity: suggestion
+        confidence: medium
+        concerns: security
+        description:
+          The generated own arm still compares e.owner_id to p_actor_entity_id, but actors are
+          now profile entities, which the owner domain excludes from ever owning anything. The
+          arm therefore matches nothing and fails closed (no leak), but the schema's intended
+          own-arm input is profile_own_subject(actor). Not exploitable; noted so the later
+          change to the new subject function is not forgotten, and so the stale arm is not
+          mistaken for working ownership scoping.
+        recommendation:
+          Switch the own arm to profile_own_subject(p_actor_entity_id) in the planned
+          authorization task, with a test that a user's personal profile lists its owned rows.
