@@ -42,8 +42,8 @@ items:
       tags:
         - type:bug
         - plan/phase:identity-schema-and-entity-services
-        - priority:unspecified
-        - effort:unspecified
+        - priority:low
+        - effort:small
       text: 'model/migrations/0001_baseline.sql: platform_settings_guard is attached only to BEFORE DELETE (row) and BEFORE UPDATE OF operator_party_id triggers. TRUNCATE platform_settings is not intercepted (verified: the table is emptied), so a role holding TRUNCATE can erase the singleton row and re-insert it with operator_party_id NULL, bypassing both the MF005 ''row cannot be deleted'' and the set-once rule. Low severity (needs TRUNCATE privilege, i.e. the table owner or superuser), but the documented invariant is stronger than what is enforced. Fix would be a BEFORE TRUNCATE statement-level trigger raising MF005 (guard function currently keys on TG_OP = ''DELETE''), plus an integration test next to TestPlatformSettingsGuard in api/types/schema_functions_integration_test.go.'
     - title: core_is_operator_profile does not judge profi
       id: wZYK
