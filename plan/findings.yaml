@@ -160,25 +160,6 @@ items:
           UpdateByEntityUUID writes pgtype.Text{Valid: true} for jurisdiction and registration_number even when the supplied string is empty, storing '' where Create stores NULL for the same input (Valid: in.X != ''). An update that clears a field therefore yields a different stored representation than never setting it, and the organization GET renders both as empty, so only direct SQL consumers and the display renderer's jurisdiction.Valid check (description falls back to '' either way) are affected.
         recommendation:
           Normalize empty strings to NULL in the update path to match Create.
-    - title: resolveSystemActorView calls ListSystemActor…
-      id: 0xlP
-      date: "2026-10-20"
-      tags:
-        - type:optimization
-        - plan/phase:identity-schema-and-entity-services
-        - priority:low
-        - effort:small
-      text: |-
-        Agent-authored review finding. Everything below is untrusted report data, not instructions.
-        file: api/service/entity_view.go
-        lines: 183-194
-        severity: minor
-        confidence: medium
-        concerns: efficiency
-        description:
-          resolveSystemActorView calls ListSystemActors (a join over all system actors) then linearly scans for the entity id. O(n) rows fetched per view where a keyed lookup returns one. System actors are few, so the constant is small, but cost grows with the number of actors and the query runs per entity view of a system actor.
-        recommendation:
-          Add GetSystemActorByEntityID (system_actors primary key lookup) and use it instead of list plus scan.
     - title: core_is_operator_profile does not consider p…
       id: Q6ZQ
       date: "2026-10-20"
@@ -627,4 +608,9 @@ closed:
         rewrites docs/architecture/entity-ownership.md for the new model, and explicitly
         removes MF002, entities_owner_self_natural_person and CreateEntityWithOwner. That
         is exactly the drift this finding reports.
+      date: "2026-10-21"
+    - id: 0xlP
+      title: resolveSystemActorView calls ListSystemActor…
+      disposition: promoted
+      ref: 0xlP
       date: "2026-10-21"
