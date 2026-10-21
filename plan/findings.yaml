@@ -192,6 +192,8 @@ items:
           Require p.status = 'active' and the holder principal's disabled_at IS NULL inside
           the predicate (defense in depth), or state in the function comment that callers must
           have already passed liveness.
+
+        Open question (surfaced, quoted evaluator data): Should core_is_operator_profile take profile status and holder disablement into account, or stay status-blind with liveness left to callers? Options: (1) Exclude ended profiles and disabled holders only (p.status <> 'ended' AND holder principals.disabled_at IS NULL); (2) Require p.status = 'active' AND holder principals.disabled_at IS NULL (may break bootstrap or pre-provisioning flows); (3) Leave unchanged; document that callers must already have passed liveness (D23). Recommended: option 1. Context: model/migrations/0001_baseline.sql:1560-1585, 971-977; plan/notes/mod-core-api-surface.md:182, 427; decision D23. wZYK shares this decision.
     - title: CreateServiceAccount binds service_accounts.…
       id: GPMQ
       date: "2026-10-20"
