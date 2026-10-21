@@ -196,7 +196,7 @@ phases:
           tier: opus-med
           digest: GrantTableGenerator now emits four scope-aware arms (wildcard and entity-grant limited to scope entity, owned-scope with exact-type and include_subtypes, own arm via profile_own_subject plus ownership_confers); canonical lists updated with authz_operations and profile_own_subject; integration fixtures aligned to authztest.SetupSchema.
           git:
-            branch: null
+            branch: plan/identity-model-impl-03-002
             commit: []
             merge: null
         - number: 3
