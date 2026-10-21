@@ -9,15 +9,6 @@ items:
         - priority:high
         - effort:medium
       text: 'model/migrations/0001_baseline.sql: core_ensure_system_actor(p_slug, p_name) is SECURITY DEFINER and keeps the default PUBLIC EXECUTE (by design, so any module''s migrations can call it). core_is_operator_profile() returns true for every system actor''s profile. Together, any database role that can connect (including a managed app''s runtime role in app-mfmanager managed mode) can create a new system actor and obtain a profile the schema classifies as an operator actor, which mod-authz''s wildcard/type-entity grant trigger admits as a holder of wildcard grants. Exploitation additionally needs INSERT on grants, so the practical risk depends on managed-mode grants, but the classification itself is unrestricted. Options: revoke EXECUTE from PUBLIC and grant it to module migration roles; or restrict core_is_operator_profile''s system-actor arm to an allow-list or a flag on system_actors; or pair this with followup O75M (exclude anonymous). Reproduce: as an unprivileged role, SELECT core_ensure_system_actor(''x.y'',''x'') succeeds and core_is_operator_profile(&lt;its profile&gt;) is true.'
-    - title: platform_settings guard misses TRUNCATE
-      id: FLv3
-      date: "2026-10-20"
-      tags:
-        - type:bug
-        - plan/phase:identity-schema-and-entity-services
-        - priority:low
-        - effort:small
-      text: 'model/migrations/0001_baseline.sql: platform_settings_guard is attached only to BEFORE DELETE (row) and BEFORE UPDATE OF operator_party_id triggers. TRUNCATE platform_settings is not intercepted (verified: the table is emptied), so a role holding TRUNCATE can erase the singleton row and re-insert it with operator_party_id NULL, bypassing both the MF005 ''row cannot be deleted'' and the set-once rule. Low severity (needs TRUNCATE privilege, i.e. the table owner or superuser), but the documented invariant is stronger than what is enforced. Fix would be a BEFORE TRUNCATE statement-level trigger raising MF005 (guard function currently keys on TG_OP = ''DELETE''), plus an integration test next to TestPlatformSettingsGuard in api/types/schema_functions_integration_test.go.'
     - title: core_ensure_system_actor is SECURITY DEFINER…
       id: RSc6
       date: "2026-10-20"
@@ -626,4 +617,13 @@ closed:
         reason. The API surface note is the binding contract the other participants plan against, so
         the rename now reaches them through it. A grep for entities_owner_domain outside findings and
         task history finds only the historical rationale in phase-02 task 001.
+      date: "2026-10-21"
+    - id: FLv3
+      title: platform_settings guard misses TRUNCATE
+      disposition: dismissed
+      reason: |-
+        Already fixed by phase-08-remediation-03 task 005. model/migrations/0001_baseline.sql:1593 adds a
+        TG_OP = 'TRUNCATE' branch to platform_settings_guard, and line 1613 attaches it BEFORE TRUNCATE
+        ON platform_settings. The subtest "TRUNCATE is rejected"
+        (api/types/schema_functions_integration_test.go:538) covers it.
       date: "2026-10-21"
