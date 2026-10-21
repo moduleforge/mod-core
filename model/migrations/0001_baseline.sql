@@ -1567,7 +1567,7 @@ $$;
 -- that runs the deployment: only its profiles, system actors and service
 -- accounts it owns are operator actors (core_is_operator_profile). It is
 -- set-once (NULL -> non-NULL), and core_claim_operator_party is the race-free
--- arbiter for the setup-token bootstrap. The row cannot be deleted.
+-- arbiter for the setup-token bootstrap. The row cannot be deleted or truncated.
 --
 -- SQLSTATE 'MF005' is a stable contract; Go callers match it via
 -- types.IsPlatformSettingsError (api/types).
@@ -1587,6 +1587,10 @@ BEGIN
     RAISE EXCEPTION 'platform_settings: the singleton row cannot be deleted'
       USING ERRCODE = 'MF005';
   END IF;
+  IF TG_OP = 'TRUNCATE' THEN
+    RAISE EXCEPTION 'platform_settings: the singleton row cannot be truncated'
+      USING ERRCODE = 'MF005';
+  END IF;
   IF OLD.operator_party_id IS NOT NULL
      AND OLD.operator_party_id IS DISTINCT FROM NEW.operator_party_id
   THEN
@@ -1601,6 +1605,10 @@ $$ LANGUAGE plpgsql;
 CREATE TRIGGER platform_settings_no_delete
   BEFORE DELETE ON platform_settings
   FOR EACH ROW EXECUTE FUNCTION platform_settings_guard();
+
+CREATE TRIGGER platform_settings_no_truncate
+  BEFORE TRUNCATE ON platform_settings
+  FOR EACH STATEMENT EXECUTE FUNCTION platform_settings_guard();
 
 CREATE TRIGGER platform_settings_operator_party_set_once
   BEFORE UPDATE OF operator_party_id ON platform_settings
