@@ -54,15 +54,6 @@ items:
         - priority:medium
         - effort:small
       text: core_is_operator_profile does not judge profile status; an ended operator-party membership still reports true. Confirm intent.
-    - title: api/httpapi/entity_update_integration_test.go
-      id: 7YW9
-      date: "2026-10-20"
-      tags:
-        - type:ambiguity
-        - plan/phase:identity-schema-and-entity-services
-        - priority:unspecified
-        - effort:unspecified
-      text: api/httpapi/entity_update_integration_test.go was adapted outside the named scope because it failed under the new schema.
     - title: core_ensure_system_actor is SECURITY DEFINER…
       id: RSc6
       date: "2026-10-20"
@@ -646,4 +637,14 @@ closed:
         Stale. This was a merge-coordination note. Both tasks merged:
         api/httpapi/router.go:69-75 carries both the organization routes and the
         service-account routes, and the phase builds and tests green (009 status).
+      date: "2026-10-21"
+    - id: 7YW9
+      title: api/httpapi/entity_update_integration_test.go
+      disposition: dismissed
+      reason: |-
+        Not actionable; this is a scope note, not a defect. Commit f94a653 changed only the
+        fixture in api/httpapi/entity_update_integration_test.go: the allowed actor is now
+        a real user-held profile seeded with authztest.SeedUserProfile, because create
+        routes resolve the owner from the acting profile. No assertion was weakened. That
+        matches 008 requirement 4's intent, and the suite is green (008 and 009 status).
       date: "2026-10-21"
