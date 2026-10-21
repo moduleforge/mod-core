@@ -85,21 +85,38 @@ function isValidRedirectUrl(value: unknown): value is string {
 
 // Legacy purge: earlier versions persisted `auth_token` in localStorage, where
 // it outlives the tab. The default handler never reads that value as a
-// credential; it only removes it, on every default token lookup and on 401.
+// credential; it only removes it, at most once per page load on the default
+// token lookup, and on every 401. Best-effort: storage access can throw
+// (blocked storage, sandboxed iframes) or be absent, and that must never break
+// a request or the 401 redirect.
+let legacyTokenPurged = false;
+
 function purgeLegacyLocalToken(): void {
-  window.localStorage.removeItem('auth_token');
+  try {
+    window.localStorage?.removeItem('auth_token');
+  } catch {
+    // Best-effort purge; ignore inaccessible storage.
+  }
+}
+
+/** Test-only: re-arms the once-per-page-load legacy purge in `getToken`. */
+export function resetLegacyTokenPurgeForTests(): void {
+  legacyTokenPurged = false;
 }
 
 const defaultAuthHandler: ApiClientAuthHandler = {
   getToken: () => {
     if (typeof window === 'undefined') return null;
-    purgeLegacyLocalToken();
+    if (!legacyTokenPurged) {
+      legacyTokenPurged = true;
+      purgeLegacyLocalToken();
+    }
     return window.sessionStorage.getItem('auth_token');
   },
   onUnauthenticated: () => {
     if (typeof window === 'undefined') return;
-    purgeLegacyLocalToken();
     window.sessionStorage.removeItem('auth_token');
+    purgeLegacyLocalToken();
     window.location.href = unauthenticatedRedirectUrl;
   },
 };

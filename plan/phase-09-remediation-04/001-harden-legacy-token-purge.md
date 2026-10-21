@@ -22,3 +22,9 @@ This task fixes findings `XFM6` and `koge`. The work targets the plan branch `pl
 
 - Finding `XFM6` in this plan's `plan/findings.yaml`.
 - Finding `koge` in this plan's `plan/findings.yaml`.
+
+## Status
+
+- Outcome: succeeded (2026-10-21).
+- Validation: api-client tests (30 pass), `bun test` (139 pass), `bun run typecheck`, `bun run build` all passed.
+- Files: `gui/src/lib/api-client.ts`, `gui/src/lib/api-client.test.ts`.
