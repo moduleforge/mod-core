@@ -3,7 +3,7 @@ version: 1
 title: ""
 remediation:
     rounds: 3
-    tasks_added: 7
+    tasks_added: 8
 phases:
     - number: 1
       slug: auth-context-and-authz-contract
@@ -315,7 +315,7 @@ phases:
       title: Remediation Round 3
       kind: remediation
       security_review: required
-      tasks_added: 5
+      tasks_added: 6
       remediates_phase: 2
       tasks:
         - number: 1
@@ -377,6 +377,19 @@ phases:
           tier: sonnet-low
           findings:
             - FLv3
+          git:
+            branch: null
+            commit: []
+            merge: null
+        - number: 6
+          slug: organization-empty-field-normalization
+          title: Normalize Organization Empty Fields And Tax ID Echo
+          path: phase-08-remediation-03/006-organization-empty-field-normalization.md
+          done: false
+          tier: sonnet-low
+          findings:
+            - 9BWP
+            - FRPy
           git:
             branch: null
             commit: []
