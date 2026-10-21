@@ -31,10 +31,10 @@ items:
       id: 4s1w
       date: "2026-10-20"
       tags:
-        - type:ambiguity
+        - type:security
         - plan/phase:identity-schema-and-entity-services
-        - priority:unspecified
-        - effort:unspecified
+        - priority:low
+        - effort:small
       text: 'Behaviour: service-account creator can learn whether an app_uuid exists via 422 vs 201.'
     - title: platform_settings guard misses TRUNCATE
       id: FLv3
