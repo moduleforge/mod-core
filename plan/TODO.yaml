@@ -345,7 +345,7 @@ phases:
           findings:
             - g1hZ
           git:
-            branch: null
+            branch: plan/identity-model-impl-08-002
             commit: []
             merge: null
         - number: 3
