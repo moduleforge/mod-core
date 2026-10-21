@@ -18,3 +18,15 @@ This task fixes findings `kmsX` and `j6Jn`. The work targets the plan branch `pl
 
 - Finding `kmsX` (type:documentation) in this plan's plan/findings.yaml.
 - Finding `j6Jn` (type:documentation) in this plan's plan/findings.yaml.
+
+## Status
+
+- Outcome: succeeded
+- Date: 2026-10-21
+- Validation: stale-name grep for `entities_owner_domain` run with `plan/findings.yaml` excluded; remaining hits are this task document's own validation text and the historical rationale in `plan/phase-02-identity-schema-and-entity-services/001-rewrite-baseline-schema.md` (line 152), which is task history and was left untouched. `cd api && make lint` passed (`go vet ./...`, exit 0).
+- Affected source files:
+  - `api/types/owner.go` (OwnerDomainSQLState doc comment)
+  - `AGENTS.md` (model/migrations row and the 'Entity owners come from the owner domain' bullet)
+  - `plan/notes/mod-core-api-surface.md` (section 3 trigger table row, plus a sentence stating the firing-order reason for the name)
+- Decisions: the API surface reason sentence describes the name-ordering rule without repeating the retired name, so the stale-name grep stays clean outside history.
+- Assumptions applied: none.
