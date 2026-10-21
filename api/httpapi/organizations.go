@@ -68,8 +68,8 @@ func (h *handlers) createOrganization(w http.ResponseWriter, r *http.Request) {
 		"registration_number": org.RegistrationNumber.String,
 	}
 	// The creating caller always sees the tax_id they just wrote, if one was supplied.
-	if req.TaxID != "" {
-		resp["tax_id"] = req.TaxID
+	if taxID := strings.TrimSpace(req.TaxID); taxID != "" {
+		resp["tax_id"] = taxID
 		resp["tax_id_type"] = "TIN"
 	}
 	apiresp.WriteJSON(w, http.StatusCreated, resp)

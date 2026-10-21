@@ -19,3 +19,9 @@ This task fixes findings `9BWP` and `FRPy`. The work targets the plan branch `pl
 
 - Finding `9BWP` (type:bug) in this plan's plan/findings.yaml.
 - Finding `FRPy` (type:bug) in this plan's plan/findings.yaml.
+
+## Status
+
+- Outcome: succeeded (2026-10-21). Integration tests could not be run (no database available); the integration-tagged build vets clean.
+- `UpdateByEntityUUID` now stores NULL for blank jurisdiction/registration_number (trimmed) via `textOrNull` in `api/service/organization.go`; create response echoes trimmed tax_id only when non-blank in `api/httpapi/organizations.go`.
+- Tests: `api/service/update_blank_test.go`, `api/httpapi/taxid_test.go`. `go test ./...` and `make lint` (in `api/`) pass.

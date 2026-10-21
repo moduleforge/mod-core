@@ -293,10 +293,10 @@ func (s *OrganizationService) UpdateByEntityUUID(
 			legalForm = strings.TrimSpace(*in.LegalForm)
 		}
 		if in.Jurisdiction != nil {
-			jurisdiction = pgtype.Text{String: *in.Jurisdiction, Valid: true}
+			jurisdiction = textOrNull(*in.Jurisdiction)
 		}
 		if in.RegistrationNumber != nil {
-			registrationNumber = pgtype.Text{String: *in.RegistrationNumber, Valid: true}
+			registrationNumber = textOrNull(*in.RegistrationNumber)
 		}
 
 		// taxIDParam: nil = leave unchanged (COALESCE keeps DB value); []byte{} = clear; non-empty = set.
@@ -357,4 +357,10 @@ func (s *OrganizationService) GetDecryptedTaxID(ctx context.Context, q coredb.Qu
 		return "", fmt.Errorf("organization.GetDecryptedTaxID: %w", err)
 	}
 	return s.cipher.DecryptOrganizationTaxID(ctx, entityID, org.TaxID)
+}
+
+// textOrNull trims v and returns a NULL pgtype.Text when the result is empty.
+func textOrNull(v string) pgtype.Text {
+	t := strings.TrimSpace(v)
+	return pgtype.Text{String: t, Valid: t != ""}
 }

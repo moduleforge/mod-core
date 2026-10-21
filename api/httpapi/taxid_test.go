@@ -277,3 +277,53 @@ func TestProfileResponse_OmitsTaxIDWhenEmpty(t *testing.T) {
 		t.Errorf("empty tax_id should be omitted, got %v", resp["tax_id"])
 	}
 }
+
+func TestCreateOrganization_WhitespaceTaxID_OmittedFromResponse(t *testing.T) {
+	corpSvc := &fakeOrganizationService{
+		createCorp: coredb.Organization{LegalName: "Acme Corp", LegalForm: "corporation"},
+		createUUID: uuid.New(),
+	}
+	router := NewRouter(buildTestDeps(nil, nil, corpSvc, nil))
+
+	body, _ := json.Marshal(createOrganizationRequest{LegalName: "Acme Corp", LegalForm: "corporation", TaxID: "   "})
+	req := adminReq(http.MethodPost, "/entities/organizations", bytes.NewBuffer(body))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("status: got %d — body: %s", rec.Code, rec.Body.String())
+	}
+	var resp map[string]any
+	if err := json.NewDecoder(rec.Body).Decode(&resp); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if _, ok := resp["tax_id"]; ok {
+		t.Errorf("tax_id should be absent, got %v", resp["tax_id"])
+	}
+	if _, ok := resp["tax_id_type"]; ok {
+		t.Errorf("tax_id_type should be absent, got %v", resp["tax_id_type"])
+	}
+}
+
+func TestCreateOrganization_PaddedTaxID_EchoesTrimmed(t *testing.T) {
+	corpSvc := &fakeOrganizationService{
+		createCorp: coredb.Organization{LegalName: "Acme Corp", LegalForm: "corporation"},
+		createUUID: uuid.New(),
+	}
+	router := NewRouter(buildTestDeps(nil, nil, corpSvc, nil))
+
+	body, _ := json.Marshal(createOrganizationRequest{LegalName: "Acme Corp", LegalForm: "corporation", TaxID: "  12-3456789 "})
+	req := adminReq(http.MethodPost, "/entities/organizations", bytes.NewBuffer(body))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+
+	var resp map[string]any
+	if err := json.NewDecoder(rec.Body).Decode(&resp); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if resp["tax_id"] != "12-3456789" || resp["tax_id_type"] != "TIN" {
+		t.Errorf("got tax_id=%v type=%v", resp["tax_id"], resp["tax_id_type"])
+	}
+}
