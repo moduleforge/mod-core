@@ -3,7 +3,7 @@ version: 1
 title: ""
 remediation:
     rounds: 3
-    tasks_added: 5
+    tasks_added: 6
 phases:
     - number: 1
       slug: auth-context-and-authz-contract
@@ -315,7 +315,7 @@ phases:
       title: Remediation Round 3
       kind: remediation
       security_review: required
-      tasks_added: 3
+      tasks_added: 4
       remediates_phase: 2
       tasks:
         - number: 1
@@ -352,6 +352,19 @@ phases:
           tier: sonnet-low
           findings:
             - G6pN
+          git:
+            branch: null
+            commit: []
+            merge: null
+        - number: 4
+          slug: propagate-owner-within-domain-trigger-name
+          title: Propagate Entities Owner Within Domain Trigger Name
+          path: phase-08-remediation-03/004-propagate-owner-within-domain-trigger-name.md
+          done: false
+          tier: haiku-med
+          findings:
+            - kmsX
+            - j6Jn
           git:
             branch: null
             commit: []
