@@ -27,15 +27,6 @@ items:
         - priority:medium
         - effort:small
       text: Task 001 renamed the owner-domain trigger to entities_owner_within_domain (not entities_owner_domain) so it fires after entities_owner_self_default in Postgres name order. Update the API surface note section 3 trigger table to the new name and tell the other participants about the rename.
-    - title: Confirm which task owns the pre-existing //go
-      id: dRS6
-      date: "2026-10-20"
-      tags:
-        - type:ambiguity
-        - plan/phase:identity-schema-and-entity-services
-        - priority:unspecified
-        - effort:unspecified
-      text: Confirm which task owns the pre-existing //go:build integration suites in api/service, api/httpapi, api/types and api/authz/setup that fail on the schema rewrite (expected schema-invariant-integration-tests or service-layer-invariant-tests).
     - title: 'Merge note: this task and organization-servic'
       id: 6GxJ
       date: "2026-10-20"
@@ -646,4 +637,14 @@ closed:
         three-argument core_create_entity and slug-resolved type ids
         (type_entities_integration_test.go and others). Its status records
         ./types/... passing (60 top-level tests, -count=3), and 009's full suite is green.
+      date: "2026-10-21"
+    - id: dRS6
+      title: Confirm which task owns the pre-existing //go
+      disposition: dismissed
+      reason: |-
+        Stale; the question has been answered by what happened. 007 took api/types, 008
+        took api/authz/setup and the service and httpapi type-level suites (plus
+        entity_update_integration_test.go), and 009 took the rest, running the full
+        integration suite green across api/service, api/httpapi, api/types and
+        api/authz/setup.
       date: "2026-10-21"
