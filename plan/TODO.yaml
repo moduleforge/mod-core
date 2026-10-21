@@ -3,7 +3,7 @@ version: 1
 title: ""
 remediation:
     rounds: 3
-    tasks_added: 3
+    tasks_added: 4
 phases:
     - number: 1
       slug: auth-context-and-authz-contract
@@ -315,7 +315,7 @@ phases:
       title: Remediation Round 3
       kind: remediation
       security_review: required
-      tasks_added: 1
+      tasks_added: 2
       remediates_phase: 2
       tasks:
         - number: 1
@@ -328,6 +328,18 @@ phases:
             - xgZR
             - QC3E
             - 8QwY
+          git:
+            branch: null
+            commit: []
+            merge: null
+        - number: 2
+          slug: purge-legacy-localstorage-token
+          title: Purge Legacy LocalStorage Auth Token In GUI API Client
+          path: phase-08-remediation-03/002-purge-legacy-localstorage-token.md
+          done: false
+          tier: haiku-med
+          findings:
+            - g1hZ
           git:
             branch: null
             commit: []
