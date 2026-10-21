@@ -36,18 +36,6 @@ items:
         - priority:low
         - effort:small
       text: 'model/migrations/0001_baseline.sql: platform_settings_guard is attached only to BEFORE DELETE (row) and BEFORE UPDATE OF operator_party_id triggers. TRUNCATE platform_settings is not intercepted (verified: the table is emptied), so a role holding TRUNCATE can erase the singleton row and re-insert it with operator_party_id NULL, bypassing both the MF005 ''row cannot be deleted'' and the set-once rule. Low severity (needs TRUNCATE privilege, i.e. the table owner or superuser), but the documented invariant is stronger than what is enforced. Fix would be a BEFORE TRUNCATE statement-level trigger raising MF005 (guard function currently keys on TG_OP = ''DELETE''), plus an integration test next to TestPlatformSettingsGuard in api/types/schema_functions_integration_test.go.'
-    - title: core_is_operator_profile does not judge profi
-      id: wZYK
-      date: "2026-10-20"
-      tags:
-        - type:security
-        - plan/phase:identity-schema-and-entity-services
-        - priority:medium
-        - effort:small
-      text: |-
-        core_is_operator_profile does not judge profile status; an ended operator-party membership still reports true. Confirm intent.
-
-        Open question (surfaced, quoted evaluator data; same decision as Q6ZQ): Should core_is_operator_profile take profile status and holder disablement into account? Options: (1) Exclude ended profiles and disabled holders only; (2) Require status = 'active' and holder disabled_at IS NULL; (3) Leave the predicate unchanged and document that callers must already have passed liveness. Recommended: option 1. Context: model/migrations/0001_baseline.sql:1560-1585.
     - title: core_ensure_system_actor is SECURITY DEFINER…
       id: RSc6
       date: "2026-10-20"
@@ -571,4 +559,9 @@ closed:
       title: 'Behaviour: service-account creator can learn'
       disposition: promoted
       ref: 4s1w
+      date: "2026-10-21"
+    - id: wZYK
+      title: core_is_operator_profile does not judge profi
+      disposition: promoted
+      ref: wZYK
       date: "2026-10-21"
