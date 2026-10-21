@@ -382,13 +382,15 @@ phases:
           slug: platform-settings-truncate-guard
           title: Reject TRUNCATE On Platform Settings
           path: phase-08-remediation-03/005-platform-settings-truncate-guard.md
-          done: false
+          done: true
           tier: sonnet-low
+          digest: Added a BEFORE TRUNCATE statement trigger that reuses platform_settings_guard to raise MF005, plus a regression subtest. Lint, verify and the integration suite are green.
           findings:
             - FLv3
           git:
-            branch: null
-            commit: []
+            branch: plan/identity-model-impl-08-005
+            commit:
+                - 58971f26c3e9c3080710f53b1b5f0de03bff3140
             merge: null
         - number: 6
           slug: organization-empty-field-normalization
