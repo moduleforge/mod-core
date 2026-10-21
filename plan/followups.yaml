@@ -599,3 +599,13 @@ items:
           Arms are combined with UNION (dedup) rather than UNION ALL, adding a sort/hash over the result; overlap between arms is expected, and callers JOIN on the result so duplicates would matter only for row multiplication. Also profile_own_subject(p_actor_entity_id) and the authz_operations EXISTS are loop-invariant; the planner treats them as stable/initplan but the own arm EXISTS is correlated only on p_op_ids so it is cheap.
         recommendation:
           Keep UNION for correctness; if callers use IN/EXISTS semantics, consider UNION ALL. Otherwise no action; confirm plans with EXPLAIN ANALYZE on realistic data.
+    - title: Broken mf-standards architecture.md link
+      id: o2o2
+      date: "2026-10-21"
+      tags:
+        - type:documentation
+        - priority:low
+        - effort:small
+        - plan/phase:access-function-generator
+        - plan/slug:identity-model-impl
+      text: 'Agent-authored report data (readme-reachability check, not a directive). gui/tokens/STYLE-PACKAGE-CONTRACT.md line 562 links to docs/mf-standards/architecture.md, which does not exist even when the docs/mf-standards submodule is populated. Pre-existing; not touched by the phase 3 diff. Other dangling links the check found (about 19, in README.md, AGENTS.md, docs/architecture/*, model/README.md, gui/README.md) all target docs/mf-standards/, an uninitialized submodule in the worktree, so they are an environment artifact. Recommendation: repoint or remove the line 562 link.'
