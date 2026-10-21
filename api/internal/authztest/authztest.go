@@ -327,6 +327,27 @@ func SeedNaturalPerson(ctx context.Context, pool *pgxpool.Pool, given, family st
 	return id, nil
 }
 
+// SeedOrganization inserts entity -> legal_entity -> organization through
+// mod-core's own queries and returns the entity id. Like SeedNaturalPerson it
+// has a NULL owner and no creator. It is a party a user can hold a party profile
+// in (SeedPartyProfile) and an owner for service accounts and owned content.
+func SeedOrganization(ctx context.Context, pool *pgxpool.Pool, legalName string) (int64, error) {
+	q := coredb.New(pool)
+	id, err := SeedEntity(ctx, pool, "organization")
+	if err != nil {
+		return 0, err
+	}
+	if _, err := q.CreateLegalEntity(ctx, id); err != nil {
+		return 0, fmt.Errorf("create legal_entity: %w", err)
+	}
+	if _, err := q.CreateOrganization(ctx, coredb.CreateOrganizationParams{
+		EntityID: id, LegalName: legalName, LegalForm: "llc",
+	}); err != nil {
+		return 0, fmt.Errorf("create organization: %w", err)
+	}
+	return id, nil
+}
+
 // Grant inserts an entity-scope grant of operation opID to actor over target
 // (nil target = wildcard grant).
 func Grant(ctx context.Context, pool *pgxpool.Pool, actor int64, opID int32, target *int64) error {
@@ -744,7 +765,9 @@ SELECT EXISTS (
 
 	var owns bool
 	if err := a.Pool.QueryRow(ctx, `
-SELECT $3::bigint = profile_own_subject($1::bigint) AND `+ownArmOps,
+SELECT EXISTS (
+    SELECT 1 WHERE $3::bigint = profile_own_subject($1::bigint) AND `+ownArmOps+`
+)`,
 		actor, ops, ownerID).Scan(&owns); err != nil {
 		return fmt.Errorf("authztest: own arm type check: %w", err)
 	}
