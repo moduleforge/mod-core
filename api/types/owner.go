@@ -9,7 +9,7 @@ import (
 // OwnerDomainSQLState is the SQLSTATE raised when an entity's owner falls
 // outside the owner domain: the owner is not a user or legal_entity, a
 // service account's owner is NULL or itself, or a profile's owner is not its
-// ownership subject (the entities_owner_domain trigger and the profiles
+// ownership subject (the entities_owner_within_domain trigger and the profiles
 // ownership check in model/migrations/0001_baseline.sql). It is a custom code
 // in the same non-standard class as DeprecatedTypeSQLState.
 const OwnerDomainSQLState = "MF003"

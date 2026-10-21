@@ -152,13 +152,16 @@ mod-users).
 | Trigger (BEFORE, row) | Event | Rule |
 |---|---|---|
 | `entities_owner_self_default` (retargeted) | INSERT | When `owner_id` IS NULL and the type descends from `user`, set `owner_id := NEW.id`. No other type is defaulted (natural persons and service accounts are no longer self-owned). |
-| `entities_owner_domain` (new) | INSERT, UPDATE OF `owner_id`, `fundamental_type_id` | `owner_id` is NULL, or names an entity whose type descends from `user` or `legal_entity` (a self-reference `owner_id = NEW.id` is judged by `NEW.fundamental_type_id`, because the row is not yet visible). If the row's type descends from `service_account`, `owner_id` is NOT NULL and `<> NEW.id`. Violations raise SQLSTATE `MF003`. |
+| `entities_owner_within_domain` (new) | INSERT, UPDATE OF `owner_id`, `fundamental_type_id` | `owner_id` is NULL, or names an entity whose type descends from `user` or `legal_entity` (a self-reference `owner_id = NEW.id` is judged by `NEW.fundamental_type_id`, because the row is not yet visible). If the row's type descends from `service_account`, `owner_id` is NOT NULL and `<> NEW.id`. Violations raise SQLSTATE `MF003`. |
 | `entities_owner_immutable` | UPDATE OF `owner_id` | unchanged |
 | `entities_created_by_immutable` (new) | UPDATE OF `created_by_profile_id` | rejects any change |
 
 Trigger names must keep the firing order correct (Postgres fires same-event row triggers in name
 order): the self-default must run before the domain check on INSERT. The implementing task picks
-final names and documents the order in the baseline comment.
+final names and documents the order in the baseline comment. The domain trigger's name is chosen
+so that it sorts after `entities_owner_self_default`: a name that sorted earlier would run the
+domain check before the self-default on INSERT. `entities_owner_within_domain` sorts after it, so
+the self-default runs first.
 
 Consequences: profiles, service accounts, system actors, apps, actor and target groups, type
 entities and every domain type are outside the owner domain, so they can never own anything. The
