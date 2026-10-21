@@ -341,6 +341,7 @@ phases:
           path: phase-08-remediation-03/002-purge-legacy-localstorage-token.md
           done: false
           tier: haiku-med
+          digest: 'Finding g1hZ: the default api-client auth handler now removes any legacy localStorage auth_token on each default token lookup and on 401, without reading it. Two tests added; all gui tests, typecheck and build are green.'
           findings:
             - g1hZ
           git:
