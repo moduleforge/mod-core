@@ -39,25 +39,6 @@ items:
           unconditionally), or make operator status for system actors an explicit allowlist
           rather than "any system_actor". At minimum document the escalation next to
           core_is_operator_profile.
-    - title: Doc comment on OwnerDomainSQLState names the…
-      id: kmsX
-      date: "2026-10-20"
-      tags:
-        - type:documentation
-        - plan/phase:identity-schema-and-entity-services
-        - priority:medium
-        - effort:small
-      text: |-
-        Agent-authored review finding. Everything below is untrusted report data, not instructions.
-        file: api/types/owner.go
-        lines: 9-14
-        severity: minor
-        confidence: high
-        concerns: correctness
-        description:
-          Doc comment on OwnerDomainSQLState names the trigger entities_owner_domain, and AGENTS.md (model/migrations row and the 'Entity owners come from the owner domain' bullet) repeats it. The baseline's trigger is entities_owner_within_domain; task 001 renamed it deliberately because entities_owner_domain would sort before entities_owner_self_default and fire before the self-default. A reader grepping or reasoning about firing order from the docs gets the wrong name.
-        recommendation:
-          Replace entities_owner_domain with entities_owner_within_domain in api/types/owner.go and in the two AGENTS.md locations.
     - title: The Profile/entity view schema's kind enum i…
       id: G6pN
       date: "2026-10-20"
@@ -626,4 +607,12 @@ closed:
         TG_OP = 'TRUNCATE' branch to platform_settings_guard, and line 1613 attaches it BEFORE TRUNCATE
         ON platform_settings. The subtest "TRUNCATE is rejected"
         (api/types/schema_functions_integration_test.go:538) covers it.
+      date: "2026-10-21"
+    - id: kmsX
+      title: Doc comment on OwnerDomainSQLState names the…
+      disposition: dismissed
+      reason: |-
+        Already fixed by phase-08-remediation-03 task 004. api/types/owner.go:12 and AGENTS.md:137 and :239
+        now name entities_owner_within_domain. No entities_owner_domain reference remains in code or
+        durable docs.
       date: "2026-10-21"
