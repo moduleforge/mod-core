@@ -1,14 +1,5 @@
 version: 2
 items:
-    - title: Any role can mint operator profiles
-      id: CTiR
-      date: "2026-10-20"
-      tags:
-        - type:security
-        - plan/phase:identity-schema-and-entity-services
-        - priority:high
-        - effort:medium
-      text: 'model/migrations/0001_baseline.sql: core_ensure_system_actor(p_slug, p_name) is SECURITY DEFINER and keeps the default PUBLIC EXECUTE (by design, so any module''s migrations can call it). core_is_operator_profile() returns true for every system actor''s profile. Together, any database role that can connect (including a managed app''s runtime role in app-mfmanager managed mode) can create a new system actor and obtain a profile the schema classifies as an operator actor, which mod-authz''s wildcard/type-entity grant trigger admits as a holder of wildcard grants. Exploitation additionally needs INSERT on grants, so the practical risk depends on managed-mode grants, but the classification itself is unrestricted. Options: revoke EXECUTE from PUBLIC and grant it to module migration roles; or restrict core_is_operator_profile''s system-actor arm to an allow-list or a flag on system_actors; or pair this with followup O75M (exclude anonymous). Reproduce: as an unprivileged role, SELECT core_ensure_system_actor(''x.y'',''x'') succeeds and core_is_operator_profile(&lt;its profile&gt;) is true.'
     - title: core_ensure_system_actor is SECURITY DEFINER…
       id: RSc6
       date: "2026-10-20"
@@ -497,4 +488,10 @@ closed:
       title: The generated own arm still compares e.owner…
       disposition: promoted
       ref: 2y5r
+      date: "2026-10-21"
+    - id: CTiR
+      title: Any role can mint operator profiles
+      disposition: dismissed
+      reason: 'Fixed by phase 8 task 007: REVOKE EXECUTE on core_ensure_system_actor(TEXT, TEXT) FROM PUBLIC (manager option 1); verified by TestEnsureSystemActorExecutePrivilege and the phase 8 full security lens.'
+      ref: phase-08-remediation-03/007-revoke-public-execute-on-ensure-system-actor.md
       date: "2026-10-21"
