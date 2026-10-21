@@ -18,6 +18,15 @@ items:
         - priority:unspecified
         - effort:unspecified
       text: The symmetry suite reference query no longer copies mod-users checkGrantOrOwn verbatim; it encodes the identity-model own arm and entity-scope filter. mod-users' own port should match the same semantics.
+    - title: Validation check 4 (created_by_profile_id) ha
+      id: e5KM
+      date: "2026-10-21"
+      tags:
+        - type:ambiguity
+        - plan/phase:access-function-generator
+        - priority:unspecified
+        - effort:unspecified
+      text: Validation check 4 (created_by_profile_id) has one non-comment hit at setup_test.go:78, a substring the new test requires absent. If the check is literal, drop that list entry and rely on the grep.
 closed:
     - id: 3RbA
       title: docs/architecture/identity-model-er.mmd and .
