@@ -209,7 +209,8 @@ phases:
           digest: Added owned-scope exact/subtype/scope-filter tests, own-arm personal-profile tests, impersonate-never-conferred test, list vs EntitySemantic.Authorize parity and AuthorizeTypeIn creation parity; fixed the EntitySemantic.Authorize stand-in to model the type-entity arm. All gates and full integration suite green.
           git:
             branch: plan/identity-model-impl-03-003
-            commit: []
+            commit:
+                - 2edbca8
             merge: null
     - number: 4
       slug: doc-updates
