@@ -377,7 +377,7 @@ phases:
             branch: plan/identity-model-impl-08-004
             commit:
                 - 91c7cfb06c5fb022cbc7b4f8f1fcba6e82ad67d4
-            merge: null
+            merge: 996b06edf089b1a851b83caf4d017ac5abab2c10
         - number: 5
           slug: platform-settings-truncate-guard
           title: Reject TRUNCATE On Platform Settings
