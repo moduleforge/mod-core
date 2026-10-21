@@ -396,14 +396,16 @@ phases:
           slug: organization-empty-field-normalization
           title: Normalize Organization Empty Fields And Tax ID Echo
           path: phase-08-remediation-03/006-organization-empty-field-normalization.md
-          done: false
+          done: true
           tier: sonnet-low
+          digest: Update now stores NULL for blank jurisdiction and registration_number, and the organization create response reports a trimmed tax_id only when non-blank. Unit and HTTP tests cover both. Integration tests were not run because no database was available.
           findings:
             - 9BWP
             - FRPy
           git:
-            branch: null
-            commit: []
+            branch: plan/identity-model-impl-08-006
+            commit:
+                - 8f49ca47ce3e907525a85b9122eb6d483670b58b
             merge: null
         - number: 7
           slug: revoke-public-execute-on-ensure-system-actor
