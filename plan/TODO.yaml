@@ -339,7 +339,7 @@ phases:
           slug: purge-legacy-localstorage-token
           title: Purge Legacy LocalStorage Auth Token In GUI API Client
           path: phase-08-remediation-03/002-purge-legacy-localstorage-token.md
-          done: false
+          done: true
           tier: haiku-med
           digest: 'Finding g1hZ: the default api-client auth handler now removes any legacy localStorage auth_token on each default token lookup and on 401, without reading it. Two tests added; all gui tests, typecheck and build are green.'
           findings:
