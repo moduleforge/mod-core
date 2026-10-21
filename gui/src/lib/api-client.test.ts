@@ -110,6 +110,17 @@ describe('default token storage and credentials', () => {
     expect(headers['Authorization']).toBeUndefined();
   });
 
+  test('removes a legacy auth_token left in localStorage without sending it', async () => {
+    window.localStorage.setItem('auth_token', 'persisted-token');
+    const cap = captureInit();
+
+    await request('/api/widgets/1');
+
+    const headers = cap.init().headers as Record<string, string>;
+    expect(headers['Authorization']).toBeUndefined();
+    expect(window.localStorage.getItem('auth_token')).toBeNull();
+  });
+
   test('sends credentials: omit on every request', async () => {
     const cap = captureInit();
 
@@ -171,6 +182,14 @@ describe('unauthenticatedRedirectUrl', () => {
 
     expect(hrefAssignments).toEqual(['/auth/login']);
     expect(window.sessionStorage.getItem('auth_token')).toBeNull();
+  });
+
+  test('a 401 also purges a legacy localStorage auth_token', async () => {
+    window.localStorage.setItem('auth_token', 'persisted-token');
+    await fire401();
+
+    expect(hrefAssignments).toEqual(['/auth/login']);
+    expect(window.localStorage.getItem('auth_token')).toBeNull();
   });
 
   test('navigates to a configured same-origin path', async () => {
