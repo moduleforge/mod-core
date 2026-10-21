@@ -21,3 +21,10 @@ This task fixes findings `3dAZ` and `RAKi`. The work targets the plan branch `pl
 
 - Finding `3dAZ` in this plan's `plan/findings.yaml`.
 - Finding `RAKi` in this plan's `plan/findings.yaml`.
+
+## Status
+
+- Outcome: succeeded (2026-10-21).
+- `OrganizationService.Create` now stores jurisdiction and registration_number via `textOrNull`; audit/observer payloads use the stored (trimmed) values. Files: `api/service/organization.go`, `api/service/update_blank_test.go` (added one-organization assertion to the clear test; added `TestOrganizationService_Create_NormalizesBlankAndPaddedFields`).
+- Validation 1: `cd api && go test ./...` passed; `make lint` (run in `api/`, the root Makefile has no lint target) passed.
+- Validation 2: integration tests RAN (not skipped) against a throwaway postgres:16 container with `go test -tags=integration -p 1 -count=1 -v ./service/... ./httpapi/...`; exit 0, 0 SKIP lines, container removed. Log: `.flow/validation-logs/02-integration.log`.
