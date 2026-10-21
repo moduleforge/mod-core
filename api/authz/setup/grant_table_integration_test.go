@@ -195,7 +195,7 @@ func TestMain(m *testing.M) {
 	slugs := []string{
 		"natural_person", "organization", "service_account",
 		"legal_entity", "authz_actor_group", "authz_target_group",
-		"type",
+		"type", "user",
 	}
 	if err := setup.ApplyFuncs(ctx, pool, setup.NewGrantTableGenerator(), slugs); err != nil {
 		fmt.Fprintf(os.Stderr, "integration: apply grant functions: %v\n", err)
@@ -1395,6 +1395,41 @@ func TestOwnedScope_SubtypeMatch(t *testing.T) {
 		assertIDSet(t, "service_account", accessibleIDs(t, ctx, "service_account", holder), []int64{sa})
 		assertIDSet(t, "legal_entity", accessibleIDs(t, ctx, "legal_entity", holder), []int64{np, org})
 	})
+}
+
+// TestOwnedScope_SelfOwnedOwnerExcluded: an owned-scope grant on a self-owned
+// user U never lists U's own row (a user owns itself), untyped or typed with
+// include_subtypes, while the rows U owns are still listed.
+func TestOwnedScope_SelfOwnedOwnerExcluded(t *testing.T) {
+	ctx := context.Background()
+	userType := typeIDOf(t, ctx, "user")
+	leType := typeIDOf(t, ctx, "legal_entity")
+
+	cases := []struct {
+		name            string
+		targetTypeID    *int64
+		includeSubtypes bool
+	}{
+		{"untyped", nil, false},
+		{"typed user exact", &userType, false},
+		{"typed user with include_subtypes", &userType, true},
+		{"typed legal_entity with include_subtypes", &leType, true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			u, _ := seedUser(t, ctx)
+			owned := seedNaturalPersonOwnedBy(t, ctx, u)
+			holder := newHolder(t, ctx)
+			grantOwnedTo(t, ctx, holder, testOpID, u, c.targetTypeID, c.includeSubtypes)
+
+			if got := accessibleIDs(t, ctx, "user", holder); containsID(got, u) {
+				t.Errorf("owned-scope grant on user %d listed the owner's own row: %v", u, got)
+			}
+			if c.targetTypeID == nil || *c.targetTypeID == leType {
+				assertIDSet(t, "natural_person", accessibleIDs(t, ctx, "natural_person", holder), []int64{owned})
+			}
+		})
+	}
 }
 
 // TestOwnedScope_ScopeFilter: an owned-scope grant on a party P is never an

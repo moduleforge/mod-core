@@ -209,7 +209,7 @@ var parityOps = []string{"create", "read", "list", "update", "manage", "imperson
 // paritySlugs are the access functions installed by TestMain that the parity
 // tests compare. They cover a leaf type, a sibling leaf, their abstract parent,
 // an unrelated type and the sentinel type of the type entities.
-var paritySlugs = []string{"natural_person", "organization", "legal_entity", "service_account", "type"}
+var paritySlugs = []string{"natural_person", "organization", "legal_entity", "service_account", "user", "type"}
 
 type parityActor struct {
 	name string
@@ -340,6 +340,13 @@ func buildParityFixture(t *testing.T, ctx context.Context) parityFixture {
 	grantOwnedTo(t, ctx, groupHolder(og), authztest.OpManage, orgB, nil, false)
 	ou := actor("owned-scope untyped on user U", newHolder(t, ctx))
 	grantOwnedTo(t, ctx, ou, authztest.OpRead, userU, nil, false)
+	// A user owns itself; an owned-scope grant on U never reaches U's own row,
+	// so a grant typed to the user type lists and allows nothing.
+	userType := typeIDOf(t, ctx, "user")
+	osu := none("owned-scope typed user on U (self row excluded)", newHolder(t, ctx))
+	grantOwnedTo(t, ctx, osu, authztest.OpRead, userU, &userType, false)
+	osus := none("owned-scope typed user+subtypes on U (self row excluded)", newHolder(t, ctx))
+	grantOwnedTo(t, ctx, osus, authztest.OpRead, userU, &userType, true)
 	oi := actor("owned-scope impersonate on orgA", newHolder(t, ctx))
 	grantOwnedTo(t, ctx, oi, authztest.OpImpersonate, orgA, nil, false)
 	ot := none("owned-scope on a type entity as owner", newHolder(t, ctx))

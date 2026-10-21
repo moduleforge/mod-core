@@ -24,3 +24,7 @@ This task fixes findings KUfk and oigF (findings in this plan's plan/findings.ya
 
 - KUfk — finding in this plan's plan/findings.yaml (owned-scope arm reaches a self-owned owner's own record).
 - oigF — finding in this plan's plan/findings.yaml (own arm relies on the mod-authz operation-implication invariant; document it).
+
+## Status
+
+Outcome: succeeded (2026-10-21). Added `AND e.id <> e.owner_id` to the owned-scope arm in `api/authz/setup/grant_table.go` and to the stand-in `Authorize` owned-scope check in `api/internal/authztest/authztest.go`; generator doc comment now states the exclusion and the p_op_ids closure / D6 invariant. Golden text updated in `api/authz/setup/setup_test.go`. New `TestOwnedScope_SelfOwnedOwnerExcluded` and parity actors (plus a `user` access function and `user` parity slug) cover the self-owned owner case; the new tests failed before the change and pass after. make build, make test, api make lint, model make verify and the full integration suite are green.

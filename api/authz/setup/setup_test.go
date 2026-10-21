@@ -34,6 +34,7 @@ func ownedScopeArmClause(slug string) string {
   JOIN grants g ON g.target_id = e.owner_id
   JOIN ActorChain ac ON g.actor_id = ac.aid
   WHERE type_is_or_descends_from(e.fundamental_type_id, '%s')
+    AND e.id <> e.owner_id
     AND g.scope = 'owned'
     AND g.operation_id = ANY(p_op_ids)
     AND (g.target_type_id IS NULL
