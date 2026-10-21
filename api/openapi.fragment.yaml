@@ -913,11 +913,14 @@ components:
           description: Stable external identifier.
         kind:
           type: string
-          enum: [natural_person, organization, service_account, type]
+          enum: [natural_person, organization, service_account, system_actor, profile, type]
           description: |
             Discriminator indicating the concrete subtype. `type` is the
             sentinel kind of a type entity (the entity that represents one row
-            of the types table).
+            of the types table). `system_actor` and `profile` have their own
+            views. An entity of any other kind resolves to a minimal view
+            carrying only `kind` and `uuid`, so clients should tolerate kind
+            values outside this list.
         created_at:
           type: string
           format: date-time
@@ -991,6 +994,14 @@ components:
         label:
           type: string
           description: Short human-readable identifier for the service account.
+        app_uuid:
+          type: string
+          format: uuid
+          description: UUID of the app the account is bound to. Absent when unbound.
+        disabled_at:
+          type: string
+          format: date-time
+          description: When the account was disabled. Absent while enabled.
 
     # -- Composite profile response ------------------------------------------
 
@@ -1042,7 +1053,39 @@ components:
         deprecated_at:
           type: string
           format: date-time
-          description: Present only when kind is `type` and the type is deprecated.
+          description: |
+            Present only when kind is `type` and the type is deprecated; or
+            when kind is `service_account` and the account is disabled.
+        app_uuid:
+          type: string
+          format: uuid
+          description: Present only when kind is `service_account` and the account is bound to an app.
+        legal_form:
+          type: string
+          description: Present only when kind is `organization`.
+        registration_number:
+          type: string
+          description: Present only when kind is `organization`.
+        slug:
+          type: string
+          description: Present only when kind is `system_actor`.
+        name:
+          type: string
+          description: Present only when kind is `system_actor`.
+        holder_uuid:
+          type: string
+          format: uuid
+          description: Present only when kind is `profile`. UUID of the profile holder.
+        party_uuid:
+          type: string
+          format: uuid
+          description: Present only when kind is `profile` and the profile is not personal.
+        status:
+          type: string
+          description: Present only when kind is `profile`.
+        source:
+          type: string
+          description: Present only when kind is `profile`.
         tax_id:
           type: string
           description: |
