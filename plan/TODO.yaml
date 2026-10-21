@@ -313,6 +313,7 @@ phases:
     - number: 8
       slug: remediation-03
       title: Remediation Round 3
+      diff_base: 37bae578606dae52fbfcdda593edf22ce4aa5bb9
       kind: remediation
       security_review: required
       tasks_added: 7
