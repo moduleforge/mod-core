@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
-import { ApiRequestError, configureApiClient, request } from './api-client';
+import {
+  ApiRequestError,
+  configureApiClient,
+  request,
+  resetLegacyTokenPurgeForTests,
+} from './api-client';
 
 const originalFetch = global.fetch;
 
@@ -75,6 +80,10 @@ describe('request()', () => {
 });
 
 describe('default token storage and credentials', () => {
+  beforeEach(() => {
+    resetLegacyTokenPurgeForTests();
+  });
+
   afterEach(() => {
     window.sessionStorage.removeItem('auth_token');
     window.localStorage.removeItem('auth_token');
@@ -119,6 +128,57 @@ describe('default token storage and credentials', () => {
     const headers = cap.init().headers as Record<string, string>;
     expect(headers['Authorization']).toBeUndefined();
     expect(window.localStorage.getItem('auth_token')).toBeNull();
+  });
+
+  test('purges the legacy localStorage token at most once across repeated getToken calls', async () => {
+    const removeItem = mock(() => {});
+    const original = Object.getOwnPropertyDescriptor(window, 'localStorage');
+    Object.defineProperty(window, 'localStorage', {
+      configurable: true,
+      value: { removeItem },
+    });
+    try {
+      captureInit();
+      await request('/api/widgets/1');
+      await request('/api/widgets/2');
+      await request('/api/widgets/3');
+      expect(removeItem).toHaveBeenCalledTimes(1);
+    } finally {
+      if (original) Object.defineProperty(window, 'localStorage', original);
+    }
+  });
+
+  test('still returns the sessionStorage token when localStorage access throws', async () => {
+    window.sessionStorage.setItem('auth_token', 'tab-token');
+    const original = Object.getOwnPropertyDescriptor(window, 'localStorage');
+    Object.defineProperty(window, 'localStorage', {
+      configurable: true,
+      get() {
+        throw new Error('SecurityError');
+      },
+    });
+    try {
+      const cap = captureInit();
+      await request('/api/widgets/1');
+      const headers = cap.init().headers as Record<string, string>;
+      expect(headers['Authorization']).toBe('Bearer tab-token');
+    } finally {
+      if (original) Object.defineProperty(window, 'localStorage', original);
+    }
+  });
+
+  test('still returns the sessionStorage token when localStorage is null', async () => {
+    window.sessionStorage.setItem('auth_token', 'tab-token');
+    const original = Object.getOwnPropertyDescriptor(window, 'localStorage');
+    Object.defineProperty(window, 'localStorage', { configurable: true, value: null });
+    try {
+      const cap = captureInit();
+      await request('/api/widgets/1');
+      const headers = cap.init().headers as Record<string, string>;
+      expect(headers['Authorization']).toBe('Bearer tab-token');
+    } finally {
+      if (original) Object.defineProperty(window, 'localStorage', original);
+    }
   });
 
   test('sends credentials: omit on every request', async () => {
@@ -190,6 +250,21 @@ describe('unauthenticatedRedirectUrl', () => {
 
     expect(hrefAssignments).toEqual(['/auth/login']);
     expect(window.localStorage.getItem('auth_token')).toBeNull();
+  });
+
+  test.each([
+    ['throws', { get: () => { throw new Error('SecurityError'); } }],
+    ['is null', { value: null }],
+  ] as const)('a 401 still clears sessionStorage and redirects when localStorage %s', async (_n, desc) => {
+    const original = Object.getOwnPropertyDescriptor(window, 'localStorage');
+    Object.defineProperty(window, 'localStorage', { configurable: true, ...desc });
+    try {
+      await fire401();
+      expect(hrefAssignments).toEqual(['/auth/login']);
+      expect(window.sessionStorage.getItem('auth_token')).toBeNull();
+    } finally {
+      if (original) Object.defineProperty(window, 'localStorage', original);
+    }
   });
 
   test('navigates to a configured same-origin path', async () => {
