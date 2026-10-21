@@ -411,12 +411,14 @@ phases:
           slug: revoke-public-execute-on-ensure-system-actor
           title: Revoke Public Execute On Ensure System Actor
           path: phase-08-remediation-03/007-revoke-public-execute-on-ensure-system-actor.md
-          done: false
+          done: true
           tier: sonnet-high
+          digest: Revoked PUBLIC EXECUTE on core_ensure_system_actor in the baseline, rewrote the comments to name the grant holders, added a privilege integration test, and updated the notes and architecture docs. All validation is green; no downstream references were found.
           findings:
             - CTiR
             - RSc6
           git:
-            branch: null
-            commit: []
+            branch: plan/identity-model-impl-08-007
+            commit:
+                - 44cfe33984a14dee69f514a3010e1bc200ca96bd
             merge: null
