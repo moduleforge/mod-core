@@ -194,6 +194,7 @@ phases:
           path: phase-03-access-function-generator/002-generator-scope-aware-arms.md
           done: false
           tier: opus-med
+          digest: GrantTableGenerator now emits four scope-aware arms (wildcard and entity-grant limited to scope entity, owned-scope with exact-type and include_subtypes, own arm via profile_own_subject plus ownership_confers); canonical lists updated with authz_operations and profile_own_subject; integration fixtures aligned to authztest.SetupSchema.
           git:
             branch: null
             commit: []
