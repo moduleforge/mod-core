@@ -26,23 +26,32 @@ import (
 // GrantedTarget, TargetChain) are lexically scoped and deliberately absent:
 // qualifying one would be a syntax error, not a hardening.
 //
-// COUPLING: this is the same set as accessFuncCanonicalRelations /
-// accessFuncCanonicalFunction in app-mfmanager/api/pgownership/accessfuncs.go,
-// whose managed-mode rewriter fails closed if any of these stops appearing
-// bare in GenerateFuncs output. TestGenerateFuncs_CanonicalNamesAppearBare
-// locks that contract; change the two lists together.
+// COUPLING: this set and canonicalFunctions must match the canonical relation
+// and function lists in app-mfmanager's api/pgownership/accessfuncs.go
+// (accessFuncCanonicalRelations / accessFuncCanonicalFunction), whose
+// managed-mode rewriter fails closed if any of these stops appearing bare in
+// GenerateFuncs output. The relation authz_operations (read by the own arm's
+// ownership_confers test) and the function profile_own_subject (the own arm's
+// subject) were added together, and app-mfmanager's single function constant
+// must become a list holding both functions, in lockstep with this change.
+// TestGenerateFuncs_CanonicalNamesAppearBare locks that contract; change the
+// lists together.
 var canonicalRelations = []string{
 	"entities",
 	"types",
 	"grants",
+	"authz_operations",
 	"authz_actor_group_members",
 	"authz_target_group_members",
 }
 
-// canonicalFunction is the one canonical function the emitted text calls
-// unqualified. It is resolved through pg_proc rather than pg_class. See the
+// canonicalFunctions are the canonical functions the emitted text calls
+// unqualified. They are resolved through pg_proc rather than pg_class. See the
 // coupling note on canonicalRelations.
-const canonicalFunction = "type_is_or_descends_from"
+var canonicalFunctions = []string{
+	"type_is_or_descends_from",
+	"profile_own_subject",
+}
 
 // resolveRelationSchemaQuery answers, for one unqualified relation name,
 // "which non-system schemas is there a relation by this name in?", ordered so
@@ -132,12 +141,15 @@ func qualifyGenerated(ctx context.Context, q schemaQuerier, sql string) (string,
 		}
 		schemaFor[rel] = schema
 	}
-	if present[canonicalFunction] > 0 {
-		schema, err := resolveSchema(ctx, q, "function", resolveFunctionSchemaQuery, canonicalFunction)
+	for _, fn := range canonicalFunctions {
+		if present[fn] == 0 {
+			continue
+		}
+		schema, err := resolveSchema(ctx, q, "function", resolveFunctionSchemaQuery, fn)
 		if err != nil {
 			return "", err
 		}
-		schemaFor[canonicalFunction] = schema
+		schemaFor[fn] = schema
 	}
 
 	qualified, _ := qualifyIdentifiers(sql, schemaFor)
@@ -153,11 +165,13 @@ func qualifyGenerated(ctx context.Context, q schemaQuerier, sql string) (string,
 // bareCanonicalCounts returns, per canonical name, how many bare occurrences
 // sql contains. Names with no bare occurrence are omitted.
 func bareCanonicalCounts(sql string) map[string]int {
-	probe := make(map[string]string, len(canonicalRelations)+1)
+	probe := make(map[string]string, len(canonicalRelations)+len(canonicalFunctions))
 	for _, rel := range canonicalRelations {
 		probe[rel] = "x"
 	}
-	probe[canonicalFunction] = "x"
+	for _, fn := range canonicalFunctions {
+		probe[fn] = "x"
+	}
 	_, counts := qualifyIdentifiers(sql, probe)
 	return counts
 }

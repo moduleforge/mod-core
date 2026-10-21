@@ -40,10 +40,10 @@ package setup_test
 //     environments shaped like the precedent tests'. CORE_DEV_PG_HOST always
 //     wins when set.
 //
-// Local grants / actor-group / target-group schema: GrantTableGenerator's
-// shared CTE (sharedCTEPrefix in grant_table.go) references the grants,
-// authz_actor_group_members, and authz_target_group_members tables by name.
-// Those tables are owned by mod-authz (migrations 0501-0505), not mod-core,
+// Local grants / operations / actor-group / target-group schema:
+// GrantTableGenerator's body (grant_table.go) references the grants,
+// authz_operations, authz_actor_group_members, and authz_target_group_members
+// tables by name. Those tables are owned by mod-authz (migrations 0501-0505), not mod-core,
 // and mod-authz is out of scope for this plan (see plan/overview.md scope
 // boundaries); mod-core's own migration range (1-99) does not define them
 // either. In the real composed application, mod-authz's migrations create
@@ -96,6 +96,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/moduleforge/core-api/authz/setup"
+	"github.com/moduleforge/core-api/internal/authztest"
 	coredb "github.com/moduleforge/core-model/db"
 )
 
@@ -142,12 +143,12 @@ const (
 	pgPassword = "users"
 )
 
-// testOpID is an arbitrary stand-in authz_operations.id. This suite's local
-// grants table (see setupLocalAuthzSchema) has no authz_operations FK — the
-// generated access functions only ever compare g.operation_id = ANY(p_op_ids)
-// as plain integers — so a single fixed value exercises every arm without
-// wiring the full operation registry.
-const testOpID int32 = 1
+// testOpID is the stand-in authz_operations.id every grant in this suite uses
+// and every access-function call passes as p_op_ids. It is
+// authztest.OpCreate, an operation that confers ownership, so the own arm
+// applies; the stand-in grants table has no authz_operations FK, so a single
+// fixed value exercises every arm without wiring the full operation registry.
+const testOpID = authztest.OpCreate
 
 // ---------------------------------------------------------------------------
 // TestMain
@@ -318,56 +319,18 @@ func migrationsDir() string {
 // Local authz schema (grants / actor-group / target-group stand-ins)
 // ---------------------------------------------------------------------------
 
-// setupLocalAuthzSchema creates minimal local stand-ins for the three tables
-// GrantTableGenerator's shared CTE references (grants,
-// authz_actor_group_members, authz_target_group_members) — owned by
-// mod-authz in the real system, out of scope for this plan, and absent from
-// mod-core's own 1-99 migration range — and registers the two group types
-// (authz_actor_group, authz_target_group) that mod-authz's migrations
-// register in the real system. Both are locally seeded here, rather than by
-// applying mod-authz's migrations, because touching mod-authz is out of this
-// plan's scope (see plan/overview.md scope boundaries); the generic access
-// function only needs entities + type_is_or_descends_from, so no CTI subtype
-// table (authz_actor_groups / authz_target_groups) is required for either
-// type.
+// setupLocalAuthzSchema creates the stand-ins for the tables
+// GrantTableGenerator's body references but mod-core does not own (grants,
+// authz_operations, authz_actor_group_members, authz_target_group_members) and
+// registers the two group types (authz_actor_group, authz_target_group), by
+// delegating to authztest.SetupSchema. Those tables and types belong to
+// mod-authz in the real system and are absent from mod-core's own 1-99
+// migration range; the stand-in carries the mod-authz column contract the
+// generated functions depend on (grants.scope, target_type_id,
+// include_subtypes; authz_operations.ownership_confers). testOpID is one of
+// its seeded operations and confers ownership.
 func setupLocalAuthzSchema(ctx context.Context, pool *pgxpool.Pool) error {
-	const schemaSQL = `
-CREATE TABLE grants (
-    id           BIGSERIAL PRIMARY KEY,
-    actor_id     BIGINT NOT NULL REFERENCES entities(id),
-    operation_id INT    NOT NULL,
-    target_id    BIGINT REFERENCES entities(id)
-);
-
-CREATE TABLE authz_actor_group_members (
-    group_id  BIGINT NOT NULL REFERENCES entities(id),
-    member_id BIGINT NOT NULL REFERENCES entities(id),
-    PRIMARY KEY (group_id, member_id)
-);
-
-CREATE TABLE authz_target_group_members (
-    group_id  BIGINT NOT NULL REFERENCES entities(id),
-    member_id BIGINT NOT NULL REFERENCES entities(id),
-    PRIMARY KEY (group_id, member_id)
-);
-`
-	if _, err := pool.Exec(ctx, schemaSQL); err != nil {
-		return fmt.Errorf("create local authz tables: %w", err)
-	}
-
-	const seedGroupType = `
-INSERT INTO types (slug, parent_id, concrete, name, description)
-SELECT $1, id, true, $2,
-       'Locally seeded for integration tests: registered by mod-authz migrations in the real system (out of this plan''s scope).'
-FROM types WHERE slug = 'entity'
-ON CONFLICT (slug) DO NOTHING`
-	if _, err := pool.Exec(ctx, seedGroupType, "authz_actor_group", "Authorization Actor Group"); err != nil {
-		return fmt.Errorf("seed authz_actor_group type: %w", err)
-	}
-	if _, err := pool.Exec(ctx, seedGroupType, "authz_target_group", "Authorization Target Group"); err != nil {
-		return fmt.Errorf("seed authz_target_group type: %w", err)
-	}
-	return nil
+	return authztest.SetupSchema(ctx, pool)
 }
 
 // ---------------------------------------------------------------------------
@@ -394,8 +357,9 @@ FROM entities_id_seq`
 // seedNaturalPerson inserts entity -> legal_entity -> natural_person and
 // returns the entity's internal ID. The person is created self-owned
 // (owner_id = its own id) through the three-argument CreateEntity, because
-// natural persons are no longer self-owned by default; the own-arm tests rely
-// on the actor owning itself.
+// natural persons are no longer self-owned by default. A natural person is not
+// a profile, so profile_own_subject of it is NULL and the own arm never
+// applies when it is the actor: own-arm tests use seedUser's profile instead.
 func seedNaturalPerson(t *testing.T, ctx context.Context) int64 {
 	t.Helper()
 	typ, err := coreQ.GetTypeBySlug(ctx, "natural_person")
@@ -415,6 +379,40 @@ func seedNaturalPerson(t *testing.T, ctx context.Context) int64 {
 	}
 	if _, err := coreQ.CreateNaturalPerson(ctx, coredb.CreateNaturalPersonParams{EntityID: ent.ID}); err != nil {
 		t.Fatalf("seedNaturalPerson: create natural_person: %v", err)
+	}
+	return ent.ID
+}
+
+// seedUser inserts a user principal and its personal profile and returns both
+// entity ids. The own arm applies only to an actor that is a user's personal
+// profile: profile_own_subject(profileID) is userID, so the profile reaches the
+// rows the user owns.
+func seedUser(t *testing.T, ctx context.Context) (userID, profileID int64) {
+	t.Helper()
+	userID, profileID, err := authztest.SeedUser(ctx, pool)
+	if err != nil {
+		t.Fatalf("seedUser: %v", err)
+	}
+	return userID, profileID
+}
+
+// seedNaturalPersonOwnedBy inserts entity -> legal_entity -> natural_person
+// owned by owner (a user or legal entity) and returns the entity's internal ID.
+func seedNaturalPersonOwnedBy(t *testing.T, ctx context.Context, owner int64) int64 {
+	t.Helper()
+	typ, err := coreQ.GetTypeBySlug(ctx, "natural_person")
+	if err != nil {
+		t.Fatalf("seedNaturalPersonOwnedBy: resolve type: %v", err)
+	}
+	ent, err := coreQ.CreateEntity(ctx, coredb.CreateEntityParams{FundamentalTypeID: typ.ID, OwnerID: pgtype.Int8{Int64: owner, Valid: true}})
+	if err != nil {
+		t.Fatalf("seedNaturalPersonOwnedBy: create entity: %v", err)
+	}
+	if _, err := coreQ.CreateLegalEntity(ctx, ent.ID); err != nil {
+		t.Fatalf("seedNaturalPersonOwnedBy: create legal_entity: %v", err)
+	}
+	if _, err := coreQ.CreateNaturalPerson(ctx, coredb.CreateNaturalPersonParams{EntityID: ent.ID}); err != nil {
+		t.Fatalf("seedNaturalPersonOwnedBy: create natural_person: %v", err)
 	}
 	return ent.ID
 }
@@ -602,14 +600,22 @@ func TestGrantVerification_NaturalPerson(t *testing.T) {
 	actorA := seedNaturalPerson(t, ctx)
 	actorB := seedNaturalPerson(t, ctx)
 
-	// Own arm: the owns-itself trigger sets owner_id = id, so actorA sees
-	// exactly their own row, not actorB's.
-	ownIDs := accessibleIDs(t, ctx, "natural_person", actorA)
-	if !containsID(ownIDs, actorA) {
-		t.Errorf("own arm: expected actorA (%d) to see itself; got %v", actorA, ownIDs)
+	// Own arm: user A's personal profile sees the natural person user A owns,
+	// not user B's. A self-owned natural person used as the actor is not a
+	// profile, so it does not see even its own row.
+	userA, profileA := seedUser(t, ctx)
+	userB, _ := seedUser(t, ctx)
+	personOfA := seedNaturalPersonOwnedBy(t, ctx, userA)
+	personOfB := seedNaturalPersonOwnedBy(t, ctx, userB)
+	ownIDs := accessibleIDs(t, ctx, "natural_person", profileA)
+	if !containsID(ownIDs, personOfA) {
+		t.Errorf("own arm: expected profile A (%d) to see user A's person %d; got %v", profileA, personOfA, ownIDs)
 	}
-	if containsID(ownIDs, actorB) {
-		t.Errorf("own arm: actorA must not see actorB's (%d) row; got %v", actorB, ownIDs)
+	if containsID(ownIDs, personOfB) {
+		t.Errorf("own arm: profile A must not see user B's person %d; got %v", personOfB, ownIDs)
+	}
+	if ids := accessibleIDs(t, ctx, "natural_person", actorA); containsID(ids, actorA) {
+		t.Errorf("own arm: a non-profile actor (%d) must not see its own row; got %v", actorA, ids)
 	}
 
 	// Wildcard arm: a wildcard-grant holder sees every seeded natural_person
@@ -625,8 +631,7 @@ func TestGrantVerification_NaturalPerson(t *testing.T) {
 
 	// Target-chain arm: a non-owning, non-wildcard actor granted access via
 	// an actor-group -> target-group -> entity chain sees exactly the
-	// granted row (plus their own, via the unrelated own-arm) and not an
-	// ungranted control row.
+	// granted row and not an ungranted control row.
 	chainActor := seedNaturalPerson(t, ctx)
 	grantedTarget := seedNaturalPerson(t, ctx)
 	ungrantedControl := seedNaturalPerson(t, ctx)
@@ -644,20 +649,21 @@ func TestGrantVerification_ServiceAccount(t *testing.T) {
 	ctx := context.Background()
 
 	// A service account cannot own anything (it is outside the owner domain),
-	// so the own arm is exercised from the owning natural person's side: an
-	// owner sees the service accounts it owns, and not another owner's.
-	ownerA := seedNaturalPerson(t, ctx)
+	// so the own arm is exercised from the owning user's side: the user's
+	// personal profile sees the service accounts the user owns, and not
+	// another owner's.
+	ownerA, profileA := seedUser(t, ctx)
 	ownerB := seedNaturalPerson(t, ctx)
 	saA := seedServiceAccount(t, ctx, "Service A", ownerA)
 	saB := seedServiceAccount(t, ctx, "Service B", ownerB)
 
 	// Own arm.
-	ownIDs := accessibleIDs(t, ctx, "service_account", ownerA)
+	ownIDs := accessibleIDs(t, ctx, "service_account", profileA)
 	if !containsID(ownIDs, saA) {
-		t.Errorf("own arm: expected owner A (%d) to see its service account %d; got %v", ownerA, saA, ownIDs)
+		t.Errorf("own arm: expected owner A's profile (%d) to see its service account %d; got %v", profileA, saA, ownIDs)
 	}
 	if containsID(ownIDs, saB) {
-		t.Errorf("own arm: owner A must not see owner B's service account %d; got %v", saB, ownIDs)
+		t.Errorf("own arm: owner A's profile must not see owner B's service account %d; got %v", saB, ownIDs)
 	}
 
 	// Wildcard arm.
@@ -726,17 +732,19 @@ func TestGrantVerification_Organization(t *testing.T) {
 func TestGrantVerification_LegalEntity(t *testing.T) {
 	ctx := context.Background()
 
-	// Own arm: legal_entity's own-arm is the union of natural_person (owns
-	// itself) and organization (never owned) rows, scoped by
-	// type_is_or_descends_from(..., 'legal_entity'). actorNP owns itself;
-	// orgA is never owned by anyone; otherNP is a different actor's row.
-	actorNP := seedNaturalPerson(t, ctx)
+	// Own arm: legal_entity's own-arm is the union of natural_person and
+	// organization rows owned by the actor's own subject, scoped by
+	// type_is_or_descends_from(..., 'legal_entity'). actorNP is owned by the
+	// user whose personal profile is the actor; orgA is never owned by anyone;
+	// otherNP is a different, self-owned row.
+	user, profile := seedUser(t, ctx)
+	actorNP := seedNaturalPersonOwnedBy(t, ctx, user)
 	otherNP := seedNaturalPerson(t, ctx)
 	orgA := seedOrganization(t, ctx, "LE Corp A")
 
-	ownIDs := accessibleIDs(t, ctx, "legal_entity", actorNP)
+	ownIDs := accessibleIDs(t, ctx, "legal_entity", profile)
 	if !containsID(ownIDs, actorNP) {
-		t.Errorf("own arm: expected actor to see its own natural_person row %d; got %v", actorNP, ownIDs)
+		t.Errorf("own arm: expected actor to see its user's natural_person row %d; got %v", actorNP, ownIDs)
 	}
 	if containsID(ownIDs, otherNP) {
 		t.Errorf("own arm: must not see other actor's natural_person row %d; got %v", otherNP, ownIDs)
@@ -853,15 +861,16 @@ func TestGrantVerification_AuthzTargetGroup(t *testing.T) {
 func TestGrantVerification_CrossTypeIsolation(t *testing.T) {
 	ctx := context.Background()
 
-	actorNP := seedNaturalPerson(t, ctx) // owns itself
+	user, actor := seedUser(t, ctx)
+	actorNP := seedNaturalPersonOwnedBy(t, ctx, user) // owned by the actor's own subject
 	orgEntity := seedOrganization(t, ctx, "Isolation Corp")
 
-	orgIDs := accessibleIDs(t, ctx, "organization", actorNP)
+	orgIDs := accessibleIDs(t, ctx, "organization", actor)
 	if containsID(orgIDs, actorNP) {
 		t.Errorf("cross-type isolation: actor's own natural_person entity %d leaked into organization access; got %v", actorNP, orgIDs)
 	}
 
-	npIDs := accessibleIDs(t, ctx, "natural_person", actorNP)
+	npIDs := accessibleIDs(t, ctx, "natural_person", actor)
 	if !containsID(npIDs, actorNP) {
 		t.Errorf("cross-type isolation: expected actor to see its own natural_person row %d; got %v", actorNP, npIDs)
 	}
@@ -986,14 +995,16 @@ func TestGrantVerification_TypeGrantInstanceSemantics(t *testing.T) {
 		corps := instanceIDsOfType(t, ctx, "organization")
 		assertIDSet(t, "organization", accessibleIDs(t, ctx, "organization", actor), corps)
 
+		// The actor is a self-owned natural person, not a profile, so the own
+		// arm lists nothing: not even its own row.
 		np := accessibleIDs(t, ctx, "natural_person", actor)
-		assertIDSet(t, "natural_person (own row only)", np, []int64{actor})
+		assertIDSet(t, "natural_person (nothing)", np, nil)
 		if containsID(np, otherNP) {
 			t.Errorf("natural_person: must not list other natural_person %d", otherNP)
 		}
 
 		le := accessibleIDs(t, ctx, "legal_entity", actor)
-		assertIDSet(t, "legal_entity (organizations + own row)", le, append(append([]int64{}, corps...), actor))
+		assertIDSet(t, "legal_entity (organizations only)", le, corps)
 
 		// Direct arm: the granted type entity itself is listed under slug
 		// type, and no other type entity is.
@@ -1007,8 +1018,9 @@ func TestGrantVerification_TypeGrantInstanceSemantics(t *testing.T) {
 		if ids := accessibleIDs(t, ctx, "organization", actor); containsID(ids, corp) || len(ids) != 0 {
 			t.Errorf("organization: legal_entity grant must list no organization; got %v", ids)
 		}
-		// No concrete instance has fundamental type legal_entity.
-		assertIDSet(t, "legal_entity", accessibleIDs(t, ctx, "legal_entity", actor), []int64{actor})
+		// No concrete instance has fundamental type legal_entity, and the
+		// non-profile actor gets no own-arm rows.
+		assertIDSet(t, "legal_entity", accessibleIDs(t, ctx, "legal_entity", actor), nil)
 	})
 
 	t.Run("type-only target group", func(t *testing.T) {

@@ -10,10 +10,10 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// CanonicalRelations and CanonicalFunction expose the canonical name set.
+// CanonicalRelations and CanonicalFunctions expose the canonical name set.
 var CanonicalRelations = canonicalRelations
 
-const CanonicalFunction = canonicalFunction
+var CanonicalFunctions = canonicalFunctions
 
 // QualifyIdentifiers exposes the tokenizer.
 func QualifyIdentifiers(sql string, schemaFor map[string]string) (string, map[string]int) {

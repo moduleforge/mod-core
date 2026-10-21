@@ -23,10 +23,15 @@ import (
 // plan/type-scoped-grants, at mod-users commit 6d228fd
 // (git log -1 --format=%h -- api/internal/authz/authz.go). Only parameter
 // binding is adapted: $1 actor id, $2 target id, $3 operation ids (here the
-// same []int32{testOpID} the list helper uses). The actor chain, the target
-// walk with the Q1 instance seed and its type-entity exclusion, and the
-// ownership arm are unchanged. If mod-users changes the original, this copy
-// drifts silently.
+// same []int32{testOpID} the list helper uses). The actor chain and the target
+// walk with the Q1 instance seed and its type-entity exclusion are unchanged.
+// Two adaptations bring it to the identity model's single-row semantics (the
+// four-arm Authorize contract the generated list functions implement): the
+// grant arm considers only scope = 'entity' grants, and the ownership arm is
+// the new own arm (owner_id = profile_own_subject(actor) and an operation in
+// the closure confers ownership) instead of owner_id = actor. The owned-scope
+// arm is not ported: no fixture here creates an owned-scope grant. If mod-users
+// changes the original, this copy drifts silently.
 const referenceGrantOrOwnSQL = `
 WITH RECURSIVE
     ActorChain AS (
@@ -56,11 +61,13 @@ SELECT
         JOIN ActorChain ac ON g.actor_id = ac.aid
         JOIN TargetChain tc ON g.target_id = tc.tid
         WHERE g.operation_id = ANY($3::int[])
+          AND g.scope = 'entity'
     )
     OR EXISTS (
         SELECT 1 FROM entities e
         WHERE e.id = $2::bigint
-          AND e.owner_id = $1::bigint
+          AND e.owner_id = profile_own_subject($1::bigint)
+          AND EXISTS (SELECT 1 FROM authz_operations o WHERE o.id = ANY($3::int[]) AND o.ownership_confers)
     )`
 
 // referenceAllows reports whether the ported single-row query allows actor on
