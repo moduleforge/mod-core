@@ -204,7 +204,7 @@ phases:
           slug: owned-scope-and-own-arm-tests
           title: Owned-Scope and Own-Arm Tests
           path: phase-03-access-function-generator/003-owned-scope-and-own-arm-tests.md
-          done: false
+          done: true
           tier: sonnet-high
           digest: Added owned-scope exact/subtype/scope-filter tests, own-arm personal-profile tests, impersonate-never-conferred test, list vs EntitySemantic.Authorize parity and AuthorizeTypeIn creation parity; fixed the EntitySemantic.Authorize stand-in to model the type-entity arm. All gates and full integration suite green.
           git:
