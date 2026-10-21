@@ -452,6 +452,7 @@ phases:
           path: phase-09-remediation-04/002-openapi-entity-view-disabled-at.md
           done: false
           tier: haiku-med
+          digest: Profile schema in api/openapi.fragment.yaml now has a type-only deprecated_at description and a new disabled_at property for service_account. Both pass the narrowed cross-check. Lint and tests pass.
           findings:
             - pYf0
           git:
