@@ -98,3 +98,34 @@ from 001 and the generated functions from 002).
 - After the list/single-row and `AuthorizeTypeIn` parity tests.
 - After the qualifier and SQL-text unit tests.
 - After the service and HTTP type-level tests.
+
+## Status
+
+- Outcome: succeeded (2026-10-21).
+- Validation: `make build`, `make test`, `cd api && make lint`, `cd model && make verify` pass; the full
+  integration run under the throwaway-Postgres recipe (`go test -tags=integration -p 1 -count=1 ./...`
+  from `api/`) passes in all packages. The `corporation|EffectiveActorEntityID|SudoActor` grep over the
+  listed paths returns nothing.
+- Stand-in defect fixed: `authztest.EntitySemantic.Authorize` lacked the instance (type-entity) form of
+  the entity-grant arm that the list functions and the `authz` contract document (a grant on the type
+  entity of the target's exact fundamental type covers the target unless the target is itself a type
+  entity). The parity test exposed it; the stand-in now models it and has its own unit test.
+- Scenario to test mapping (all in `api/authz/setup` unless noted):
+  - owned-scope exact: `TestOwnedScope_ExactMatch` (exact type, ancestor without subtypes, test-only child
+    not matched, other operation).
+  - owned-scope subtype and NULL type: `TestOwnedScope_SubtypeMatch` (legal_entity branch, test-only
+    child type, NULL target type).
+  - scope filter: `TestOwnedScope_ScopeFilter` (owner's own record, not a wildcard, not a type-entity
+    grant, actor-group held, no target-group walk).
+  - own arm: `TestOwnArm_PersonalProfilesOfUsersOnly`; impersonate: `TestOwnArm_ImpersonateNeverConferred`.
+  - type scoping of own and owned-scope arms: `TestGrantVerification_CrossTypeIsolation` subtests.
+  - list/single-row parity over every arm and negative case: `TestListFunctionParity_EntitySemantic`.
+  - creation parity: `TestListFunctionParity_AuthorizeTypeIn`.
+  - qualifier: `TestApplyFuncs_InstalledDefinitionQualifiesIdentityModelNames`,
+    `TestApplyFuncs_ShadowResistance` (shadow `authz_operations`, shadow `profile_own_subject`),
+    `TestGenerateFuncs_CanonicalNamesAppearBare`; SQL text: `TestGrantTableGenerator_ArmsForEverySlug`.
+  - service and HTTP: `TestTypeLevelAuthz_OwnedScopeGrant_*`, `TestTypeLevelAuthz_TypeOnlyAuthorizer_*`
+    (`api/service`), `TestAppsTypeLevelAuthz_OwnedScopeGrant*` (`api/httpapi`).
+- Files: `api/authz/setup/{grant_table_integration_test,grant_table_symmetry_integration_test,qualify_integration_test,qualify_test,setup_test}.go`,
+  `api/internal/authztest/{authztest,authztest_integration_test}.go`,
+  `api/service/type_level_authz_integration_test.go`, `api/httpapi/apps_type_level_authz_integration_test.go`.

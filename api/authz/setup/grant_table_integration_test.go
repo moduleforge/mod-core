@@ -418,22 +418,34 @@ func seedNaturalPersonOwnedBy(t *testing.T, ctx context.Context, owner int64) in
 }
 
 // seedOrganization inserts entity -> legal_entity -> organization (legal_form
-// "corporation") and returns the entity's internal ID. The organization is
-// created unowned; owner_id stays NULL.
+// "llc") and returns the entity's internal ID. The organization is created
+// unowned; owner_id stays NULL.
 func seedOrganization(t *testing.T, ctx context.Context, legalName string) int64 {
+	t.Helper()
+	return seedOrganizationOwned(t, ctx, legalName, pgtype.Int8{})
+}
+
+// seedOrganizationOwnedBy inserts an organization owned by owner (a user or
+// legal entity) and returns the entity's internal ID.
+func seedOrganizationOwnedBy(t *testing.T, ctx context.Context, legalName string, owner int64) int64 {
+	t.Helper()
+	return seedOrganizationOwned(t, ctx, legalName, pgtype.Int8{Int64: owner, Valid: true})
+}
+
+func seedOrganizationOwned(t *testing.T, ctx context.Context, legalName string, owner pgtype.Int8) int64 {
 	t.Helper()
 	typ, err := coreQ.GetTypeBySlug(ctx, "organization")
 	if err != nil {
 		t.Fatalf("seedOrganization: resolve type: %v", err)
 	}
-	ent, err := coreQ.CreateEntity(ctx, coredb.CreateEntityParams{FundamentalTypeID: typ.ID})
+	ent, err := coreQ.CreateEntity(ctx, coredb.CreateEntityParams{FundamentalTypeID: typ.ID, OwnerID: owner})
 	if err != nil {
 		t.Fatalf("seedOrganization: create entity: %v", err)
 	}
 	if _, err := coreQ.CreateLegalEntity(ctx, ent.ID); err != nil {
 		t.Fatalf("seedOrganization: create legal_entity: %v", err)
 	}
-	if _, err := coreQ.CreateOrganization(ctx, coredb.CreateOrganizationParams{EntityID: ent.ID, LegalName: legalName, LegalForm: "corporation"}); err != nil {
+	if _, err := coreQ.CreateOrganization(ctx, coredb.CreateOrganizationParams{EntityID: ent.ID, LegalName: legalName, LegalForm: "llc"}); err != nil {
 		t.Fatalf("seedOrganization: create organization: %v", err)
 	}
 	return ent.ID
@@ -559,8 +571,15 @@ func seedTargetChainGrant(t *testing.T, ctx context.Context, actorEntityID, targ
 // bound parameters.
 func accessibleIDs(t *testing.T, ctx context.Context, slug string, actorEntityID int64) []int64 {
 	t.Helper()
+	return accessibleIDsFor(t, ctx, slug, actorEntityID, []int32{testOpID})
+}
+
+// accessibleIDsFor is accessibleIDs for an explicit p_op_ids array (for example
+// authztest.OperationIDs("impersonate")).
+func accessibleIDsFor(t *testing.T, ctx context.Context, slug string, actorEntityID int64, ops []int32) []int64 {
+	t.Helper()
 	q := fmt.Sprintf(`SELECT entity_id FROM accessible_%s_ids_for_actor($1, $2::int[])`, slug)
-	rows, err := pool.Query(ctx, q, actorEntityID, []int32{testOpID})
+	rows, err := pool.Query(ctx, q, actorEntityID, ops)
 	if err != nil {
 		t.Fatalf("accessibleIDs(%s): query: %v", slug, err)
 	}
@@ -877,6 +896,50 @@ func TestGrantVerification_CrossTypeIsolation(t *testing.T) {
 	if containsID(npIDs, orgEntity) {
 		t.Errorf("cross-type isolation: organization entity %d leaked into natural_person access; got %v", orgEntity, npIDs)
 	}
+
+	// Own arm: a user's rows of one type never appear in another type's
+	// function, whichever type is requested.
+	t.Run("own arm stays type-scoped", func(t *testing.T) {
+		user, profile := seedUser(t, ctx)
+		np := seedNaturalPersonOwnedBy(t, ctx, user)
+		org := seedOrganizationOwnedBy(t, ctx, "Isolation Own Org", user)
+		sa := seedServiceAccount(t, ctx, "isolation-own-sa", user)
+		assertIDSet(t, "natural_person", accessibleIDs(t, ctx, "natural_person", profile), []int64{np})
+		assertIDSet(t, "organization", accessibleIDs(t, ctx, "organization", profile), []int64{org})
+		assertIDSet(t, "service_account", accessibleIDs(t, ctx, "service_account", profile), []int64{sa})
+		assertIDSet(t, "legal_entity", accessibleIDs(t, ctx, "legal_entity", profile), []int64{np, org})
+		assertIDSet(t, "authz_actor_group", accessibleIDs(t, ctx, "authz_actor_group", profile), nil)
+	})
+
+	// Owned-scope arm: an owner's rows of one type never appear in another
+	// type's function, for a type-narrowed grant and for an untyped one.
+	t.Run("owned-scope arm stays type-scoped", func(t *testing.T) {
+		owner := seedOrganization(t, ctx, "Isolation Owned Owner")
+		np := seedNaturalPersonOwnedBy(t, ctx, owner)
+		org := seedOrganizationOwnedBy(t, ctx, "Isolation Owned Org", owner)
+		sa := seedServiceAccount(t, ctx, "isolation-owned-sa", owner)
+		group := seedGroupEntityOwnedBy(t, ctx, "authz_actor_group", owner)
+
+		_, narrow := seedUser(t, ctx)
+		if err := authztest.GrantOwned(ctx, pool, narrow, testOpID, owner, ptr(typeIDOf(t, ctx, "organization")), false); err != nil {
+			t.Fatal(err)
+		}
+		assertIDSet(t, "narrow/organization", accessibleIDs(t, ctx, "organization", narrow), []int64{org})
+		assertIDSet(t, "narrow/natural_person", accessibleIDs(t, ctx, "natural_person", narrow), nil)
+		assertIDSet(t, "narrow/service_account", accessibleIDs(t, ctx, "service_account", narrow), nil)
+		assertIDSet(t, "narrow/authz_actor_group", accessibleIDs(t, ctx, "authz_actor_group", narrow), nil)
+
+		_, wide := seedUser(t, ctx)
+		if err := authztest.GrantOwned(ctx, pool, wide, testOpID, owner, nil, false); err != nil {
+			t.Fatal(err)
+		}
+		assertIDSet(t, "untyped/natural_person", accessibleIDs(t, ctx, "natural_person", wide), []int64{np})
+		assertIDSet(t, "untyped/organization", accessibleIDs(t, ctx, "organization", wide), []int64{org})
+		assertIDSet(t, "untyped/service_account", accessibleIDs(t, ctx, "service_account", wide), []int64{sa})
+		assertIDSet(t, "untyped/authz_actor_group", accessibleIDs(t, ctx, "authz_actor_group", wide), []int64{group})
+		assertIDSet(t, "untyped/authz_target_group", accessibleIDs(t, ctx, "authz_target_group", wide), nil)
+		assertIDSet(t, "untyped/legal_entity", accessibleIDs(t, ctx, "legal_entity", wide), []int64{np, org})
+	})
 }
 
 // ---------------------------------------------------------------------------
@@ -1140,4 +1203,376 @@ ON CONFLICT (slug) DO NOTHING`, slug); err != nil {
 			t.Errorf("probe type: grant on entity %d (== types.id) must not list instances; got %v", typeID, ids)
 		}
 	})
+}
+
+// ---------------------------------------------------------------------------
+// Owned-scope arm, scope filter, own arm and the impersonate rule
+// ---------------------------------------------------------------------------
+
+func ptr[T any](v T) *T { return &v }
+
+// typeIDOf returns types.id for slug.
+func typeIDOf(t *testing.T, ctx context.Context, slug string) int64 {
+	t.Helper()
+	typ, err := coreQ.GetTypeBySlug(ctx, slug)
+	if err != nil {
+		t.Fatalf("typeIDOf(%s): %v", slug, err)
+	}
+	return typ.ID
+}
+
+// seedGroupEntityOwnedBy inserts a bare entities row of the given group type
+// slug owned by owner (a user or legal entity).
+func seedGroupEntityOwnedBy(t *testing.T, ctx context.Context, typeSlug string, owner int64) int64 {
+	t.Helper()
+	return seedOwnedEntity(t, ctx, typeSlug, owner)
+}
+
+// seedOwnedEntity inserts a bare entities row (no subtype table) of the
+// given type slug owned by owner and returns its id. The generated functions
+// only read entities, so this is enough for a type with no subtype table.
+func seedOwnedEntity(t *testing.T, ctx context.Context, typeSlug string, owner int64) int64 {
+	t.Helper()
+	ent, err := coreQ.CreateEntity(ctx, coredb.CreateEntityParams{
+		FundamentalTypeID: typeIDOf(t, ctx, typeSlug),
+		OwnerID:           pgtype.Int8{Int64: owner, Valid: true},
+	})
+	if err != nil {
+		t.Fatalf("seedOwnedEntity(%s, owner %d): %v", typeSlug, owner, err)
+	}
+	return ent.ID
+}
+
+// registerChildType registers a test-only concrete type slug under the parent
+// type slug and installs its access function, so the owned-scope subtype
+// match can be exercised on a type that is not in the legal_entity branch.
+func registerChildType(t *testing.T, ctx context.Context, slug, parent string) {
+	t.Helper()
+	if _, err := pool.Exec(ctx, `INSERT INTO types (slug, parent_id, concrete, name, description)
+SELECT $1, id, true, $2, 'test-only child type' FROM types WHERE slug = $3
+ON CONFLICT (slug) DO NOTHING`, slug, "Owned probe "+slug, parent); err != nil {
+		t.Fatalf("registerChildType(%s under %s): %v", slug, parent, err)
+	}
+	if err := setup.ApplyFuncs(ctx, pool, setup.NewGrantTableGenerator(), []string{slug}); err != nil {
+		t.Fatalf("registerChildType(%s): apply function: %v", slug, err)
+	}
+}
+
+// newHolder seeds a user and returns its personal profile: an actor with no
+// grants, owning nothing.
+func newHolder(t *testing.T, ctx context.Context) int64 {
+	t.Helper()
+	_, profile := seedUser(t, ctx)
+	return profile
+}
+
+func grantOwnedTo(t *testing.T, ctx context.Context, holder int64, opID int32, owner int64, targetTypeID *int64, includeSubtypes bool) {
+	t.Helper()
+	if err := authztest.GrantOwned(ctx, pool, holder, opID, owner, targetTypeID, includeSubtypes); err != nil {
+		t.Fatalf("GrantOwned: %v", err)
+	}
+}
+
+// TestOwnedScope_ExactMatch: an owned-scope grant with target_type_id = T lists
+// rows of exactly type T owned by the grant's owner.
+func TestOwnedScope_ExactMatch(t *testing.T) {
+	ctx := context.Background()
+	npType := typeIDOf(t, ctx, "natural_person")
+	leType := typeIDOf(t, ctx, "legal_entity")
+
+	t.Run("lists the exact type owned by the owner and nothing else", func(t *testing.T) {
+		owner := seedOrganization(t, ctx, "Exact Owner")
+		other := seedOrganization(t, ctx, "Exact Other Owner")
+		npOwned := seedNaturalPersonOwnedBy(t, ctx, owner)
+		seedNaturalPersonOwnedBy(t, ctx, other)             // type T, another owner
+		seedOrganizationOwnedBy(t, ctx, "Exact Org", owner) // sibling subtype, same owner
+		seedServiceAccount(t, ctx, "exact-sa", owner)       // unrelated type, same owner
+		holder := newHolder(t, ctx)
+		grantOwnedTo(t, ctx, holder, testOpID, owner, &npType, false)
+
+		assertIDSet(t, "natural_person", accessibleIDs(t, ctx, "natural_person", holder), []int64{npOwned})
+		assertIDSet(t, "legal_entity (np row only)", accessibleIDs(t, ctx, "legal_entity", holder), []int64{npOwned})
+		assertIDSet(t, "organization (not T)", accessibleIDs(t, ctx, "organization", holder), nil)
+		assertIDSet(t, "service_account (unrelated)", accessibleIDs(t, ctx, "service_account", holder), nil)
+	})
+
+	t.Run("a grant on an ancestor type matches no subtype row without include_subtypes", func(t *testing.T) {
+		owner := seedOrganization(t, ctx, "Exact Ancestor Owner")
+		seedNaturalPersonOwnedBy(t, ctx, owner)
+		seedOrganizationOwnedBy(t, ctx, "Exact Ancestor Org", owner)
+		holder := newHolder(t, ctx)
+		grantOwnedTo(t, ctx, holder, testOpID, owner, &leType, false)
+
+		for _, slug := range []string{"legal_entity", "natural_person", "organization"} {
+			assertIDSet(t, slug, accessibleIDs(t, ctx, slug, holder), nil)
+		}
+	})
+
+	t.Run("a test-only child type is not matched by a grant on its parent", func(t *testing.T) {
+		const child = "owned_exact_child"
+		registerChildType(t, ctx, child, "natural_person")
+		owner := seedOrganization(t, ctx, "Exact Child Owner")
+		parentRow := seedNaturalPersonOwnedBy(t, ctx, owner)
+		childRow := seedOwnedEntity(t, ctx, child, owner)
+		holder := newHolder(t, ctx)
+		grantOwnedTo(t, ctx, holder, testOpID, owner, &npType, false)
+
+		got := accessibleIDs(t, ctx, "natural_person", holder)
+		assertIDSet(t, "natural_person", got, []int64{parentRow})
+		if containsID(got, childRow) {
+			t.Errorf("exact match listed the subtype row %d", childRow)
+		}
+		assertIDSet(t, child, accessibleIDs(t, ctx, child, holder), nil)
+	})
+
+	t.Run("a grant for another operation lists nothing", func(t *testing.T) {
+		owner := seedOrganization(t, ctx, "Exact Op Owner")
+		seedNaturalPersonOwnedBy(t, ctx, owner)
+		holder := newHolder(t, ctx)
+		grantOwnedTo(t, ctx, holder, authztest.OpRead, owner, &npType, false)
+
+		assertIDSet(t, "create ops", accessibleIDsFor(t, ctx, "natural_person", holder, authztest.OperationIDs("create")), nil)
+		if got := accessibleIDsFor(t, ctx, "natural_person", holder, authztest.OperationIDs("read")); len(got) != 1 {
+			t.Errorf("read ops: want the owned natural_person, got %v", got)
+		}
+	})
+}
+
+// TestOwnedScope_SubtypeMatch: include_subtypes widens the match to the
+// descendants of target_type_id, and a NULL target_type_id lists every type the
+// function scopes to.
+func TestOwnedScope_SubtypeMatch(t *testing.T) {
+	ctx := context.Background()
+	npType := typeIDOf(t, ctx, "natural_person")
+	leType := typeIDOf(t, ctx, "legal_entity")
+
+	t.Run("legal_entity branch with include_subtypes", func(t *testing.T) {
+		owner := seedOrganization(t, ctx, "Subtype Owner")
+		other := seedOrganization(t, ctx, "Subtype Other Owner")
+		np := seedNaturalPersonOwnedBy(t, ctx, owner)
+		org := seedOrganizationOwnedBy(t, ctx, "Subtype Org", owner)
+		seedNaturalPersonOwnedBy(t, ctx, other)
+		seedServiceAccount(t, ctx, "subtype-sa", owner)
+		holder := newHolder(t, ctx)
+		grantOwnedTo(t, ctx, holder, testOpID, owner, &leType, true)
+
+		assertIDSet(t, "legal_entity", accessibleIDs(t, ctx, "legal_entity", holder), []int64{np, org})
+		assertIDSet(t, "natural_person", accessibleIDs(t, ctx, "natural_person", holder), []int64{np})
+		assertIDSet(t, "organization", accessibleIDs(t, ctx, "organization", holder), []int64{org})
+		assertIDSet(t, "service_account (not a legal_entity)", accessibleIDs(t, ctx, "service_account", holder), nil)
+	})
+
+	t.Run("test-only child type with include_subtypes", func(t *testing.T) {
+		const child = "owned_subtype_child"
+		registerChildType(t, ctx, child, "natural_person")
+		owner := seedOrganization(t, ctx, "Subtype Child Owner")
+		other := seedOrganization(t, ctx, "Subtype Child Other")
+		parentRow := seedNaturalPersonOwnedBy(t, ctx, owner)
+		childRow := seedOwnedEntity(t, ctx, child, owner)
+		seedOwnedEntity(t, ctx, child, other)
+		holder := newHolder(t, ctx)
+		grantOwnedTo(t, ctx, holder, testOpID, owner, &npType, true)
+
+		assertIDSet(t, "natural_person", accessibleIDs(t, ctx, "natural_person", holder), []int64{parentRow, childRow})
+		assertIDSet(t, child, accessibleIDs(t, ctx, child, holder), []int64{childRow})
+		assertIDSet(t, "organization (sibling of np)", accessibleIDs(t, ctx, "organization", holder), nil)
+	})
+
+	t.Run("NULL target type lists every type the function scopes to", func(t *testing.T) {
+		owner := seedOrganization(t, ctx, "Null Type Owner")
+		other := seedOrganization(t, ctx, "Null Type Other")
+		np := seedNaturalPersonOwnedBy(t, ctx, owner)
+		org := seedOrganizationOwnedBy(t, ctx, "Null Type Org", owner)
+		sa := seedServiceAccount(t, ctx, "null-type-sa", owner)
+		seedNaturalPersonOwnedBy(t, ctx, other)
+		seedOrganizationOwnedBy(t, ctx, "Null Type Other Org", other)
+		holder := newHolder(t, ctx)
+		// include_subtypes is irrelevant to a NULL target type.
+		grantOwnedTo(t, ctx, holder, testOpID, owner, nil, false)
+
+		assertIDSet(t, "natural_person", accessibleIDs(t, ctx, "natural_person", holder), []int64{np})
+		assertIDSet(t, "organization", accessibleIDs(t, ctx, "organization", holder), []int64{org})
+		assertIDSet(t, "service_account", accessibleIDs(t, ctx, "service_account", holder), []int64{sa})
+		assertIDSet(t, "legal_entity", accessibleIDs(t, ctx, "legal_entity", holder), []int64{np, org})
+	})
+}
+
+// TestOwnedScope_ScopeFilter: an owned-scope grant on a party P is never an
+// entity grant on P, a wildcard, or a type-entity grant, and an actor group's
+// owned-scope grant applies to its members.
+func TestOwnedScope_ScopeFilter(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("never lists the owner's own record", func(t *testing.T) {
+		owner := seedOrganization(t, ctx, "Filter Party")
+		owned := seedOrganizationOwnedBy(t, ctx, "Filter Owned Org", owner)
+		holder := newHolder(t, ctx)
+		grantOwnedTo(t, ctx, holder, testOpID, owner, nil, false)
+
+		got := accessibleIDs(t, ctx, "organization", holder)
+		assertIDSet(t, "organization", got, []int64{owned})
+		if containsID(got, owner) {
+			t.Errorf("owned-scope grant on %d listed the owner's own record", owner)
+		}
+		assertIDSet(t, "legal_entity", accessibleIDs(t, ctx, "legal_entity", holder), []int64{owned})
+	})
+
+	t.Run("never acts as a wildcard grant", func(t *testing.T) {
+		owner := seedOrganization(t, ctx, "Filter Wildcard Party")
+		seedNaturalPersonOwnedBy(t, ctx, owner)
+		unrelated := seedOrganization(t, ctx, "Filter Unrelated Org")
+		unrelatedNP := seedNaturalPersonOwnedBy(t, ctx, seedOrganization(t, ctx, "Filter Unrelated Owner"))
+		holder := newHolder(t, ctx)
+		grantOwnedTo(t, ctx, holder, testOpID, owner, nil, true)
+
+		if got := accessibleIDs(t, ctx, "organization", holder); containsID(got, unrelated) {
+			t.Errorf("owned-scope grant acted as a wildcard: listed unrelated organization %d", unrelated)
+		}
+		if got := accessibleIDs(t, ctx, "natural_person", holder); containsID(got, unrelatedNP) {
+			t.Errorf("owned-scope grant acted as a wildcard: listed unrelated natural_person %d", unrelatedNP)
+		}
+	})
+
+	t.Run("never acts as a type-entity grant", func(t *testing.T) {
+		orgTypeEntity := typeEntityID(t, ctx, "organization")
+		unowned := seedOrganization(t, ctx, "Filter Type Entity Org")
+		holder := newHolder(t, ctx)
+		// An owned-scope grant whose "owner" is a type entity: were the scope
+		// ignored, this would be an instance grant over every organization.
+		grantOwnedTo(t, ctx, holder, testOpID, orgTypeEntity, nil, false)
+
+		if got := accessibleIDs(t, ctx, "organization", holder); containsID(got, unowned) || len(got) != 0 {
+			t.Errorf("owned-scope grant on a type entity acted as a type-entity grant: %v", got)
+		}
+		assertIDSet(t, "type", accessibleIDs(t, ctx, "type", holder), nil)
+	})
+
+	t.Run("held by an actor group applies to its members through the actor chain", func(t *testing.T) {
+		owner := seedOrganization(t, ctx, "Filter Group Owner")
+		np := seedNaturalPersonOwnedBy(t, ctx, owner)
+		member := newHolder(t, ctx)
+		outsider := newHolder(t, ctx)
+		group := seedGroupEntity(t, ctx, "authz_actor_group")
+		parentGroup := seedGroupEntity(t, ctx, "authz_actor_group")
+		if err := authztest.AddActorGroupMember(ctx, pool, group, member); err != nil {
+			t.Fatal(err)
+		}
+		if err := authztest.AddActorGroupMember(ctx, pool, parentGroup, group); err != nil {
+			t.Fatal(err)
+		}
+		// The grant sits on the outer group: reached transitively.
+		grantOwnedTo(t, ctx, parentGroup, testOpID, owner, nil, false)
+
+		assertIDSet(t, "member", accessibleIDs(t, ctx, "natural_person", member), []int64{np})
+		assertIDSet(t, "outsider", accessibleIDs(t, ctx, "natural_person", outsider), nil)
+	})
+
+	t.Run("does not walk target groups", func(t *testing.T) {
+		member := seedOrganization(t, ctx, "Filter Target Group Member")
+		memberNP := seedNaturalPersonOwnedBy(t, ctx, member)
+		holder := newHolder(t, ctx)
+		// The grant's owner is a target group whose member owns a row. The
+		// owner is the grant's target_id itself, never expanded through
+		// authz_target_group_members, so the member's rows stay unlisted.
+		group := seedTargetGroupOf(t, ctx, member)
+		grantOwnedTo(t, ctx, holder, testOpID, group, nil, false)
+
+		if got := accessibleIDs(t, ctx, "natural_person", holder); containsID(got, memberNP) || len(got) != 0 {
+			t.Errorf("owned-scope grant on target group %d walked its members: %v", group, got)
+		}
+	})
+}
+
+// TestOwnArm_PersonalProfilesOfUsersOnly: the own arm reaches the rows a user
+// owns only when the actor is that user's personal profile.
+func TestOwnArm_PersonalProfilesOfUsersOnly(t *testing.T) {
+	ctx := context.Background()
+	user, personal, err := authztest.SeedUser(ctx, pool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	party := seedOrganization(t, ctx, "Own Arm Party")
+	partyProfile, err := authztest.SeedPartyProfile(ctx, pool, user, party)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, saProfile, err := authztest.SeedServiceAccount(ctx, pool, "own-arm-sa", user)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sysProfile, err := authztest.SeedSystemActor(ctx, pool, "own_arm_actor", "Own Arm Actor")
+	if err != nil {
+		t.Fatal(err)
+	}
+	otherUser, otherPersonal := seedUser(t, ctx)
+
+	npUser := seedNaturalPersonOwnedBy(t, ctx, user)
+	npParty := seedNaturalPersonOwnedBy(t, ctx, party)
+	npOther := seedNaturalPersonOwnedBy(t, ctx, otherUser)
+	// A NULL-owner row must not match a NULL own subject.
+	orgNoOwner := seedOrganization(t, ctx, "Own Arm Ownerless Org")
+
+	conferring := []string{"read", "list"}
+	for _, verb := range conferring {
+		ops := authztest.OperationIDs(verb)
+		t.Run("personal profile lists the user's rows for "+verb, func(t *testing.T) {
+			assertIDSet(t, "natural_person", accessibleIDsFor(t, ctx, "natural_person", personal, ops), []int64{npUser})
+			got := accessibleIDsFor(t, ctx, "natural_person", personal, ops)
+			for _, not := range []int64{npParty, npOther} {
+				if containsID(got, not) {
+					t.Errorf("personal profile listed row %d it does not own", not)
+				}
+			}
+			assertIDSet(t, "other user's profile", accessibleIDsFor(t, ctx, "natural_person", otherPersonal, ops), []int64{npOther})
+		})
+
+		t.Run("other actors list nothing through the own arm for "+verb, func(t *testing.T) {
+			actors := map[string]int64{
+				"party profile of the same user": partyProfile,
+				"service account profile":        saProfile,
+				"system actor profile":           sysProfile,
+			}
+			for name, actor := range actors {
+				for _, slug := range []string{"natural_person", "organization", "legal_entity", "service_account"} {
+					if got := accessibleIDsFor(t, ctx, slug, actor, ops); len(got) != 0 {
+						t.Errorf("%s listed %s rows %v through the own arm (rows owned by its holder %d or party %d)", name, slug, got, user, party)
+					}
+				}
+			}
+			if got := accessibleIDsFor(t, ctx, "organization", partyProfile, ops); containsID(got, orgNoOwner) {
+				t.Errorf("a NULL own subject matched the ownerless organization %d", orgNoOwner)
+			}
+		})
+	}
+}
+
+// TestOwnArm_ImpersonateNeverConferred: ownership never confers impersonate (nor
+// manage, which implies it), while the same actor still lists the same rows
+// for read. An explicit owned-scope grant is a grant, not ownership, and does.
+func TestOwnArm_ImpersonateNeverConferred(t *testing.T) {
+	ctx := context.Background()
+	user, profile := seedUser(t, ctx)
+	np := seedNaturalPersonOwnedBy(t, ctx, user)
+	svc := seedServiceAccount(t, ctx, "impersonate-sa", user)
+
+	read := authztest.OperationIDs("read")
+	impersonate := authztest.OperationIDs("impersonate")
+	manage := authztest.OperationIDs("manage")
+	if len(impersonate) < 2 || impersonate[len(impersonate)-1] != authztest.OpManage {
+		t.Fatalf("impersonate satisfied-by closure %v must include manage", impersonate)
+	}
+
+	assertIDSet(t, "read natural_person", accessibleIDsFor(t, ctx, "natural_person", profile, read), []int64{np})
+	assertIDSet(t, "read service_account", accessibleIDsFor(t, ctx, "service_account", profile, read), []int64{svc})
+	for name, ops := range map[string][]int32{"impersonate closure": impersonate, "manage": manage, "impersonate only": {authztest.OpImpersonate}} {
+		for _, slug := range []string{"natural_person", "service_account", "legal_entity"} {
+			if got := accessibleIDsFor(t, ctx, slug, profile, ops); len(got) != 0 {
+				t.Errorf("own arm conferred %s on %s rows: %v", name, slug, got)
+			}
+		}
+	}
+
+	holder := newHolder(t, ctx)
+	grantOwnedTo(t, ctx, holder, authztest.OpImpersonate, user, nil, false)
+	assertIDSet(t, "explicit owned-scope grant for impersonate", accessibleIDsFor(t, ctx, "service_account", holder, impersonate), []int64{svc})
 }

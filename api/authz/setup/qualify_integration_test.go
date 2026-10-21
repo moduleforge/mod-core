@@ -18,6 +18,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/moduleforge/core-api/authz/setup"
+	"github.com/moduleforge/core-api/internal/authztest"
 )
 
 // installedSlugs mirrors the slugs TestMain passes to setup.ApplyFuncs.
@@ -30,8 +31,14 @@ var installedSlugs = []string{
 // returns the sorted ids. slug is always a fixed literal from this file.
 func txAccessibleIDs(t *testing.T, ctx context.Context, tx pgx.Tx, slug string, actor int64) []int64 {
 	t.Helper()
+	return txAccessibleIDsFor(t, ctx, tx, slug, actor, []int32{testOpID})
+}
+
+// txAccessibleIDsFor is txAccessibleIDs for an explicit p_op_ids array.
+func txAccessibleIDsFor(t *testing.T, ctx context.Context, tx pgx.Tx, slug string, actor int64, ops []int32) []int64 {
+	t.Helper()
 	q := fmt.Sprintf(`SELECT entity_id FROM accessible_%s_ids_for_actor($1, $2::int[])`, slug)
-	rows, err := tx.Query(ctx, q, actor, []int32{testOpID})
+	rows, err := tx.Query(ctx, q, actor, ops)
 	if err != nil {
 		t.Fatalf("txAccessibleIDs(%s): query: %v", slug, err)
 	}
@@ -74,6 +81,29 @@ WHERE p.pronamespace = 'public'::regnamespace
 		}
 		if proconfig != nil {
 			t.Errorf("%s: proconfig = %v, want NULL (no SET clause)", slug, proconfig)
+		}
+	}
+}
+
+// TestApplyFuncs_InstalledDefinitionQualifiesIdentityModelNames pins the two
+// names the scope-aware arms added to the canonical lists: the installed body
+// names authz_operations and profile_own_subject schema-qualified, never bare.
+func TestApplyFuncs_InstalledDefinitionQualifiesIdentityModelNames(t *testing.T) {
+	ctx := context.Background()
+	for _, slug := range installedSlugs {
+		var prosrc string
+		if err := pool.QueryRow(ctx, `
+SELECT p.prosrc FROM pg_catalog.pg_proc p
+WHERE p.pronamespace = 'public'::regnamespace AND p.proname = $1`, "accessible_"+slug+"_ids_for_actor").Scan(&prosrc); err != nil {
+			t.Fatalf("%s: read installed definition: %v", slug, err)
+		}
+		for _, want := range []string{`"public"."authz_operations"`, `"public"."profile_own_subject"(p_actor_entity_id)`} {
+			if !strings.Contains(prosrc, want) {
+				t.Errorf("%s: installed body does not contain %q", slug, want)
+			}
+		}
+		if bare := setup.BareCanonicalCounts(prosrc); bare["authz_operations"] != 0 || bare["profile_own_subject"] != 0 {
+			t.Errorf("%s: installed body names an identity-model canonical bare: %v", slug, bare)
 		}
 	}
 }
@@ -149,6 +179,88 @@ func TestApplyFuncs_ShadowResistance(t *testing.T) {
 		after := txAccessibleIDs(t, ctx, tx, "natural_person", actor)
 		if !slices.Equal(before, after) {
 			t.Errorf("temp group-members shadow changed the result: before %v, after %v", before, after)
+		}
+	})
+
+	// The two names the identity model added to the canonical lists. A shadow
+	// earlier on the search path (here a dedicated schema; the installed body is
+	// qualified, so it never consults the search path) must not change a result.
+	shadowSchema := func(t *testing.T, ctx context.Context, tx pgx.Tx) {
+		t.Helper()
+		for _, stmt := range []string{
+			`CREATE SCHEMA qual_shadow`,
+			`SET LOCAL search_path = qual_shadow, public`,
+		} {
+			if _, err := tx.Exec(ctx, stmt); err != nil {
+				t.Fatalf("%s: %v", stmt, err)
+			}
+		}
+	}
+
+	t.Run("shadow authz_operations marking impersonate as conferring", func(t *testing.T) {
+		user, profile := seedUser(t, ctx)
+		np := seedNaturalPersonOwnedBy(t, ctx, user)
+		impersonate := authztest.OperationIDs("impersonate")
+		tx, err := pool.Begin(ctx)
+		if err != nil {
+			t.Fatalf("begin: %v", err)
+		}
+		defer tx.Rollback(ctx) //nolint:errcheck
+		before := txAccessibleIDsFor(t, ctx, tx, "natural_person", profile, impersonate)
+		if len(before) != 0 {
+			t.Fatalf("setup: own arm must not confer impersonate; got %v", before)
+		}
+		shadowSchema(t, ctx, tx)
+		if _, err := tx.Exec(ctx, `CREATE TABLE qual_shadow.authz_operations (id INT PRIMARY KEY, slug TEXT, ownership_confers BOOLEAN NOT NULL)`); err != nil {
+			t.Fatalf("create shadow authz_operations: %v", err)
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO qual_shadow.authz_operations SELECT id, slug, true FROM public.authz_operations`); err != nil {
+			t.Fatalf("seed shadow authz_operations: %v", err)
+		}
+		after := txAccessibleIDsFor(t, ctx, tx, "natural_person", profile, impersonate)
+		if !slices.Equal(before, after) {
+			t.Errorf("shadow authz_operations changed the result: before %v, after %v", before, after)
+		}
+		if containsID(after, np) {
+			t.Errorf("a forged ownership_confers exposed %d to impersonate: %v", np, after)
+		}
+	})
+
+	t.Run("shadow profile_own_subject forging the own subject", func(t *testing.T) {
+		user, _, err := authztest.SeedUser(ctx, pool)
+		if err != nil {
+			t.Fatal(err)
+		}
+		victim := seedNaturalPersonOwnedBy(t, ctx, user)
+		party := seedOrganization(t, ctx, "Shadow Party")
+		// A party profile has no own subject, so the real function lists nothing.
+		actor, err := authztest.SeedPartyProfile(ctx, pool, user, party)
+		if err != nil {
+			t.Fatal(err)
+		}
+		tx, err := pool.Begin(ctx)
+		if err != nil {
+			t.Fatalf("begin: %v", err)
+		}
+		defer tx.Rollback(ctx) //nolint:errcheck
+		before := txAccessibleIDs(t, ctx, tx, "natural_person", actor)
+		shadowSchema(t, ctx, tx)
+		// The forgery returns the profile's holder, as if a party profile were
+		// the holder's personal profile.
+		if _, err := tx.Exec(ctx, `CREATE FUNCTION qual_shadow.profile_own_subject(p BIGINT) RETURNS BIGINT
+LANGUAGE sql STABLE AS $$ SELECT holder_id FROM public.profiles WHERE entity_id = p $$`); err != nil {
+			t.Fatalf("create shadow profile_own_subject: %v", err)
+		}
+		var forged int64
+		if err := tx.QueryRow(ctx, `SELECT profile_own_subject($1)`, actor).Scan(&forged); err != nil || forged != user {
+			t.Fatalf("setup: the unqualified call must resolve to the shadow (got %d, err %v; want %d)", forged, err, user)
+		}
+		after := txAccessibleIDs(t, ctx, tx, "natural_person", actor)
+		if !slices.Equal(before, after) {
+			t.Errorf("shadow profile_own_subject changed the result: before %v, after %v", before, after)
+		}
+		if containsID(after, victim) {
+			t.Errorf("a forged own subject exposed %d: %v", victim, after)
 		}
 	})
 }

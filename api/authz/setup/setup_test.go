@@ -82,6 +82,46 @@ func TestGrantTableGenerator_ScopeAwareArms(t *testing.T) {
 	}
 }
 
+// TestGrantTableGenerator_ArmsForEverySlug asserts, for several slugs, that the
+// body holds the four arms with the type predicate on each of the five SELECTs
+// (wildcard, entity grant, instance form, owned-scope, own), the owned-scope
+// predicate with include_subtypes, the own arm through
+// profile_own_subject(p_actor_entity_id) gated by ownership_confers, and never
+// reads created_by_profile_id.
+func TestGrantTableGenerator_ArmsForEverySlug(t *testing.T) {
+	t.Parallel()
+	gen := setup.NewGrantTableGenerator()
+	for _, slug := range []string{"natural_person", "organization", "legal_entity", "tag", "task"} {
+		t.Run(slug, func(t *testing.T) {
+			t.Parallel()
+			body, err := gen.GenerateForResource(slug)
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			predicate := "type_is_or_descends_from(e.fundamental_type_id, '" + slug + "')"
+			if got := strings.Count(body, predicate); got != 5 {
+				t.Errorf("type predicate must scope all five SELECTs; found %d", got)
+			}
+			if got := strings.Count(body, "SELECT e.id FROM entities e"); got != 5 {
+				t.Errorf("want five arm SELECTs; found %d", got)
+			}
+			for _, want := range []string{
+				"g.scope = 'owned'", "g.target_id = e.owner_id", "g.target_type_id IS NULL",
+				"e.fundamental_type_id = g.target_type_id", "g.include_subtypes",
+				"e.owner_id = profile_own_subject(p_actor_entity_id)",
+				"o.id = ANY(p_op_ids) AND o.ownership_confers",
+			} {
+				if !strings.Contains(body, want) {
+					t.Errorf("body missing %q", want)
+				}
+			}
+			if strings.Contains(body, "created_by_profile_id") {
+				t.Errorf("created_by_profile_id must never be read")
+			}
+		})
+	}
+}
+
 // --- GenerateFuncs tests ---
 
 func TestGenerateFuncs_WellFormedDDL(t *testing.T) {
