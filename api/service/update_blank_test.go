@@ -235,3 +235,26 @@ func TestOrganizationService_Update_AbsentLegalNameIsNoOp(t *testing.T) {
 		t.Fatalf("absent legal_name: %v", err)
 	}
 }
+
+func TestOrganizationService_Update_ClearsJurisdictionAndRegistrationNumber(t *testing.T) {
+	for _, blank := range []string{"", "   ", "\t\n"} {
+		q := newMockQuerier()
+		svc := newCorpService(t, q)
+		entityUUID := q.seedOrganization("Acme", nil)
+		if err := svc.UpdateByEntityUUID(authedCtx(), q, entityUUID, UpdateOrganizationInput{
+			Jurisdiction: strp("DE"), RegistrationNumber: strp("R1"),
+		}); err != nil {
+			t.Fatalf("set: %v", err)
+		}
+		if err := svc.UpdateByEntityUUID(authedCtx(), q, entityUUID, UpdateOrganizationInput{
+			Jurisdiction: strp(blank), RegistrationNumber: strp(blank),
+		}); err != nil {
+			t.Fatalf("clear %q: %v", blank, err)
+		}
+		for _, org := range q.organizations {
+			if org.Jurisdiction.Valid || org.RegistrationNumber.Valid {
+				t.Errorf("blank %q: want NULL, got jurisdiction=%+v registration_number=%+v", blank, org.Jurisdiction, org.RegistrationNumber)
+			}
+		}
+	}
+}
