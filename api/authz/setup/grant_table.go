@@ -91,7 +91,10 @@ const sharedCTEPrefix = `WITH RECURSIVE
 //     subtype test resolves the grant type's slug from types and reuses
 //     type_is_or_descends_from, so no further SQL helper is needed. Owned-scope
 //     grants do not walk target groups (the owner is target_id itself);
-//     actor-group membership applies through ActorChain.
+//     actor-group membership applies through ActorChain. The arm never yields
+//     the owner's own row (e.id <> e.owner_id): an owned-scope grant on a party
+//     reaches what the party owns, never the party's own record, including a
+//     self-owned user (a user's entity is its own owner).
 //  4. Own: e.owner_id = profile_own_subject(p_actor_entity_id) and some
 //     operation in p_op_ids has authz_operations.ownership_confers. The own
 //     subject is the holder of a user's PERSONAL profile and NULL for every
@@ -102,6 +105,13 @@ const sharedCTEPrefix = `WITH RECURSIVE
 //     operation implying a non-conferring operation is itself non-conferring.
 //     Ownership therefore never confers impersonate (nor manage, which implies
 //     it).
+//
+// p_op_ids must be exactly one request's satisfied-by closure (the requested
+// operation plus every operation that implies it). The own arm tests
+// ownership_confers over the whole closure and relies on mod-authz's
+// operation-implication invariant (an operation implying a non-conferring
+// operation is itself non-conferring) for that to equal "the requested
+// operation confers"; passing an arbitrary union of operations breaks it.
 //
 // mod-core has no compile-time knowledge of any downstream resource table
 // (tags, tasks, authz_*_groups); adding a new resource type requires zero
@@ -182,6 +192,7 @@ SELECT e.id FROM entities e
   JOIN grants g ON g.target_id = e.owner_id
   JOIN ActorChain ac ON g.actor_id = ac.aid
   WHERE type_is_or_descends_from(e.fundamental_type_id, '%[1]s')
+    AND e.id <> e.owner_id
     AND g.scope = 'owned'
     AND g.operation_id = ANY(p_op_ids)
     AND (g.target_type_id IS NULL

@@ -544,7 +544,8 @@ FROM types WHERE slug = 'entity'`, InstanceCollisionSlug); err != nil {
 //     considered here: their target_id is an owner, not a granted entity);
 //   - owned-scope: a scope 'owned' grant whose target_id equals the target's
 //     owner_id and whose target_type_id is NULL, equals the target's type, or,
-//     with include_subtypes, is an ancestor of it;
+//     with include_subtypes, is an ancestor of it; never the owner's own row
+//     (a self-owned user), matching the list function;
 //   - own: the target's owner_id equals profile_own_subject(actor) and the
 //     requested operation's satisfied-by closure contains an
 //     ownership_confers operation (never "impersonate" or "manage").
@@ -651,7 +652,7 @@ SELECT EXISTS (
     FROM entities e
     JOIN grants g ON g.scope = 'owned' AND g.target_id = e.owner_id
     JOIN ActorChain ac ON g.actor_id = ac.aid
-    WHERE e.id = $3 AND g.operation_id = ANY($2)
+    WHERE e.id = $3 AND e.id <> e.owner_id AND g.operation_id = ANY($2)
       AND `+ownedTypeMatch("e.fundamental_type_id")+`
 )`, actor, ops, *target).Scan(&owned); err != nil {
 		return fmt.Errorf("authztest: owned-scope grant check: %w", err)
