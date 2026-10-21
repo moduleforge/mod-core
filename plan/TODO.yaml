@@ -332,7 +332,8 @@ phases:
             - 8QwY
           git:
             branch: plan/identity-model-impl-08-001
-            commit: []
+            commit:
+                - 2041d892d818a643ddf4a34da4d033160781d721
             merge: null
         - number: 2
           slug: purge-legacy-localstorage-token
