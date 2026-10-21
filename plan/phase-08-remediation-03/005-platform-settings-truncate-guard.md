@@ -19,3 +19,7 @@ This task fixes finding `FLv3`. The work targets the plan branch `plan/identity-
 ## References
 
 - Finding `FLv3` (type:bug) in this plan's plan/findings.yaml.
+
+## Status
+
+Outcome: succeeded (2026-10-21). Extended `platform_settings_guard` with a TG_OP = 'TRUNCATE' branch and added the `platform_settings_no_truncate` BEFORE TRUNCATE statement trigger plus section comment in `model/migrations/0001_baseline.sql`; added the "TRUNCATE is rejected" subtest in `api/types/schema_functions_integration_test.go`. `model/README.md` does not list the guards, so it was left unchanged. Validation: `make lint` and `make verify` passed; the api/types integration suite passed against a throwaway Postgres container.

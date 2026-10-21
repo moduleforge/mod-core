@@ -440,7 +440,7 @@ func TestClaimOperatorPartyRejections(t *testing.T) {
 }
 
 // TestPlatformSettingsGuard covers requirement 6 (MF005): operator_party_id is
-// set-once and the singleton row cannot be deleted.
+// set-once and the singleton row cannot be deleted or truncated.
 func TestPlatformSettingsGuard(t *testing.T) {
 	f := newFx(t)
 	requireOperatorUnset(t, f)
@@ -450,6 +450,13 @@ func TestPlatformSettingsGuard(t *testing.T) {
 	t.Run("DELETE is rejected", func(t *testing.T) {
 		requireMF005(t, "delete the singleton", f.try(`DELETE FROM public.platform_settings WHERE id = 1`))
 		requireMF005(t, "delete all rows", f.try(`DELETE FROM public.platform_settings`))
+		if got := f.scanInt(`SELECT count(*) FROM public.platform_settings`); got != 1 {
+			t.Errorf("%d platform_settings rows, want 1", got)
+		}
+	})
+
+	t.Run("TRUNCATE is rejected", func(t *testing.T) {
+		requireMF005(t, "truncate", f.try(`TRUNCATE public.platform_settings`))
 		if got := f.scanInt(`SELECT count(*) FROM public.platform_settings`); got != 1 {
 			t.Errorf("%d platform_settings rows, want 1", got)
 		}
