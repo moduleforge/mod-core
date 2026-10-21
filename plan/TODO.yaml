@@ -360,7 +360,8 @@ phases:
             - G6pN
           git:
             branch: plan/identity-model-impl-08-003
-            commit: []
+            commit:
+                - 3cca6e7474a59342f9e98d46437612f0d2818755
             merge: null
         - number: 4
           slug: propagate-owner-within-domain-trigger-name
