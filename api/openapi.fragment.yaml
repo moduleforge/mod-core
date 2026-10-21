@@ -1053,9 +1053,11 @@ components:
         deprecated_at:
           type: string
           format: date-time
-          description: |
-            Present only when kind is `type` and the type is deprecated; or
-            when kind is `service_account` and the account is disabled.
+          description: Present only when kind is `type` and the type is deprecated.
+        disabled_at:
+          type: string
+          format: date-time
+          description: Present only when kind is `service_account` and the account is disabled.
         app_uuid:
           type: string
           format: uuid
