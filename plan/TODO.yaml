@@ -437,6 +437,7 @@ phases:
           path: phase-09-remediation-04/001-harden-legacy-token-purge.md
           done: false
           tier: sonnet-med
+          digest: Legacy purge is now best-effort (try/catch, null-safe) and runs at most once per page load on the default getToken path. onUnauthenticated clears sessionStorage first, then purges, then redirects, and the 401 path still purges every time. Added tests for a throwing localStorage getter, a null localStorage, and removeItem being called once.
           findings:
             - XFM6
             - koge
