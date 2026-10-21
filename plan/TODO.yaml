@@ -418,6 +418,6 @@ phases:
             - CTiR
             - RSc6
           git:
-            branch: null
+            branch: plan/identity-model-impl-08-007
             commit: []
             merge: null
