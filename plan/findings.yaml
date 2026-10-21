@@ -332,15 +332,6 @@ items:
         recommendation:
           Switch the own arm to profile_own_subject(p_actor_entity_id) in the planned
           authorization task, with a test that a user's personal profile lists its owned rows.
-    - title: README links to uninitialized docs submodule
-      id: JCVH
-      date: "2026-10-20"
-      tags:
-        - type:documentation
-        - priority:low
-        - plan/phase:identity-schema-and-entity-services
-        - effort:unspecified
-      text: 'Agent-authored report data (readme-reachability check; its report file failed ingest on a non-vocabulary severity value, so recorded by the gate). The README-rooted reachability pass found all 17 project Markdown files reachable but 17 dangling forward links, all targeting the empty uninitialized docs/mf-standards submodule. Likely an environment artifact of an uninitialized submodule rather than a doc defect; verify with the submodule initialized. Report: .flow/reports/identity-model-impl/phase-02/readme-reachability-20261020T223824Z-jken64.yaml'
 closed:
     - id: 3RbA
       title: docs/architecture/identity-model-er.mmd and .
@@ -565,4 +556,16 @@ closed:
         EntityService.ResolveView (api/service/entity.go:94) and the GetByEntityUUID
         methods in natural_person.go:290, organization.go:225 and service_account.go:383.
         The remaining fixed per-call fan-out of 2-3 queries leaves nothing to fix.
+      date: "2026-10-21"
+    - id: JCVH
+      title: README links to uninitialized docs submodule
+      disposition: dismissed
+      reason: |-
+        Not a defect; an environment artifact. In the plan worktree, docs/mf-standards is
+        an uninitialized submodule (git submodule status shows "-236e429..."). The main
+        checkout's submodule is at that same pinned commit, 236e429bf1bdb7ecaadbfe1215f1d2aa1adc76fd,
+        and every distinct mf-standards link target in the project's Markdown resolves there:
+        architecture.md, architecture/db-considerations.md,
+        architecture/http-error-precedence.md, building-applications.md (including the
+        #first-time-setup heading at line 175), building-modules.md and manifest-spec.md.
       date: "2026-10-21"
