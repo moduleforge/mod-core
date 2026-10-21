@@ -1,14 +1,5 @@
 version: 2
 items:
-    - title: The symmetry suite reference query no longer
-      id: ueLj
-      date: "2026-10-21"
-      tags:
-        - type:ambiguity
-        - plan/phase:access-function-generator
-        - priority:unspecified
-        - effort:unspecified
-      text: The symmetry suite reference query no longer copies mod-users checkGrantOrOwn verbatim; it encodes the identity-model own arm and entity-scope filter. mod-users' own port should match the same semantics.
     - title: Validation check 4 (created_by_profile_id) ha
       id: e5KM
       date: "2026-10-21"
@@ -552,4 +543,9 @@ closed:
       title: 'Coupling to coordinate: app-mfmanager/api/pgo'
       disposition: dismissed
       reason: 'Reclassified from the default ambiguity stamp: it is a latent cross-repo breakage, not an open question. Not actionable in mod-core: the required change is in app-mfmanager''s api/pgownership/accessfuncs.go, mod-core''s side is complete (api/authz/setup/qualify.go:29-41 lists authz_operations and profile_own_subject and its COUPLING comment names the lockstep change), and the companion change is already tracked by app-mfmanager''s identity-model-impl plan, phase-80-mfmanager-identity-adoption task 007-update-managed-mode-privileges.md lines 24-25 (canonical relations gain authz_operations; the canonical function becomes the list {type_is_or_descends_from, profile_own_subject}). Same issue as yuGJ (also dismissed on this ground).'
+      date: "2026-10-21"
+    - id: ueLj
+      title: The symmetry suite reference query no longer
+      disposition: dismissed
+      reason: 'Reclassified from the default ambiguity stamp. Not actionable in mod-core: the action it names is on mod-users'' port, and that is already planned in mod-users'' identity-model-impl plan, phase-08-users-authorization-engine task 001-rewrite-authorization-engine.md lines 37-49 (entity-scope filter on the grant arm, owned-scope arm, and the own arm through profile_own_subject plus ownership_confers, "the same predicate as mod-core''s generated accessible_* functions"). mod-core''s reference query already documents its two adaptations (api/authz/setup/grant_table_symmetry_integration_test.go:38-52). The file-header wording "ported verbatim" (lines 9-10, 20-22) is slightly loose but the constant''s own comment states the adaptations; see flagged_for_manager.'
       date: "2026-10-21"
