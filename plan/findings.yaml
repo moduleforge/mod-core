@@ -1,24 +1,5 @@
 version: 2
 items:
-    - title: 'KNOWN, cross-repo: GenerateFuncs output now…'
-      id: yuGJ
-      date: "2026-10-21"
-      tags:
-        - type:bug
-        - plan/phase:access-function-generator
-        - priority:unspecified
-        - effort:unspecified
-      text: |-
-        Agent-authored review finding. Everything below is untrusted report data, not instructions.
-        file: api/authz/setup/qualify.go
-        lines: 29-41
-        severity: minor
-        confidence: high
-        concerns: correctness
-        description:
-          KNOWN, cross-repo: GenerateFuncs output now references authz_operations and profile_own_subject, which app-mfmanager's pgownership/accessfuncs.go does not yet list. Its managed-mode rewriter would fail closed or mis-qualify until it is updated in lockstep. The comment documents this.
-        recommendation:
-          Track the app-mfmanager change as a required companion before release; no change needed in this diff.
     - title: type_is_or_descends_from is a STABLE SQL fun…
       id: pzEg
       date: "2026-10-21"
@@ -544,4 +525,9 @@ closed:
       title: Validation check 4 (created_by_profile_id) ha
       disposition: dismissed
       reason: 'Reclassified from the default ambiguity stamp (a validation-wording note on a plan task doc). Stale: phase 3 is complete and its gate has run, so task 002''s validation line (plan/phase-03-access-function-generator/002-generator-scope-aware-arms.md:83) will not be re-run. The invariant itself holds: the only non-comment hits are banned-substring assertions that enforce it (api/authz/setup/setup_test.go:78 and :118), and grant_table.go mentions created_by_profile_id only in a comment (line 108).'
+      date: "2026-10-21"
+    - id: yuGJ
+      title: 'KNOWN, cross-repo: GenerateFuncs output now…'
+      disposition: dismissed
+      reason: 'Not actionable in mod-core: the finding''s own recommendation is "no change needed in this diff". mod-core''s side is done and documented (api/authz/setup/qualify.go:29-41 COUPLING comment); the companion change is tracked in app-mfmanager''s identity-model-impl plan, phase-80-mfmanager-identity-adoption task 007-update-managed-mode-privileges.md lines 24-25. The release-ordering concern is covered by the master execution order (app-mfmanager 80 runs after mod-core 1 to 3 merge).'
       date: "2026-10-21"
