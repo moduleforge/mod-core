@@ -7,22 +7,33 @@
 //	  RETURNS TABLE(entity_id BIGINT) LANGUAGE sql STABLE
 //
 // These functions are referenced by list/search queries as JOIN targets.
-// The p_op_ids parameter carries the satisfied-by closure for the requested
-// operation (e.g. SatisfiedBy("read")); the access function uses it to look up
-// grants over any of those operation IDs.
+// p_actor_entity_id is the acting profile's entity id. The p_op_ids parameter
+// carries the satisfied-by closure for the requested operation (e.g.
+// SatisfiedBy("read")); the access function uses it to look up grants over any
+// of those operation IDs, and to decide whether ownership confers the
+// operation.
 // Because function bodies vary by Authorizer implementation, they are
 // generated at runtime via CREATE OR REPLACE FUNCTION DDL rather than being
 // baked into migration history.
 //
+// GrantTableGenerator, the production generator, emits a body that admits a
+// row of the requested type through four arms: a wildcard grant (scope
+// 'entity', NULL target); an entity-scope grant on the row, directly, through
+// target groups, or on the row's exact type entity; an owned-scope grant on the
+// row's owner, optionally narrowed to a type and its subtypes; and the own arm,
+// for rows owned by profile_own_subject(p_actor_entity_id) (a user acting
+// through their personal profile) when an operation in p_op_ids confers
+// ownership. See GrantTableGenerator for the exact rules.
+//
 // # Qualification of canonical references
 //
 // The text GenerateFuncs and GrantTableGenerator.GenerateForResource emit
-// names the canonical relations (entities, types, grants,
-// authz_actor_group_members, authz_target_group_members) and the function
-// type_is_or_descends_from bare, on purpose: app-mfmanager's managed-mode
-// rewriter schema-qualifies that text itself and fails closed if a canonical
-// name stops appearing bare, and downstream text tests depend on the same
-// shape. A bare name re-resolves at call time against the calling session's
+// names the canonical relations (entities, types, grants, authz_operations,
+// authz_actor_group_members, authz_target_group_members) and the functions
+// type_is_or_descends_from and profile_own_subject bare, on purpose:
+// app-mfmanager's managed-mode rewriter schema-qualifies that text itself and
+// fails closed if a canonical name stops appearing bare, and downstream text
+// tests depend on the same shape. A bare name re-resolves at call time against the calling session's
 // search_path, so on the standalone path ApplyFuncs qualifies every canonical
 // reference with its resolved schema before executing the DDL. Callers that
 // bypass ApplyFuncs and execute GenerateFuncs output directly must qualify
