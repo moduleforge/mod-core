@@ -325,6 +325,7 @@ phases:
           path: phase-08-remediation-03/001-guard-profile-deletion-and-ended-freeze.md
           done: false
           tier: sonnet-med
+          digest: Added a deferred AFTER DELETE constraint trigger on profiles that re-checks the machine-principal profile invariant, and froze ended_at/end_reason once a profile is ended. Both covered by new integration tests; model lint, verify, and full integration suite (against live Postgres) pass.
           findings:
             - xgZR
             - QC3E
