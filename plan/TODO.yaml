@@ -388,7 +388,7 @@ phases:
           findings:
             - FLv3
           git:
-            branch: null
+            branch: plan/identity-model-impl-08-005
             commit: []
             merge: null
         - number: 6
