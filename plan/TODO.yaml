@@ -413,6 +413,7 @@ phases:
           path: phase-08-remediation-03/007-revoke-public-execute-on-ensure-system-actor.md
           done: false
           tier: sonnet-high
+          digest: Revoked PUBLIC EXECUTE on core_ensure_system_actor in the baseline, rewrote the comments to name the grant holders, added a privilege integration test, and updated the notes and architecture docs. All validation is green; no downstream references were found.
           findings:
             - CTiR
             - RSc6
