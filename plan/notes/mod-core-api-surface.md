@@ -104,10 +104,10 @@ DB invariants on `profiles` (SQLSTATE `MF004` unless stated):
 4. A personal profile's status is `active` or `suspended` (never `invited` or `ended`).
 5. Status transitions: `invited → active`, `invited → ended`, `active ⇄ suspended`,
    `active|suspended → ended`; `ended` is terminal. `ended_at` is set exactly when status is
-   `ended`.
+   `ended`, and once ended, `ended_at` and `end_reason` cannot change.
 6. The profile entity's `owner_id` equals `profile_ownership_subject` computed from the new row
    (checked `BEFORE INSERT ON profiles`, against the already-inserted `entities` row; `MF003`).
-7. Deferred (commit-time) constraint trigger on `principals`: a principal whose type descends from
+7. Deferred (commit-time) constraint triggers on `principals` INSERT and on `profiles` DELETE: a principal whose type descends from
    `service_account` or `system_actor` has exactly one profile, its personal profile, at commit.
    (Users are mod-users' business: a bring-your-own user has a personal profile, a managed user
    has none.)

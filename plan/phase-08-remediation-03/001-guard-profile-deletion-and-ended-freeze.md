@@ -23,3 +23,9 @@ This task fixes findings `xgZR`, `QC3E`, and `8QwY`. The work targets the plan b
 - Finding `xgZR` (type:security) in this plan's plan/findings.yaml.
 - Finding `QC3E` (type:bug) in this plan's plan/findings.yaml.
 - Finding `8QwY` (type:bug) in this plan's plan/findings.yaml.
+
+## Status
+
+- Outcome: succeeded (2026-10-20).
+- Validation: new tests TestMachinePrincipalProfileDeletion and the ended-freeze subtest of TestProfileEndedAt pass; `cd model && make lint` and `make verify` pass; the full integration suite passes against an ephemeral Postgres (CORE_DEV_PG_HOST/PORT).
+- Changed: `model/migrations/0001_baseline.sql` (ended_at/end_reason freeze in profiles_check_invariants; new deferred constraint trigger profiles_machine_holder_personal_profile with SECURITY DEFINER function profiles_check_machine_holder_on_delete; search-path rule comment and invariant comments updated), `api/types/profile_invariants_integration_test.go`, `plan/notes/mod-core-api-surface.md` section 2.5. `model/README.md` lists no per-invariant rows, so it is unchanged.

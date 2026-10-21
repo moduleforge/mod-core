@@ -250,6 +250,20 @@ func TestProfileEndedAt(t *testing.T) {
 		requireMF004(t, "ended_at cleared on an ended profile",
 			f.try(`UPDATE public.profiles SET ended_at = NULL WHERE entity_id = $1`, pe))
 	})
+
+	t.Run("ended_at and end_reason are frozen once ended", func(t *testing.T) {
+		pe := f.partyProfile(f.user(), org, "active")
+		requireOK(t, "end with reason",
+			f.try(`UPDATE public.profiles SET status = 'ended', ended_at = now() - interval '1 hour', end_reason = 'first' WHERE entity_id = $1`, pe))
+		requireMF004(t, "repeat ended update overwriting ended_at",
+			f.try(`UPDATE public.profiles SET status = 'ended', ended_at = now() WHERE entity_id = $1`, pe))
+		requireMF004(t, "repeat ended update overwriting end_reason",
+			f.try(`UPDATE public.profiles SET status = 'ended', end_reason = 'second' WHERE entity_id = $1`, pe))
+		var unchanged bool
+		if err := f.tx.QueryRow(f.ctx, `SELECT ended_at < now() - interval '30 minutes' AND end_reason = 'first' FROM public.profiles WHERE entity_id = $1`, pe).Scan(&unchanged); err != nil || !unchanged {
+			t.Errorf("ended_at/end_reason changed (err %v, unchanged %v)", err, unchanged)
+		}
+	})
 }
 
 // TestProfileOwnerIsOwnershipSubject covers requirement 3: the profile
@@ -389,4 +403,36 @@ func TestMachinePrincipalProfileDeferredCheck(t *testing.T) {
 		requireMF004(t, "immediate check of a profile-less service account",
 			f.try(`SET CONSTRAINTS principals_machine_personal_profile IMMEDIATE`))
 	})
+}
+
+// TestMachinePrincipalProfileDeletion covers invariant 7 on profile DELETE:
+// deleting a machine principal's sole profile fails at commit, while deleting
+// the entity, principal and profile together commits.
+func TestMachinePrincipalProfileDeletion(t *testing.T) {
+	cases := map[string]struct {
+		make    func(f *fx) int64
+		subtype string
+	}{
+		"service account": {func(f *fx) int64 { id, _ := f.serviceAccount(f.org()); return id }, "service_accounts"},
+		"system actor":    {func(f *fx) int64 { id, _ := f.systemActor(); return id }, "system_actors"},
+	}
+	for name, c := range cases {
+		t.Run(name+" sole profile deletion fails at commit", func(t *testing.T) {
+			err := commitErr(t, func(f *fx) {
+				id := c.make(f)
+				f.exec(`DELETE FROM public.profiles WHERE holder_id = $1`, id)
+			})
+			requireMF004(t, name+" without its profile", err)
+		})
+		t.Run(name+" deleted together with its profile commits", func(t *testing.T) {
+			err := commitErr(t, func(f *fx) {
+				id := c.make(f)
+				f.exec(`DELETE FROM public.profiles WHERE holder_id = $1`, id)
+				f.exec(`DELETE FROM public.`+c.subtype+` WHERE entity_id = $1`, id)
+				f.exec(`DELETE FROM public.principals WHERE entity_id = $1`, id)
+				f.exec(`DELETE FROM public.entities WHERE id = $1`, id)
+			})
+			requireOK(t, name+" removed with its profile", err)
+		})
+	}
 }

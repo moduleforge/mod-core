@@ -525,7 +525,8 @@ END $$;
 --     types_create_entity_trigger), because a managed module owner role that
 --     registers a type cannot write entities;
 --   * the deferred commit-time checks (types_check_entity_id_set,
---     entities_check_type_entity_referenced, principals_check_machine_profile),
+--     entities_check_type_entity_referenced, principals_check_machine_profile,
+--     profiles_check_machine_holder_on_delete),
 --     because they fire at commit as the session role, which in managed mode
 --     may lack SELECT on public.types or public.profiles;
 --   * core_ensure_system_actor, so any module's migrations can create a system
@@ -1105,11 +1106,13 @@ CREATE TRIGGER system_actors_type_check
 --   4. a personal profile's status is 'active' or 'suspended';
 --   5. status transitions: invited -> active | ended, active <-> suspended,
 --      active | suspended -> ended; 'ended' is terminal; ended_at is set
---      exactly when status is 'ended';
+--      exactly when status is 'ended', and once ended, ended_at and end_reason
+--      are frozen;
 --   6. the profile entity's owner_id is the ownership subject of the new row
 --      (MF003);
 --   7. a service account or system actor has exactly one profile, its
---      personal one, at commit (deferred trigger on principals).
+--      personal one, at commit (deferred triggers on principals INSERT and on
+--      profiles DELETE).
 -- 2 to 6 are profiles_validate_invariants; uniqueness is the two partial
 -- unique indexes (standard 23505, index names are part of the contract).
 -- ---------------------------------------------------------------------------
@@ -1302,6 +1305,15 @@ BEGIN
       USING ERRCODE = 'MF004';
   END IF;
 
+  -- 5. once a profile is ended, ended_at and end_reason are frozen.
+  IF TG_OP = 'UPDATE' AND OLD.status = 'ended'
+     AND (OLD.ended_at IS DISTINCT FROM NEW.ended_at
+          OR OLD.end_reason IS DISTINCT FROM NEW.end_reason)
+  THEN
+    RAISE EXCEPTION 'profiles: ended_at and end_reason cannot change once a profile is ended (profile %)', NEW.entity_id
+      USING ERRCODE = 'MF004';
+  END IF;
+
   -- 5. ended_at is set exactly when status is 'ended'.
   IF (NEW.status = 'ended') IS DISTINCT FROM (NEW.ended_at IS NOT NULL) THEN
     RAISE EXCEPTION 'profiles: ended_at must be set exactly when status is ended (profile %)', NEW.entity_id
@@ -1385,6 +1397,49 @@ CREATE CONSTRAINT TRIGGER principals_machine_personal_profile
   FOR EACH ROW EXECUTE FUNCTION principals_check_machine_profile();
 
 REVOKE EXECUTE ON FUNCTION principals_check_machine_profile() FROM PUBLIC;
+
+-- Invariant 7, re-applied on profile DELETE: deleting a machine principal's
+-- profile must not leave it without its one personal profile at commit.
+-- Deleting the principal's entity, principal and profile together in one
+-- transaction still commits (the holder is gone by commit time).
+-- +goose StatementBegin
+CREATE FUNCTION profiles_check_machine_holder_on_delete() RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_type_id   BIGINT;
+  v_profiles  BIGINT;
+  v_personal  BIGINT;
+BEGIN
+  SELECT fundamental_type_id INTO v_type_id FROM public.entities WHERE id = OLD.holder_id;
+  IF NOT FOUND OR NOT EXISTS (SELECT 1 FROM public.principals WHERE entity_id = OLD.holder_id) THEN
+    -- The holder is gone again (deleted in the same transaction).
+    RETURN NULL;
+  END IF;
+  IF public.type_is_or_descends_from(v_type_id, 'service_account')
+     OR public.type_is_or_descends_from(v_type_id, 'system_actor')
+  THEN
+    SELECT count(*), count(*) FILTER (WHERE party_id IS NULL)
+      INTO v_profiles, v_personal
+      FROM public.profiles WHERE holder_id = OLD.holder_id;
+    IF v_profiles <> 1 OR v_personal <> 1 THEN
+      RAISE EXCEPTION 'profiles: machine principal % must have exactly one profile, its personal profile, at commit (has % profiles, % personal)', OLD.holder_id, v_profiles, v_personal
+        USING ERRCODE = 'MF004';
+    END IF;
+  END IF;
+  RETURN NULL;
+END;
+$$;
+-- +goose StatementEnd
+
+CREATE CONSTRAINT TRIGGER profiles_machine_holder_personal_profile
+  AFTER DELETE ON profiles
+  DEFERRABLE INITIALLY DEFERRED
+  FOR EACH ROW EXECUTE FUNCTION profiles_check_machine_holder_on_delete();
+
+REVOKE EXECUTE ON FUNCTION profiles_check_machine_holder_on_delete() FROM PUBLIC;
 
 -- ---------------------------------------------------------------------------
 -- Entity created-by
