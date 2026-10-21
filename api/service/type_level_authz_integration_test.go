@@ -80,18 +80,31 @@ func seedTypeLevelFixture() error {
 // over every entity in targets: "targeted-grant" holds direct grants;
 // "group-path" is a member of an actor group that holds a grant on a target
 // group containing every target.
+//
+// Both act through a party profile of a user in a fresh organization, so the
+// owner a create resolves to (the party) is never the profile's own subject:
+// the own arm does not apply and only the grants decide.
 func grantActors(t *testing.T, targets []int64) map[string]int64 {
 	t.Helper()
 	ctx := context.Background()
 
-	ugrant, err := authztest.SeedUserProfile(ctx, pool)
+	party, err := authztest.SeedOrganization(ctx, pool, "Type Level Party")
 	if err != nil {
-		t.Fatalf("seed Ugrant: %v", err)
+		t.Fatalf("seed party: %v", err)
 	}
-	ugroup, err := authztest.SeedUserProfile(ctx, pool)
-	if err != nil {
-		t.Fatalf("seed Ugroup: %v", err)
+	seedPartyActor := func(what string) int64 {
+		user, _, err := authztest.SeedUser(ctx, pool)
+		if err != nil {
+			t.Fatalf("seed %s user: %v", what, err)
+		}
+		profile, err := authztest.SeedPartyProfile(ctx, pool, user, party)
+		if err != nil {
+			t.Fatalf("seed %s party profile: %v", what, err)
+		}
+		return profile
 	}
+	ugrant := seedPartyActor("Ugrant")
+	ugroup := seedPartyActor("Ugroup")
 	actorGroup, err := authztest.SeedEntity(ctx, pool, "authz_actor_group")
 	if err != nil {
 		t.Fatalf("seed actor group: %v", err)
@@ -119,6 +132,11 @@ func grantActors(t *testing.T, targets []int64) map[string]int64 {
 		"group-path":     ugroup,
 	}
 }
+
+// typeLevelCalls counts the type-level checks a TypeAware has answered: the
+// create paths resolve an owner and so go through AuthorizeTypeIn, while a
+// direct authz.AuthorizeType call counts as AuthorizeType.
+func typeLevelCalls(ta *authztest.TypeAware) int64 { return ta.TypeCalls() + ta.TypeInCalls() }
 
 // typeLevelActors returns the targeted-grant arms over the entity whose id
 // equals each type id under test.
@@ -329,10 +347,10 @@ func TestTypeLevelAuthz_TypeAwareWiring_ExactTypeEntityGrantAllowed(t *testing.T
 	svcs := newTypeLevelServices(t, az)
 	for arm, actor := range actors {
 		t.Run(arm, func(t *testing.T) {
-			before := az.TypeCalls()
+			before := typeLevelCalls(az)
 			assertAllowedRow(t, svcs, actor)
-			if got := az.TypeCalls() - before; got != int64(len(typeLevelPaths)) {
-				t.Errorf("AuthorizeType invoked %d time(s); want %d (one per path)", got, len(typeLevelPaths))
+			if got := typeLevelCalls(az) - before; got != int64(len(typeLevelPaths)) {
+				t.Errorf("type-level check invoked %d time(s); want %d (one per path)", got, len(typeLevelPaths))
 			}
 		})
 	}
@@ -351,10 +369,10 @@ func TestTypeLevelAuthz_TypeAwareWiring_OtherTypeEntityGrantDenied(t *testing.T)
 	svcs := newTypeLevelServices(t, az)
 	for arm, actor := range actors {
 		t.Run(arm, func(t *testing.T) {
-			before := az.TypeCalls()
+			before := typeLevelCalls(az)
 			assertDeniedNoRow(t, svcs, actor)
-			if got := az.TypeCalls() - before; got != int64(len(typeLevelPaths)) {
-				t.Errorf("AuthorizeType invoked %d time(s); want %d (one per path)", got, len(typeLevelPaths))
+			if got := typeLevelCalls(az) - before; got != int64(len(typeLevelPaths)) {
+				t.Errorf("type-level check invoked %d time(s); want %d (one per path)", got, len(typeLevelPaths))
 			}
 		})
 	}
@@ -405,7 +423,7 @@ func TestTypeLevelAuthz_WildcardHoldersAllowed(t *testing.T) {
 		},
 		"type-aware": func() (authz.Authorizer, func() int64) {
 			ta := authztest.NewTypeAware(pool)
-			return ta, ta.TypeCalls
+			return ta, func() int64 { return typeLevelCalls(ta) }
 		},
 	}
 	for wname, mk := range wirings {
@@ -420,7 +438,7 @@ func TestTypeLevelAuthz_WildcardHoldersAllowed(t *testing.T) {
 				assertAllowedRow(t, svcs, actor)
 				if typeCalls != nil {
 					if got := typeCalls() - before; got != int64(len(typeLevelPaths)) {
-						t.Errorf("AuthorizeType invoked %d time(s); want %d (one per path)", got, len(typeLevelPaths))
+						t.Errorf("type-level check invoked %d time(s); want %d (one per path)", got, len(typeLevelPaths))
 					}
 				}
 			})

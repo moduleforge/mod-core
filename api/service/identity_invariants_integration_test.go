@@ -413,24 +413,37 @@ func TestIdentityInvariants_ExplicitOwnerRequiresPriorTypeAuthorization(t *testi
 	})
 }
 
+// typeOnlyAuthorizer exposes only Authorize and AuthorizeType of a TypeAware,
+// hiding its owner-scoped capability the way a decorator without it would.
+type typeOnlyAuthorizer struct{ ta *authztest.TypeAware }
+
+func (a typeOnlyAuthorizer) Authorize(ctx context.Context, op string, target *int64) error {
+	return a.ta.Authorize(ctx, op, target)
+}
+
+func (a typeOnlyAuthorizer) AuthorizeType(ctx context.Context, op string, typeID int64) error {
+	return a.ta.AuthorizeType(ctx, op, typeID)
+}
+
 // With an Authorizer that has no owner-scoped capability, AuthorizeTypeIn
 // falls back to the type-level check: a caller without the type grant is
 // denied before any write even when the owner is explicit.
 func TestIdentityInvariants_ExplicitOwnerWithoutTypeGrantDenied(t *testing.T) {
-	az := authztest.NewTypeAware(pool)
+	ta := authztest.NewTypeAware(pool)
+	az := typeOnlyAuthorizer{ta: ta}
 	svcs := idinvServices(t, az, observer.NewObserverGroup())
 	owner := idinvOrg(t)
 	noGrant := idinvUser(t)
 
 	before := idinvRowCounts(t)
 	label := uniqueMarker("idinv-no-type-grant")
-	callsBefore := az.TypeCalls()
+	callsBefore := ta.TypeCalls()
 	_, err := svcs.ServiceAccount.Create(noGrant.ctx(), svcs.Querier(), service.CreateServiceAccountInput{Label: label, OwnerUUID: &owner.Uuid})
 	if !errors.Is(err, service.ErrForbidden) {
 		t.Fatalf("Create without a type grant: err = %v; want ErrForbidden", err)
 	}
-	if az.TypeCalls()-callsBefore != 1 {
-		t.Errorf("AuthorizeType invoked %d time(s); want 1", az.TypeCalls()-callsBefore)
+	if ta.TypeCalls()-callsBefore != 1 {
+		t.Errorf("AuthorizeType invoked %d time(s); want 1", ta.TypeCalls()-callsBefore)
 	}
 	if after := idinvRowCounts(t); after != before {
 		t.Errorf("row counts %v -> %v after a denied create; want unchanged", before, after)

@@ -114,3 +114,12 @@ integration tests; 003 needs the seed helpers and authorizers).
 - After the stand-in DDL, operation seed and grant helpers.
 - After the profile seed helpers.
 - After the `EntitySemantic` and `TypeAware` authorizer changes and caller updates.
+
+## Status
+
+Outcome: succeeded (2026-10-21). All `## Validation` checks passed: build and vet with the integration tag, `make build`, `make test`, `cd api && make lint`, the full integration suite against throwaway Postgres 16 (16 packages ok), and both greps return nothing.
+
+- Stand-in schema, operation seed (`impersonate` id 7; `manage` and `impersonate` non-conferring), `GrantOwned`, profile seed helpers (`SeedUser`, `SeedPartyProfile`, `SeedServiceAccount`, `SeedSystemActor`, `SeedOrganization`) and the four-arm `EntitySemantic` / `TypeAware.AuthorizeTypeIn` are in `api/internal/authztest/authztest.go`.
+- New self-test suite: `api/internal/authztest/authztest_integration_test.go` (own database `core_authztest_dev`).
+- Callers updated: `api/service/type_level_authz_integration_test.go` (grant actors now act through party profiles so the own arm cannot mask the type grants; counts sum `TypeCalls` and `TypeInCalls`) and `api/service/identity_invariants_integration_test.go` (a wrapper hides the owner-scoped capability to keep the fallback test meaningful).
+- `api/authz/setup` tests use their own local schema and needed no change; `api/httpapi` suites passed unchanged.
