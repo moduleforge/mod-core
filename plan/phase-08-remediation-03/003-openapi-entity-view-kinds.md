@@ -18,3 +18,9 @@ This task fixes finding `G6pN`. The work targets the plan branch `plan/identity-
 ## References
 
 - Finding `G6pN` (type:bug) in this plan's plan/findings.yaml.
+
+## Status
+
+- Outcome: succeeded (2026-10-21).
+- Validation: fragment fields cross-checked against `api/httpapi/response.go` (`entityViewResponse`); `make lint` and `go test ./...` in `api` pass.
+- Changed: `api/openapi.fragment.yaml` (Entity.kind enum now includes `system_actor` and `profile` and documents minimal views for other kinds; ServiceAccount gains `app_uuid`, `disabled_at`; Profile gains flat per-kind properties).
