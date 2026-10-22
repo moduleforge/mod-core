@@ -244,6 +244,7 @@ phases:
     - number: 5
       slug: identity-final-coordination
       title: Identity Final Coordination
+      diff_base: 55987627a462557e42a15fa629cef08f1a3c7516
       tasks:
         - number: 1
           slug: mod-core-drift-scan
