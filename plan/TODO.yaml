@@ -256,7 +256,7 @@ phases:
             branch: plan/identity-model-impl-05-001
             commit:
                 - abd1e37
-            merge: null
+            merge: 256d123bcb3a5d83f96b767dbb411ee166fbd806
         - number: 2
           slug: cross-project-coordinating-scan
           title: Cross-Project Coordinating Scan and ADR Status
