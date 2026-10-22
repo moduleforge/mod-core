@@ -264,7 +264,7 @@ phases:
           done: false
           tier: sonnet-med
           git:
-            branch: null
+            branch: plan/identity-model-impl-05-002
             commit: []
             merge: null
         - number: 3
