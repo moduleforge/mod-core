@@ -226,7 +226,8 @@ phases:
           digest: 'Architecture docs updated: entity-ownership, type-entities, type-level-authorization, display-name-http, ADR D5 wording. observer-registration unchanged. Validation greps and link checks passed; ADR data-model sketch divergences deferred to final coordination phase.'
           git:
             branch: plan/identity-model-impl-04-001
-            commit: []
+            commit:
+                - 67305b8
             merge: null
         - number: 2
           slug: review-repository-docs
