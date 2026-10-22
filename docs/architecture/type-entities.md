@@ -168,7 +168,7 @@ unsupported, and the guard makes it fail early with a clear message.
 
 | Invariant | Enforced by | Why |
 |---|---|---|
-| `entity_id` is set once, never changed. | `types_reject_mutation` allows an `entity_id` change only from NULL to non-NULL, and the new value must reference an entity of the sentinel type. Every other change is rejected. | A grant on a type entity must stay a grant on that type. The rule does not depend on trigger depth, because the `0008` seeding runs at top level. |
+| `entity_id` is set once, never changed. | `types_reject_mutation` allows an `entity_id` change only from NULL to non-NULL, and the new value must reference an entity of the sentinel type. Every other change is rejected. | A grant on a type entity must stay a grant on that type. The rule does not depend on trigger depth, because the baseline seeding in `0001_baseline.sql` runs at top level. |
 | Every `types` row has a non-NULL `entity_id` at commit. | Deferred constraint trigger `types_entity_id_required`. | A type without an entity cannot be granted on. |
 | Every entity of the sentinel type is referenced by exactly one `types.entity_id` at commit. | Deferred constraint trigger `entities_type_entity_referenced`, with the `UNIQUE` column. | A stray sentinel-typed entity would look like a type but represent none. It can never become referenced, because committed types hold an immutable `entity_id`. Direct creation of one is therefore rejected at commit. |
 | A type entity is never archived. | `entities_type_entity_no_archive` rejects setting `archived_at`. | Types are append-only, and deprecation is their only lifecycle. |
