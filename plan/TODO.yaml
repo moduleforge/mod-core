@@ -238,7 +238,8 @@ phases:
           digest: 'Repository docs reviewed: AGENTS.md (owner-domain, SQLSTATE allocation, authz/setup and gui rows), README.md entity list, next-steps.md OrganizationForm rename, api/openapi.fragment.yaml sudo wording removed. model/README.md and gui/README.md unchanged.'
           git:
             branch: plan/identity-model-impl-04-002
-            commit: []
+            commit:
+                - "9572791"
             merge: null
     - number: 5
       slug: identity-final-coordination
