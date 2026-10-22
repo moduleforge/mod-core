@@ -447,14 +447,15 @@ Computing liveness per request replaces three families of cascade-revocation tri
   ACR, AuthTime}. The effective actor is the Profile; the sudo-first rule is deleted.
 - **Prelude:** the operation-level assurance gate (`op.min_acr`, `max_auth_age`), applied only to a
   context that carries a session or a credential (trusted system-actor contexts and the anonymous
-  context skip it), then `own_subject` (the holder if the actor is a user's personal profile, else
-  none). Liveness and profile availability, including the party `min_acr`, were already evaluated
-  once per request by the authentication middleware.
+  context skip it). The own subject, `profile_own_subject(actor)` (the holder if the actor is a
+  user's personal profile, else none), is not a prelude input: the generated `accessible_*`
+  functions compute it themselves. Liveness and profile availability, including the party `min_acr`,
+  were already evaluated once per request by the authentication middleware.
 - **Arms, in order:**
   1. wildcard (operator actors only);
   2. entity grant and type-entity grant (unchanged; see [Type-Level Authorization](./type-level-authorization.md));
   3. **owned-scope grant:** `g.scope='owned' AND g.target_id = target.owner_id AND (g.target_type_id IS NULL OR the target's type matches)`;
-  4. **own arm:** `owner_id = own_subject AND op.ownership_confers`.
+  4. **own arm:** `owner_id = profile_own_subject(actor) AND op.ownership_confers`.
 - **Per-operation own arm.** `authz_operations.ownership_confers` declares, per operation, whether
   ownership confers it. The own arm confers read, sread, list, update, supdate, delete, create,
   grant, revoke, connect and a new `credentials` operation (manage a principal's credentials). It
@@ -469,8 +470,9 @@ Computing liveness per request replaces three families of cascade-revocation tri
   a choice out into one exact-type grant per current subtype, but that is only a shortcut: it
   creates ordinary unflagged grants and does not cover later subtypes.
 - **`AuthorizeTypeIn(op, type, owner)`** handles creation and listing within an owner. Generated
-  `accessible_*_ids_for_actor` functions gain the owned arm and the `own_subject` parameter, with
-  parity tests. Indexes: `entities(owner_id, fundamental_type_id)` and
+  `accessible_*_ids_for_actor` functions gain the owned arm and compute the own subject inside as
+  `profile_own_subject(p_actor_entity_id)`; the function signature and parameter name do not change
+  (there is no `own_subject` parameter), with parity tests. Indexes: `entities(owner_id, fundamental_type_id)` and
   `grants(actor_id, operation_id) WHERE scope='owned'`. ActorChain recursion is unchanged and is
   seeded with one profile.
 - **Wildcard and type-entity grants** may be held only by operator actors: profiles whose party is
