@@ -250,11 +250,12 @@ phases:
           slug: mod-core-drift-scan
           title: Mod-Core Documentation Drift Scan
           path: phase-05-identity-final-coordination/001-mod-core-drift-scan.md
-          done: false
+          done: true
           tier: sonnet-low
           git:
-            branch: null
-            commit: []
+            branch: plan/identity-model-impl-05-001
+            commit:
+                - abd1e37
             merge: null
         - number: 2
           slug: cross-project-coordinating-scan

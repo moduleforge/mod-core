@@ -1,5 +1,23 @@
 version: 2
-items: []
+items:
+    - title: 'apps.go cites mod-users apps_user_accounts: a'
+      id: 5N3e
+      date: "2026-10-22"
+      tags:
+        - type:ambiguity
+        - plan/phase:identity-final-coordination
+        - priority:unspecified
+        - effort:unspecified
+      text: 'apps.go cites mod-users apps_user_accounts: api/httpapi/apps.go:50 names apps_user_accounts, a mod-users table; confirm it still exists under that name or reword (type:documentation, target mod-core)'
+    - title: 'display_test uses retired user_account slug:'
+      id: 9lLX
+      date: "2026-10-22"
+      tags:
+        - type:ambiguity
+        - plan/phase:identity-final-coordination
+        - priority:unspecified
+        - effort:unspecified
+      text: 'display_test uses retired user_account slug: api/service/display_test.go:53 uses user_account as an unregistered-type fixture slug; optional cleanup needing a test code change (type:documentation)'
 closed:
     - id: 3RbA
       title: docs/architecture/identity-model-er.mmd and .
