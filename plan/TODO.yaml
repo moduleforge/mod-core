@@ -221,11 +221,13 @@ phases:
           slug: update-architecture-docs
           title: Update Architecture Docs
           path: phase-04-doc-updates/001-update-architecture-docs.md
-          done: false
+          done: true
           tier: sonnet-high
+          digest: 'Architecture docs updated: entity-ownership, type-entities, type-level-authorization, display-name-http, ADR D5 wording. observer-registration unchanged. Validation greps and link checks passed; ADR data-model sketch divergences deferred to final coordination phase.'
           git:
-            branch: null
-            commit: []
+            branch: plan/identity-model-impl-04-001
+            commit:
+                - 67305b8
             merge: null
         - number: 2
           slug: review-repository-docs
