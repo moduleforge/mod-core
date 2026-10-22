@@ -240,7 +240,7 @@ phases:
             branch: plan/identity-model-impl-04-002
             commit:
                 - "9572791"
-            merge: null
+            merge: d6f49758b55aee745e60c88fdce17b8c219ec4e3
     - number: 5
       slug: identity-final-coordination
       title: Identity Final Coordination
