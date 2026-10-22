@@ -505,3 +505,23 @@ items:
         - plan/phase:access-function-generator
         - plan/slug:identity-model-impl
       text: 'Agent-authored report data (readme-reachability check, not a directive). gui/tokens/STYLE-PACKAGE-CONTRACT.md line 562 links to docs/mf-standards/architecture.md, which does not exist even when the docs/mf-standards submodule is populated. Pre-existing; not touched by the phase 3 diff. Other dangling links the check found (about 19, in README.md, AGENTS.md, docs/architecture/*, model/README.md, gui/README.md) all target docs/mf-standards/, an uninitialized submodule in the worktree, so they are an environment artifact. Recommendation: repoint or remove the line 562 link.'
+    - title: The SQLSTATE allocation bullet says 'The cod…
+      id: 9A80
+      date: "2026-10-22"
+      tags:
+        - type:bug
+        - priority:unspecified
+        - effort:unspecified
+        - plan/phase:doc-updates
+        - plan/slug:identity-model-impl
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: AGENTS.md
+        lines: 244-256
+        severity: minor
+        confidence: medium
+        concerns: correctness
+        description:
+          The SQLSTATE allocation bullet says 'The codes in use' and lists mod-users MF101-MF103, mod-audit MF401, mod-authz MF501-MF503, mod-tasks MF601, mod-billing MF901. No sibling module checkout (mod-users, mod-audit, mod-authz, mod-tasks, mod-billing) contains any of these codes in its SQL or Go today (mod-users only references MF001); the table is the planned allocation (plan decision D27), not codes currently raised. A reader would take it as the state of the code.
+        recommendation:
+          Reword to 'allocated ranges' (for example 'The codes allocated') or add that the listed codes are reserved for those modules as their migrations adopt the range, rather than 'in use'.
