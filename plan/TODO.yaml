@@ -254,7 +254,8 @@ phases:
           tier: sonnet-low
           git:
             branch: plan/identity-model-impl-05-001
-            commit: []
+            commit:
+                - abd1e37
             merge: null
         - number: 2
           slug: cross-project-coordinating-scan
