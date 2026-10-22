@@ -128,3 +128,11 @@ architectural_impact: true
 - After rewriting `docs/architecture/entity-ownership.md`.
 - After updating `type-entities.md` and `type-level-authorization.md`.
 - After the ADR D5 alignment and `display-name-http.md`.
+
+## Status
+
+- Outcome: succeeded (2026-10-22).
+- Validation: all seven checks passed. The retired-name grep returns only the sentence in `docs/architecture/entity-ownership.md` stating that `MF002` is retired; the removed-accessor grep returns nothing; the `own_subject` grep shows only the `profile_own_subject` computation and the "there is no `own_subject` parameter" statement; no `plan/` link in `docs/architecture/`; every relative link resolves except pre-existing links into the unchecked-out `docs/mf-standards` submodule.
+- Changed: `docs/architecture/entity-ownership.md` (rewritten), `docs/architecture/type-entities.md`, `docs/architecture/type-level-authorization.md`, `docs/architecture/display-name-http.md`, `docs/architecture/identity-model.md` (decision D5 wording only).
+- Reviewed, unchanged: `docs/architecture/observer-registration.md` (no use of the removed actor or sudo accessors).
+- Code read as the source of truth: trigger `entities_owner_within_domain`, `core_ensure_system_actor` with EXECUTE revoked from PUBLIC (decision D12 as amended), the owned-scope arm's `e.id <> e.owner_id` exclusion, `apiresp.ActionRequired`, and `opctx.AuthContext`.
