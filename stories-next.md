@@ -7,7 +7,7 @@ The initial Ladle setup (`gui/.ladle/`, `make preview`) covers the minimum: ever
 - Any component added to `gui/src/` after the initial scaffold needs a matching `*.stories.tsx` next to it. Keep stories co-located with their component.
 - Variants we punted on:
   - `ProfileEditor` — loading state (`onSave` pending for > 250ms), server-error state with a retryable failure from `onSave`.
-  - `NaturalPersonForm` / `CorporationForm` / `ServiceAccountForm` — an `isSubmitting={true}` snapshot to verify the disabled-button styling independently of timing.
+  - `NaturalPersonForm` / `OrganizationForm` / `ServiceAccountForm` — an `isSubmitting={true}` snapshot to verify the disabled-button styling independently of timing.
   - Dark-mode variants — see "Dark mode toggle" below.
 
 ## Storybook migration path

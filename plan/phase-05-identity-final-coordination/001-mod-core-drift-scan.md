@@ -112,3 +112,9 @@ find to the manager, so task 002 handles it. Tasks 001 and 002 may run in parall
 - After rewriting `docs/` (excluding the ADR) and the READMEs.
 - After `AGENTS.md` and `next-steps.md`.
 - After the code comments and the OpenAPI descriptions.
+
+## Status
+
+- Outcome: succeeded (2026-10-22).
+- Validation: term search re-run, all remaining matches legitimate or reported; `make build`, `make test`, `cd api && make lint`, `cd model && make verify` pass; `docs/mf-standards` unchanged.
+- Fixed: `stories-next.md` (CorporationForm to OrganizationForm), `docs/architecture/entity-ownership.md` (profiles trigger is BEFORE INSERT OR UPDATE), `docs/architecture/type-entities.md` (stale 0008 reference), `AGENTS.md` (SQLSTATE codes allocated not in use; module numbering ranges), `next-steps.md` (dangling plan report reference removed).
