@@ -113,3 +113,7 @@ Suggested role: `plugins/flow/roles/tech-writer.md`.
 - After `AGENTS.md`.
 - After `README.md`, `model/README.md` and `gui/README.md`.
 - After `next-steps.md` and `api/openapi.fragment.yaml`.
+
+## Status
+
+Succeeded, 2026-10-22. Edited `AGENTS.md` (owner-domain bullet, new SQLSTATE allocation convention, `authz/setup/` row, gui entity-forms and token-storage section, baseline row functions), `README.md` (entity list), `next-steps.md` (`CorporationForm` to `OrganizationForm`), `api/openapi.fragment.yaml` (sudo wording removed from descriptions). `model/README.md` and `gui/README.md` needed no change. Validation: forbidden-term grep clean except allowed `legal_form` and retired-MF002 sentences; `docs/mf-standards` untouched; `api` `make lint` passes.

@@ -27,7 +27,7 @@ info:
     ## Error precedence
 
     Every route returns the first rejection that applies, in this order:
-    `401` (no valid credential; sudo-only identities count as authenticated),
+    `401` (no valid credential; the anonymous actor is not authenticated),
     `400` (stateless request shape), `403` (authorization, including masked
     entity resolution), `404` (post-authorization lookup). Only after
     authorization can `409` and `422` occur.
@@ -36,8 +36,7 @@ info:
 
     - An anonymous request with a malformed body or path UUID gets `401`, not
       `400`. An anonymous request to an unknown path under the core `/v1`
-      catch-all gets `401`, not `404`. A sudo-only identity now reaches the
-      authorization step on routes that previously answered it `401`.
+      catch-all gets `401`, not `404`.
     - A missing target is indistinguishable from an unauthorized one: a
       nonexistent id answers `403` for every caller, administrators included.
       This applies to `GET`/`PUT`/`DELETE /apps/{uuid}`, to
