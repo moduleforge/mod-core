@@ -225,7 +225,7 @@ phases:
           tier: sonnet-high
           digest: 'Architecture docs updated: entity-ownership, type-entities, type-level-authorization, display-name-http, ADR D5 wording. observer-registration unchanged. Validation greps and link checks passed; ADR data-model sketch divergences deferred to final coordination phase.'
           git:
-            branch: null
+            branch: plan/identity-model-impl-04-001
             commit: []
             merge: null
         - number: 2
