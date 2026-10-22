@@ -228,7 +228,7 @@ phases:
             branch: plan/identity-model-impl-04-001
             commit:
                 - 67305b8
-            merge: null
+            merge: 112ef044909b98cf894447d33ebcb40b550a8021
         - number: 2
           slug: review-repository-docs
           title: Review Repository Docs
