@@ -233,7 +233,7 @@ phases:
           slug: review-repository-docs
           title: Review Repository Docs
           path: phase-04-doc-updates/002-review-repository-docs.md
-          done: false
+          done: true
           tier: sonnet-low
           digest: 'Repository docs reviewed: AGENTS.md (owner-domain, SQLSTATE allocation, authz/setup and gui rows), README.md entity list, next-steps.md OrganizationForm rename, api/openapi.fragment.yaml sudo wording removed. model/README.md and gui/README.md unchanged.'
           git:
