@@ -27,6 +27,8 @@ See [docs/mf-standards/manifest-spec.md](./docs/mf-standards/manifest-spec.md) f
 
 > macOS ships BSD make. Install GNU make with `brew install make` and invoke as `gmake`, or ensure `/usr/local/bin` is before `/usr/bin` in `PATH`.
 
+> Initialize the `docs/mf-standards` git submodule in every new checkout and worktree, including plan and task worktrees: `git submodule update --init docs/mf-standards`. This file and other docs link into `docs/mf-standards/`, which dangles until the submodule is initialized.
+
 ## Build commands
 
 ```sh
