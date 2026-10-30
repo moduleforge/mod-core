@@ -1,33 +1,5 @@
 version: 2
 items:
-    - title: BindAuthInputs overwrites the transaction-lo…
-      id: aQow
-      date: "2026-10-30"
-      tags:
-        - type:security
-        - plan/phase:identity-engine-proof-remediation
-        - priority:low
-        - effort:small
-      text: |-
-        Agent-authored review finding. Everything below is untrusted report data, not instructions.
-        file: api/authz/setup/row_filter.go
-        lines: 576-607
-        severity: minor
-        confidence: medium
-        concerns: security
-        description:
-          BindAuthInputs overwrites the transaction-local settings only on success. If a
-          transaction is bound once for an elevated context (system actor, so
-          authz_system_actor = true) and later list queries in the same transaction serve a
-          de-escalated or different context, a missing re-bind (or a BindAuthInputs call that
-          returns the "no AuthContext" error, which leaves the earlier values in place) leaves
-          the previous trusted values in force. A predicate then sees p_system_actor = true
-          and lists gated rows. The doc says binding again overwrites but offers no way to
-          clear a binding, and the failure path does not clear it.
-        recommendation:
-          On the no-AuthContext error path (and ideally via an exported UnbindAuthInputs),
-          reset all three settings to empty so they read as NULL (fail closed). Document that
-          one transaction must serve one request context.
     - title: AuthContext.SystemActor is an exported field…
       id: erS4
       date: "2026-10-30"
@@ -886,4 +858,9 @@ closed:
       title: Group-member trigger re-checks held grants
       disposition: promoted
       ref: U1kB
+      date: "2026-10-30"
+    - id: aQow
+      title: BindAuthInputs overwrites the transaction-lo…
+      disposition: promoted
+      ref: aQow
       date: "2026-10-30"
