@@ -537,7 +537,7 @@ phases:
           tier: sonnet-high
           digest: 'Hardened core_is_operator_profile in the baseline to exclude ended and suspended profiles, disabled holders and the anonymous system actor, with one integration case per exclusion verified to fail before and pass after. Docs updated. Two mod-authz findings filed: stale comments, and a fail-closed behaviour change in the group-member trigger.'
           git:
-            branch: null
+            branch: plan/identity-model-impl-11-002
             commit: []
             merge: null
         - number: 3
