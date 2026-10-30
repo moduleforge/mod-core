@@ -117,6 +117,15 @@ items:
         - priority:unspecified
         - effort:unspecified
       text: 'Findings filed against app-mfmanager: MnLo (type:security, needs-sibling: app-mfmanager): accessfuncs.go canonical lists lack authz_operations and profile_own_subject; pre-existing failure of TestGeneratedAccessFuncs_NameOnlyKnownRelations. DfcS (type:enhancement, needs-sibling: app-mfmanager): managed mode hard-codes NewGrantTableGenerator and cannot apply a row filter.'
+    - title: 'Ddx9 (mod-users store): mod-core part resolve'
+      id: 8hQB
+      date: "2026-10-30"
+      tags:
+        - type:ambiguity
+        - plan/phase:identity-engine-proof-remediation
+        - priority:unspecified
+        - effort:unspecified
+      text: 'Ddx9 (mod-users store): mod-core part resolved; decide whether it stays open for mod-users adoption (access_row_permitted predicate migration, ApplyFuncs wiring, BindAuthInputs in list transactions, paritytest extension).'
 closed:
     - id: 3RbA
       title: docs/architecture/identity-model-er.mmd and .
