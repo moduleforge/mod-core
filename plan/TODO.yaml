@@ -562,7 +562,8 @@ phases:
           digest: 'Reworded the profile-owner invariant row in docs/architecture/entity-ownership.md to name the INSERT branch of profiles_check_invariants and the post-insert immutability guarantee. AGENTS.md needed no edit: the bullet already reads as allocation (commit abd1e37).'
           git:
             branch: plan/identity-model-impl-11-004
-            commit: []
+            commit:
+                - b3152b0
             merge: null
         - number: 5
           slug: list-side-row-filter-hook
