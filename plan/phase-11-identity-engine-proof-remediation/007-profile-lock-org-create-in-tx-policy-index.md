@@ -139,3 +139,7 @@ edits `0001_baseline.sql` after task 002.
 - mod-users (read-only): `api/internal/service/profile_service.go` (`lockProfile`),
   `api/internal/service/bootstrap_service.go` (`createOrganization`),
   `api/internal/service/party_policy.go` (`dropPolicyConfirmations`).
+
+## Status
+
+Succeeded, 2026-10-30. The profile row lock query is generated into a separate `model/dblock/` package (from `model/lockqueries/profiles.sql`, configured in `model/sqlc.yaml`) because adding it to `coredb.Querier` would break mod-authz's full fake (`api/service/mock_test.go`). `OrganizationService.CreateInTx` (and `OrganizationServicer.CreateInTx`) added in `api/service/organization.go`, sharing one in-tx helper with `Create`. Index `profile_policy_confirmations_party_id_idx` added to `model/migrations/0001_baseline.sql`. Validation: model gen/verify/lint, root build/test, api lint, full integration suite, and mod-users/mod-authz builds against this change all pass; mod-repos fails identically on an unchanged checkout. Finding filed for `confirmed_by_profile_id` index.

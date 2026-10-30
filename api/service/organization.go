@@ -72,6 +72,9 @@ type UpdateOrganizationInput struct {
 // OrganizationServicer defines organization operations available to httpapi handlers.
 type OrganizationServicer interface {
 	Create(ctx context.Context, q coredb.Querier, in CreateOrganizationInput) (coredb.Organization, uuid.UUID, error)
+	// CreateInTx is the trusted, non-authorizing variant for callers composing
+	// organization creation into their own transaction.
+	CreateInTx(ctx context.Context, tx pgx.Tx, in CreateOrganizationInput, opts ...CreateOption) (coredb.Organization, uuid.UUID, int64, error)
 	GetByEntityUUID(ctx context.Context, q coredb.Querier, entityUUID uuid.UUID) (EntityView, error)
 	UpdateByEntityUUID(ctx context.Context, q coredb.Querier, entityUUID uuid.UUID, in UpdateOrganizationInput) error
 }
@@ -120,9 +123,76 @@ func (s *OrganizationService) Create(
 		return coredb.Organization{}, uuid.UUID{}, err
 	}
 
+	// 2. Validate, then mutate inside a transaction; observers participate in
+	// the same tx. The owner is CreateEntity's default (the acting profile's
+	// ownership subject), the same subject just authorized.
+	in, err = normalizeOrganizationInput(in)
+	if err != nil {
+		return coredb.Organization{}, uuid.UUID{}, err
+	}
+
+	var (
+		org        coredb.Organization
+		entityUUID uuid.UUID
+		entityID   int64
+	)
+
+	err = txhelper.Run(ctx, s.db, func(ctx context.Context, tx pgx.Tx) error {
+		var err error
+		org, entityUUID, entityID, err = s.createOrganizationInTx(ctx, tx, typeID, in)
+		return err
+	})
+	if err != nil {
+		return coredb.Organization{}, uuid.UUID{}, err
+	}
+
+	// 3. Post-commit observers.
+	s.observeOrganizationCreatedAfterCommit(ctx, org, entityUUID, entityID, in)
+
+	return org, entityUUID, nil
+}
+
+// CreateInTx inserts entity → legal_entity → organization rows using the
+// caller-supplied transaction. It does NOT call the Authorizer: it is for
+// trusted, already-authorized callers composing organization creation into a
+// larger transaction (for example a bootstrap flow). Callers on behalf of a
+// request must authorize first.
+//
+// The owner comes from opts (WithOwner, WithoutOwner, WithCreatedBy); with no
+// owner option the default is CreateEntity's (the acting profile's ownership
+// subject, which requires an acting profile in ctx). Input normalization and
+// validation are identical to Create: legal_name (trimmed) is required,
+// legal_form is validated, blank jurisdiction and registration_number are
+// stored as NULL, and a non-blank tax_id is trimmed and encrypted.
+//
+// The in-tx observer (Observe) is called before the function returns so the
+// audit row participates in the caller's transaction; an observer error is
+// returned and the caller's rollback discards the rows. The caller is
+// responsible for calling ObserveAfterCommit (action "create", resource
+// "organization", the returned entity id) after the transaction commits.
+//
+// It returns the organization row, the entity's public UUID and the entity's
+// internal id.
+func (s *OrganizationService) CreateInTx(
+	ctx context.Context,
+	tx pgx.Tx,
+	in CreateOrganizationInput,
+	opts ...CreateOption,
+) (coredb.Organization, uuid.UUID, int64, error) {
+	in, err := normalizeOrganizationInput(in)
+	if err != nil {
+		return coredb.Organization{}, uuid.UUID{}, 0, err
+	}
+	typeID := s.typeResolver.IDForSlugMust("organization")
+	return s.createOrganizationInTx(ctx, tx, typeID, in, opts...)
+}
+
+// normalizeOrganizationInput trims and validates the creation input shared by
+// Create and CreateInTx.
+func normalizeOrganizationInput(in CreateOrganizationInput) (CreateOrganizationInput, error) {
 	in.LegalName = strings.TrimSpace(in.LegalName)
 	if in.LegalName == "" {
-		return coredb.Organization{}, uuid.UUID{}, apiresp.InvalidInput(apiresp.FieldError{
+		return in, apiresp.InvalidInput(apiresp.FieldError{
 			Field:   "legal_name",
 			Code:    "organizations.legal_name_required",
 			Message: "legal_name is required",
@@ -131,70 +201,79 @@ func (s *OrganizationService) Create(
 
 	in.LegalForm = strings.TrimSpace(in.LegalForm)
 	if !ValidOrganizationLegalForm(in.LegalForm) {
-		return coredb.Organization{}, uuid.UUID{}, OrganizationLegalFormInvalid()
+		return in, OrganizationLegalFormInvalid()
+	}
+	return in, nil
+}
+
+// createOrganizationInTx is the shared in-transaction body of Create and
+// CreateInTx: entity → legal_entity → organization rows (tax_id encrypted)
+// plus the in-tx create observation. in must already be normalized.
+func (s *OrganizationService) createOrganizationInTx(
+	ctx context.Context,
+	tx pgx.Tx,
+	typeID int64,
+	in CreateOrganizationInput,
+	opts ...CreateOption,
+) (coredb.Organization, uuid.UUID, int64, error) {
+	q := s.querier(tx)
+
+	ent, err := CreateEntity(ctx, q, typeID, opts...)
+	if err != nil {
+		return coredb.Organization{}, uuid.UUID{}, 0, fmt.Errorf("organization.Create entity: %w", err)
 	}
 
-	// 2. Mutate inside a transaction; observers participate in the same tx.
-	var (
-		org        coredb.Organization
-		entityUUID uuid.UUID
-		entityID   int64
-	)
+	if _, err = q.CreateLegalEntity(ctx, ent.ID); err != nil {
+		return coredb.Organization{}, uuid.UUID{}, 0, fmt.Errorf("organization.Create legal_entity: %w", err)
+	}
 
-	err = txhelper.Run(ctx, s.db, func(ctx context.Context, tx pgx.Tx) error {
-		q := s.querier(tx)
-
-		ent, err := CreateEntity(ctx, q, typeID)
+	var taxIDBlob []byte
+	taxIDAudit := "unchanged"
+	if strings.TrimSpace(in.TaxID) != "" {
+		blob, err := s.cipher.Encrypt(ctx, strings.TrimSpace(in.TaxID))
 		if err != nil {
-			return fmt.Errorf("organization.Create entity: %w", err)
+			return coredb.Organization{}, uuid.UUID{}, 0, fmt.Errorf("encrypt tax_id: %w", err)
 		}
+		taxIDBlob = blob
+		taxIDAudit = "set"
+	}
 
-		_, err = q.CreateLegalEntity(ctx, ent.ID)
-		if err != nil {
-			return fmt.Errorf("organization.Create legal_entity: %w", err)
-		}
-
-		var taxIDBlob []byte
-		taxIDAudit := "unchanged"
-		if strings.TrimSpace(in.TaxID) != "" {
-			blob, err := s.cipher.Encrypt(ctx, strings.TrimSpace(in.TaxID))
-			if err != nil {
-				return fmt.Errorf("encrypt tax_id: %w", err)
-			}
-			taxIDBlob = blob
-			taxIDAudit = "set"
-		}
-
-		org, err = q.CreateOrganization(ctx, coredb.CreateOrganizationParams{
-			EntityID:           ent.ID,
-			LegalName:          in.LegalName,
-			LegalForm:          in.LegalForm,
-			Jurisdiction:       textOrNull(in.Jurisdiction),
-			RegistrationNumber: textOrNull(in.RegistrationNumber),
-			TaxID:              taxIDBlob,
-		})
-		if err != nil {
-			return fmt.Errorf("organization.Create organization: %w", err)
-		}
-
-		entityUUID = ent.Uuid
-		entityID = ent.ID
-
-		after := map[string]any{
-			"uuid":                ent.Uuid.String(),
-			"legal_name":          in.LegalName,
-			"legal_form":          in.LegalForm,
-			"jurisdiction":        org.Jurisdiction.String,
-			"registration_number": org.RegistrationNumber.String,
-			"tax_id":              taxIDAudit,
-		}
-		return s.obs.Observe(ctx, tx, "create", "organization", &entityID, nil, after)
+	org, err := q.CreateOrganization(ctx, coredb.CreateOrganizationParams{
+		EntityID:           ent.ID,
+		LegalName:          in.LegalName,
+		LegalForm:          in.LegalForm,
+		Jurisdiction:       textOrNull(in.Jurisdiction),
+		RegistrationNumber: textOrNull(in.RegistrationNumber),
+		TaxID:              taxIDBlob,
 	})
 	if err != nil {
-		return coredb.Organization{}, uuid.UUID{}, err
+		return coredb.Organization{}, uuid.UUID{}, 0, fmt.Errorf("organization.Create organization: %w", err)
 	}
 
-	// 3. Post-commit observers.
+	entityID := ent.ID
+	after := map[string]any{
+		"uuid":                ent.Uuid.String(),
+		"legal_name":          in.LegalName,
+		"legal_form":          in.LegalForm,
+		"jurisdiction":        org.Jurisdiction.String,
+		"registration_number": org.RegistrationNumber.String,
+		"tax_id":              taxIDAudit,
+	}
+	if err := s.obs.Observe(ctx, tx, "create", "organization", &entityID, nil, after); err != nil {
+		return coredb.Organization{}, uuid.UUID{}, 0, err
+	}
+	return org, ent.Uuid, entityID, nil
+}
+
+// observeOrganizationCreatedAfterCommit dispatches the post-commit create
+// observation for Create.
+func (s *OrganizationService) observeOrganizationCreatedAfterCommit(
+	ctx context.Context,
+	org coredb.Organization,
+	entityUUID uuid.UUID,
+	entityID int64,
+	in CreateOrganizationInput,
+) {
 	after := map[string]any{
 		"uuid":         entityUUID.String(),
 		"legal_name":   in.LegalName,
@@ -202,8 +281,6 @@ func (s *OrganizationService) Create(
 		"jurisdiction": org.Jurisdiction.String,
 	}
 	s.obs.ObserveAfterCommit(ctx, "create", "organization", &entityID, after)
-
-	return org, entityUUID, nil
 }
 
 // GetByEntityUUID resolves the entity by UUID and returns its full EntityView.
