@@ -95,19 +95,36 @@ import (
 //
 // Trust and assurance. A conforming implementation trusts the installed
 // AuthContext: liveness and profile availability are checked once per request
-// by the host's authentication middleware, not by Authorize. Authorize itself
-// applies only the operation-level assurance gate (the operation's minimum
-// authentication-context class and maximum authentication age), and only for
-// contexts that carry a session or credential. A context with a non-zero
-// ImpersonatorPrincipalID always carries a session and is never exempt from
-// the operation-level assurance gate; only trusted system-actor contexts and
-// the anonymous context skip it. The host's authentication middleware derives
-// impersonation from the session row, which also supplies SessionID, so this
-// invariant holds by construction and neither opctx.WithAuthContext nor
-// Authorize validates it. An assurance refusal is
-// returned as the shared action-required error built with apiresp.ActionRequired
-// (for example fmt.Errorf("...: %w", ErrStepUpRequired)), so apiresp.WriteError
-// renders it as an action wherever it surfaces rather than as a plain 403.
+// by the host's authentication middleware, not by Authorize. The
+// operation-level assurance gate (the operation's minimum
+// authentication-context class and maximum authentication age) applies to
+// contexts that carry a session or credential. The only exemptions are a
+// context carrying the explicit system-actor marker (opctx.IsSystemActor) and
+// the anonymous context; a context with neither a session nor a credential
+// that does not carry the marker is not exempt, and an implementation fails
+// closed for it. A context with a non-zero ImpersonatorPrincipalID always
+// carries a session, is never a system actor and is never exempt from the
+// gate. The host's authentication middleware derives impersonation from the
+// session row, which also supplies SessionID, so this invariant holds by
+// construction and neither opctx.WithAuthContext nor Authorize validates it.
+//
+// Implementation-level gates. Beyond the operation-level gate, a conforming
+// implementation may apply further gates in a prelude that runs before the
+// arms above, for example refusing (apiresp.ErrForbidden) an actor outside the
+// target's owning party whose session or credential does not meet that
+// party's authentication policy, even when a wildcard, grant or ownership arm
+// would otherwise allow the operation. Such a refusal is not a contract
+// violation. The same exemptions apply: system-actor and anonymous contexts
+// skip it. An implementation that adds such a gate must apply the same
+// predicate on the list side, through the row-filter hook of the generated
+// access functions (setup.NewRowFilterGenerator, with the request's
+// authentication inputs bound by setup.BindAuthInputs), or list and
+// single-row checks disagree.
+//
+// An assurance refusal is returned as the shared action-required error built
+// with apiresp.ActionRequired (for example
+// fmt.Errorf("...: %w", ErrStepUpRequired)), so apiresp.WriteError renders it
+// as an action wherever it surfaces rather than as a plain 403.
 type Authorizer interface {
 	Authorize(ctx context.Context, operation string, target *int64) error
 }
@@ -178,6 +195,11 @@ func AuthorizeType(ctx context.Context, az Authorizer, operation string, typeID 
 //   - the own arm: ownerID = profile_own_subject(actor) and the operation's
 //     ownership_confers is set ("impersonate" is never conferred by
 //     ownership).
+//
+// These four arms are evaluated subject to the same implementation-level
+// prelude gates as Authorize (see Authorizer, "Implementation-level gates"):
+// an implementation may refuse before the arms, so a wildcard or grant holder
+// can still be refused.
 type OwnerScopedTypeAuthorizer interface {
 	AuthorizeTypeIn(ctx context.Context, operation string, typeID int64, ownerID int64) error
 }

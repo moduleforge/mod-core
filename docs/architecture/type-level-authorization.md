@@ -188,9 +188,20 @@ relies on this division:
   is never exempt. The host's authentication middleware derives impersonation from the session row
   that also supplies the `SessionID`, so the invariant holds by construction; `opctx.WithAuthContext`
   and `Authorize` do not validate it.
-- **Trusted system-actor contexts and the anonymous context skip both checks.** A system-actor
-  context (`opctx.WithSystemActor`) is trusted code acting without authentication, and the anonymous
-  context belongs to a grant-less profile.
+- **Only contexts carrying the explicit system-actor marker, and the anonymous context, skip both
+  checks.** `opctx.WithSystemActor` sets `AuthContext.SystemActor`, and `opctx.IsSystemActor(ctx)`
+  is true only when the marker is set, `Anonymous` is false, `ImpersonatorPrincipalID` is 0 and
+  `ProfileID` is positive. The marker asserts authority without authentication and is for trusted
+  code only; a marker combined with impersonation or anonymity is not a system actor. A context
+  with no session, no credential and no marker is **not** trusted, and a consumer must fail closed
+  for it rather than infer trust from the absent fields. The anonymous context belongs to a
+  grant-less profile.
+- **An implementation may add gates of its own in a prelude before the arms.** A typical one
+  refuses (`apiresp.ErrForbidden`) an actor outside the target's owning party whose session or
+  credential does not meet that party's authentication policy, even for a wildcard or grant holder;
+  such a refusal is not a contract violation. The `OwnerScopedTypeAuthorizer` arms are subject to
+  the same prelude gates. An implementation that adds such a gate must apply the same predicate on
+  the list side through [the row-filter hook](#the-row-filter-hook).
 
 An assurance-gate refusal is returned as the shared action-required error,
 `apiresp.ActionRequired(action, message, path, data)`, so that `apiresp.WriteError` renders it as the
@@ -306,7 +317,8 @@ the predicate tests.
     p_entity_id       BIGINT,  -- the candidate row's entities.id
     p_owner_id        BIGINT,  -- the candidate row's entities.owner_id; NULL when unowned
     p_session_id      BIGINT,  -- AuthContext.SessionID as bound; 0 = no session
-    p_credential_id   BIGINT   -- AuthContext.CredentialID as bound; 0 = no credential
+    p_credential_id   BIGINT,  -- AuthContext.CredentialID as bound; 0 = no credential
+    p_system_actor    BOOLEAN  -- opctx.IsSystemActor(ctx) as bound; false = not a system actor
 ) RETURNS BOOLEAN
 ```
 
@@ -328,7 +340,8 @@ qualify the wrapper's own `entities` join. Without the hook, `GenerateFuncs`, `A
 **How the request's authentication reaches it.** The access-function signature does not change, so
 every list query in every module keeps calling `accessible_<slug>_ids_for_actor(actor, op_ids)`, and
 app-mfmanager's managed-mode rewriter is unaffected. Instead, `setup.BindAuthInputs(ctx, tx)` writes
-the session and credential ids of ctx's `AuthContext` as transaction-local settings
+the session id, the credential id and the system-actor marker (`opctx.IsSystemActor`) of ctx's
+`AuthContext` as transaction-local settings
 (`set_config(..., true)` on mod-core-owned names). The generated call reads them with
 `pg_catalog.current_setting` and passes them to the predicate. The binding lasts until the
 transaction ends and never leaks to a later transaction on the same pooled connection. Explicit
@@ -338,9 +351,11 @@ an overload would make two-argument calls ambiguous. It would also break every l
 composed module at once, including modules that do not use the hook.
 
 **Missing binding.** A list query run outside a bound transaction (the caller never called
-`BindAuthInputs`, or ran the query directly on a pool) passes `NULL` for both inputs. A bound
-context without a session or credential passes `0`, so the predicate can tell "no binding" apart
-from "bound, no session". An unbound caller is a caller that skipped the binding, not a trusted
+`BindAuthInputs`, or ran the query directly on a pool) passes `NULL` for all three inputs. A
+bound context without a session or credential passes `0`, and one that is not a system actor passes
+`false`, so the predicate can tell "no binding" apart from "bound, no session" and from "bound, a
+trusted system actor" (`p_system_actor` true). A context that merely lacks a session and a
+credential is not a system actor. An unbound caller is a caller that skipped the binding, not a trusted
 context. The predicate should therefore refuse any row its gate would refuse. The failure is
 silent: the list returns fewer rows rather than an error. A module adopting the hook must bind in
 every transaction that runs a list query. In a composed app that includes list queries of other
@@ -355,7 +370,7 @@ single expression without subqueries, is inlined too. A predicate that reads tab
 policy check does, is called once per row. Back its lookups with indexes.
 
 **Parity obligation.** A module that adds an implementation-level gate to single-row `Authorize`
-must supply the same predicate on the list side, reading the session and credential the same way,
+must supply the same predicate on the list side, reading the session, the credential and the system-actor marker the same way,
 or list and single-row checks disagree. `authz/setup/paritytest.Compare` runs a module's list
 functions under the binding against its `Authorizer` for one request context and operation, and
 reports every disagreeing row. mod-core's own conformance test uses it with the stand-in

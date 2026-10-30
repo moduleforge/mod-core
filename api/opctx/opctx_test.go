@@ -20,6 +20,7 @@ func TestAuthContext(t *testing.T) {
 			ACR:                     2,
 			AuthTime:                time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC),
 			Anonymous:               true,
+			SystemActor:             true,
 		}
 		got, ok := opctx.Auth(opctx.WithAuthContext(context.Background(), want))
 		if !ok {
@@ -87,12 +88,47 @@ func TestWithSystemActor(t *testing.T) {
 	if !ok {
 		t.Fatal("expected ok=true")
 	}
-	want := opctx.AuthContext{PrincipalID: 5, ProfileID: 6}
+	want := opctx.AuthContext{PrincipalID: 5, ProfileID: 6, SystemActor: true}
 	if got != want {
 		t.Fatalf("expected %+v, got %+v", want, got)
 	}
 	if id, ok := opctx.ProfileID(opctx.WithSystemActor(context.Background(), 5, 6)); !ok || id != 6 {
 		t.Fatalf("expected ProfileID 6, got %d, %v", id, ok)
+	}
+}
+
+// TestIsSystemActor verifies that the marker is honoured only for a marked,
+// non-anonymous, non-impersonating context with a positive profile id.
+func TestIsSystemActor(t *testing.T) {
+	with := func(ac opctx.AuthContext) context.Context {
+		return opctx.WithAuthContext(context.Background(), ac)
+	}
+	tests := []struct {
+		name string
+		ctx  context.Context
+		want bool
+	}{
+		{"no context", context.Background(), false},
+		{"zero AuthContext", with(opctx.AuthContext{}), false},
+		{"anonymous", with(opctx.AuthContext{PrincipalID: 1, ProfileID: 1, Anonymous: true}), false},
+		{"sessionless user without marker", with(opctx.AuthContext{PrincipalID: 7, ProfileID: 7}), false},
+		{"credential-less, session-less, no marker", with(opctx.AuthContext{PrincipalID: 7, ProfileID: 7, SessionID: 0, CredentialID: 0}), false},
+		{"impersonating", with(opctx.AuthContext{PrincipalID: 7, ProfileID: 8, ImpersonatorPrincipalID: 3, SessionID: 4}), false},
+		{"marker with impersonator", with(opctx.AuthContext{PrincipalID: 7, ProfileID: 8, ImpersonatorPrincipalID: 3, SystemActor: true}), false},
+		{"marker with anonymous", with(opctx.AuthContext{PrincipalID: 1, ProfileID: 1, Anonymous: true, SystemActor: true}), false},
+		{"marker with zero profile", with(opctx.AuthContext{PrincipalID: 5, SystemActor: true}), false},
+		{"marker with negative profile", with(opctx.AuthContext{PrincipalID: 5, ProfileID: -1, SystemActor: true}), false},
+		{"WithSystemActor", opctx.WithSystemActor(context.Background(), 5, 6), true},
+		{"WithSystemActor, zero principal", opctx.WithSystemActor(context.Background(), 0, 6), true},
+		{"WithSystemActor, zero profile", opctx.WithSystemActor(context.Background(), 5, 0), false},
+		{"later WithAuthContext replaces the marker", opctx.WithAuthContext(opctx.WithSystemActor(context.Background(), 5, 6), opctx.AuthContext{PrincipalID: 5, ProfileID: 6}), false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := opctx.IsSystemActor(tc.ctx); got != tc.want {
+				t.Fatalf("IsSystemActor = %v, want %v", got, tc.want)
+			}
+		})
 	}
 }
 

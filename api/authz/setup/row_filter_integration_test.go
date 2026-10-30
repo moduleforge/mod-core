@@ -31,7 +31,7 @@ import (
 
 // rfPredicate is the test-only module predicate. It accepts a row unless the
 // row's owner is a marked party; a marked party's rows need session 4242 or
-// credential 777. With no binding it returns NULL (fail closed). It returns
+// credential 777, or from a system actor. With no binding it returns NULL (fail closed). It returns
 // false when its arguments are not the documented ones in the documented
 // order: the actor must be an entity and p_owner_id must be p_entity_id's
 // owner.
@@ -48,7 +48,7 @@ CREATE SCHEMA rowfilter_fns;
 CREATE TABLE rowfilter_test.marked_parties (party_id BIGINT PRIMARY KEY);
 CREATE FUNCTION rowfilter_test.row_permitted(
     p_actor_entity_id BIGINT, p_entity_id BIGINT, p_owner_id BIGINT,
-    p_session_id BIGINT, p_credential_id BIGINT)
+    p_session_id BIGINT, p_credential_id BIGINT, p_system_actor BOOLEAN)
 RETURNS BOOLEAN LANGUAGE sql STABLE AS $$
   SELECT CASE
     WHEN NOT EXISTS (SELECT 1 FROM public.entities a WHERE a.id = p_actor_entity_id)
@@ -57,7 +57,9 @@ RETURNS BOOLEAN LANGUAGE sql STABLE AS $$
       THEN false
     WHEN NOT EXISTS (SELECT 1 FROM rowfilter_test.marked_parties m WHERE m.party_id = p_owner_id)
       THEN true
-    WHEN p_session_id IS NULL AND p_credential_id IS NULL
+    WHEN p_system_actor IS TRUE
+      THEN true
+    WHEN p_session_id IS NULL AND p_credential_id IS NULL AND p_system_actor IS NULL
       THEN NULL
     ELSE p_session_id = 4242 OR p_credential_id = 777
   END
@@ -230,6 +232,12 @@ func TestRowFilter_EveryArmFiltered(t *testing.T) {
 				{"bound, accepted session", func(a int64) []int64 {
 					return listBound(t, ctx, opctx.AuthContext{PrincipalID: a, ProfileID: a, SessionID: rfSession}, c.slug, ops)
 				}, true},
+				{"bound, system actor", func(a int64) []int64 {
+					return listBound(t, ctx, opctx.AuthContext{PrincipalID: a, ProfileID: a, SystemActor: true}, c.slug, ops)
+				}, true},
+				{"bound, marker with impersonator (not a system actor)", func(a int64) []int64 {
+					return listBound(t, ctx, opctx.AuthContext{PrincipalID: a, ProfileID: a, SystemActor: true, ImpersonatorPrincipalID: 1, SessionID: 1}, c.slug, ops)
+				}, false},
 				{"bound, accepted credential", func(a int64) []int64 {
 					return listBound(t, ctx, opctx.AuthContext{PrincipalID: a, ProfileID: a, CredentialID: rfCredential}, c.slug, ops)
 				}, true},
@@ -338,7 +346,7 @@ WHERE p.pronamespace = 'rowfilter_fns'::regnamespace AND p.proname = $1`, "acces
 // configured: over the whole-model parity fixture (every arm and its negative
 // cases), with two of its parties marked, the hooked list function agrees with
 // authztest.EntitySemantic.Authorize applying the same predicate, for every
-// actor, operation, slug and candidate, under three request contexts. It also
+// actor, operation, slug and candidate, under four request contexts. It also
 // proves the gate is not vacuous: for an actor of each arm, some (operation,
 // entity) pair the ungated Authorize allows is refused without a session.
 func TestListFunctionParity_RowFilter(t *testing.T) {
@@ -363,6 +371,7 @@ func TestListFunctionParity_RowFilter(t *testing.T) {
 				{PrincipalID: a.id, ProfileID: a.id},
 				{PrincipalID: a.id, ProfileID: a.id, SessionID: rfSession},
 				{PrincipalID: a.id, ProfileID: a.id, CredentialID: 5},
+				{PrincipalID: a.id, ProfileID: a.id, SystemActor: true},
 			} {
 				actx := opctx.WithAuthContext(ctx, ac)
 				for _, op := range parityOps {
