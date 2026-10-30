@@ -84,3 +84,7 @@ after task 002.
 - `api/service/service_account.go`: `CreateServiceAccountInput`, `CreateServiceAccountInTx`,
   `prepareCreate`.
 - `api/openapi.fragment.yaml`: `POST /entities/service-accounts`.
+
+## Status
+
+Succeeded, 2026-10-30. Comments, OpenAPI descriptions and docs only (`api/service/service_account.go`, `api/openapi.fragment.yaml`, `AGENTS.md`, `docs/architecture/identity-model.md`). `make build`, `make test`, `cd api && make lint` and the principalit and service integration tests (throwaway Postgres, removed) pass. Consumer check: no sibling reads `service_accounts.app_id` as an authority input.

@@ -593,7 +593,11 @@ Computing liveness per request replaces three families of cascade-revocation tri
   `natural_person` rows.
 - **Apps are open by default.** An app is a client registration and token audience, not a principal
   and not an owner; its backend acts through a service account (`service_accounts.app_id` is
-  optional). Only an app can be set **invite-only** (`apps.invite_only`), which then requires a
+  optional descriptive metadata: binding it requires only the authority to create the service
+  account within its owner and none over the app, and it confers no authority and is not proof that
+  the account is the app's backend; an unknown or archived `app_uuid` gives the same 422
+  `service_accounts.app_not_found` after authorization, so a caller allowed to create service
+  accounts can learn whether an app UUID names a live app, which is accepted). Only an app can be set **invite-only** (`apps.invite_only`), which then requires a
   `login` grant on the app entity to start a session for that app. A party has no invite-only
   switch: it restricts its members to specific apps through group grants of `login`. The `login`
   grant replaces `apps_user_accounts`.

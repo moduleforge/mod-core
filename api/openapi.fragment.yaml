@@ -310,8 +310,15 @@ paths:
         `owner_uuid` when given, otherwise the acting profile's ownership
         subject, which must exist (a NULL subject is a 400). The caller must
         be authorized to create service accounts within that owner. `app_uuid`
-        optionally binds the account to an app; an `app_uuid` that names no
-        live app is a 422 (`service_accounts.app_not_found`). An `owner_uuid`
+        optionally binds the account to an app. The binding is descriptive
+        metadata: it requires only the authority to create the service account
+        within its owner and no authority over the app, and consumers must not
+        treat the account's app as conferring authority or as proof that the
+        account is the app's backend. An `app_uuid` that names an unknown or an
+        archived app is the same 422 (`service_accounts.app_not_found`),
+        returned only after authorization; a caller allowed to create service
+        accounts can therefore learn whether an app UUID names a live app,
+        which is accepted. An `owner_uuid`
         that names nothing is reported as 403, like an owner the caller may not
         use, and an owner outside the owner domain (not a user or legal
         entity) is a 400.
@@ -337,8 +344,10 @@ paths:
         "422":
           description: |
             `app_uuid` is well formed and the caller is authorized, but names no
-            live app (`service_accounts.app_not_found`). Only returned after
-            authorization.
+            live app, unknown or archived alike
+            (`service_accounts.app_not_found`). Only returned after
+            authorization, so it discloses to an authorized caller whether an
+            app UUID names a live app (accepted).
           content:
             application/json:
               schema:
