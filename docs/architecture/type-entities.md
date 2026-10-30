@@ -138,12 +138,12 @@ under the pinned-path rule above.
 | `is_profile(entity_id)` | `BOOLEAN` | True iff a `profiles` row exists. The single "actor-capable" definition. |
 | `profile_ownership_subject(profile_id)` | `BIGINT`, nullable | The owner an entity created by the profile receives by default. Raises `MF004` for a non-profile. |
 | `profile_own_subject(profile_id)` | `BIGINT`, nullable | The holder when the profile is a personal profile held by a `user`, else NULL. Feeds the authorization own arm, and is one of the canonical names the access-function generator emits bare. |
-| `core_is_operator_profile(profile_id)` | `BOOLEAN` | True for a profile of the operator party, a system actor's profile, or the profile of a service account owned by the operator party. With no operator party set, only system actors qualify. |
+| `core_is_operator_profile(profile_id)` | `BOOLEAN` | True for a profile of the operator party, a system actor's profile, or the profile of a service account owned by the operator party. With no operator party set, only system actors qualify. Never true for a profile whose `status` is `ended` or `suspended` (`invited` and `active` qualify), for a profile whose holder has `principals.disabled_at` set, or for the anonymous system actor's profile. These exclusions are defence in depth; request-time liveness runs in the host's authentication middleware. |
 | `core_claim_operator_party(party_id)` | `BOOLEAN` | Sets `platform_settings.operator_party_id` if it is still NULL and returns true iff this call set it: a race-free arbiter, because two concurrent callers serialize on the singleton row. Raises `MF005` if the id is not a `legal_entity`. |
 | `core_ensure_system_actor(slug, name)` | `BIGINT` | Idempotent. Returns the system actor's principal entity id; creates the entity, the `principals` row, the `system_actors` row and the personal profile on first call. `SECURITY DEFINER`. |
 
-`core_ensure_system_actor` mints an operator-trusted identity, since a system actor's profile satisfies
-`core_is_operator_profile`. Like the other creation routines, its `EXECUTE` is revoked from `PUBLIC`.
+`core_ensure_system_actor` mints an operator-trusted identity, since an available system actor's profile
+satisfies `core_is_operator_profile` (the `anonymous` actor's profile never does). Like the other creation routines, its `EXECUTE` is revoked from `PUBLIC`.
 It is held by the function owner, the migration-running role, which is how the baseline seeds the
 `anonymous` system actor, and by the managed `mod_<module>_owner` roles of modules whose migrations
 seed system actors. The baseline creates no roles, so it cannot name them: app-mfmanager's

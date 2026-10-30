@@ -352,10 +352,10 @@ SELECT entity_id, status, started_at IS NOT NULL FROM public.profiles WHERE hold
 	if got := f.scanInt(`SELECT public.core_ensure_system_actor('anonymous', 'Other')`); got != actor {
 		t.Errorf("core_ensure_system_actor(anonymous) = %d, want the seeded %d", got, actor)
 	}
-	// An operator-trusted profile that holds no party.
+	// The anonymous actor is a system actor but never operator-trusted.
 	var operator bool
-	if err := f.tx.QueryRow(f.ctx, `SELECT public.core_is_operator_profile($1)`, profile).Scan(&operator); err != nil || !operator {
-		t.Errorf("core_is_operator_profile(anonymous profile) = %v (err %v), want true (system actor)", operator, err)
+	if err := f.tx.QueryRow(f.ctx, `SELECT public.core_is_operator_profile($1)`, profile).Scan(&operator); err != nil || operator {
+		t.Errorf("core_is_operator_profile(anonymous profile) = %v (err %v), want false (anonymous is excluded)", operator, err)
 	}
 }
 
@@ -718,7 +718,7 @@ SELECT p.entity_id FROM public.profiles p JOIN public.system_actors s ON s.entit
 		"service account of another party":    {saOfOther, false},
 		"service account of a user":           {saOfUser, false},
 		"system actor":                        {actorProfile, true},
-		"anonymous":                           {anonymousProfile, true},
+		"anonymous":                           {anonymousProfile, false},
 		"non-profile entity":                  {user, false},
 		"nonexistent id":                      {int64(-1), false},
 	})
@@ -736,15 +736,48 @@ SELECT p.entity_id FROM public.profiles p JOIN public.system_actors s ON s.entit
 		"service account of another party": {saOfOther, false},
 		"service account of a user":        {saOfUser, false},
 		"system actor":                     {actorProfile, true},
-		"anonymous":                        {anonymousProfile, true},
+		"anonymous":                        {anonymousProfile, false},
 		"non-profile entity":               {operator, false},
 		"nonexistent id":                   {int64(-1), false},
 	})
 
-	// An ended membership of the operator party still reports by party; liveness
-	// (status) is the service layer's concern, not this function's.
-	ended := f.partyProfile(f.user(), operator, "ended")
-	if !isOperator(ended) {
-		t.Error("core_is_operator_profile(ended operator-party profile) = false, want true (status is not judged here)")
+	// Availability: ended and suspended profiles never qualify, invited ones do.
+	endedMember := f.partyProfile(f.user(), operator, "ended")
+	suspendedMember := f.partyProfile(f.user(), operator, "suspended")
+	invitedMember := f.partyProfile(f.user(), operator, "invited")
+	disabledUser := f.user()
+	disabledUserMember := f.partyProfile(disabledUser, operator, "active")
+	disabledSA, disabledSAProfile := f.serviceAccount(operator)
+	disabledActor, disabledActorProfile := f.systemActor()
+	f.exec(`UPDATE public.principals SET disabled_at = now() WHERE entity_id = ANY($1)`,
+		[]int64{disabledUser, disabledSA, disabledActor})
+
+	check("availability", map[string][2]any{
+		"active member of the operator":             {operatorMember, true},
+		"ended member of the operator":              {endedMember, false},
+		"suspended member of the operator":          {suspendedMember, false},
+		"invited member of the operator":            {invitedMember, true},
+		"member of the operator, holder disabled":   {disabledUserMember, false},
+		"service account of the operator, disabled": {disabledSAProfile, false},
+		"system actor, disabled":                    {disabledActorProfile, false},
+		"active system actor":                       {actorProfile, true},
+		"active service account of the operator":    {saOfOperator, true},
+		"anonymous":                                 {anonymousProfile, false},
+	})
+
+	// A suspended system actor profile is excluded too.
+	f.setStatus(actorProfile, "suspended")
+	if isOperator(actorProfile) {
+		t.Error("core_is_operator_profile(suspended system actor profile) = true, want false")
+	}
+	f.setStatus(actorProfile, "active")
+	if !isOperator(actorProfile) {
+		t.Error("core_is_operator_profile(reactivated system actor profile) = false, want true")
+	}
+
+	// The anonymous actor stays excluded even when disabled state is clear.
+	f.exec(`UPDATE public.principals SET disabled_at = NULL WHERE entity_id = $1`, disabledActor)
+	if !isOperator(disabledActorProfile) {
+		t.Error("core_is_operator_profile(re-enabled system actor profile) = false, want true")
 	}
 }
