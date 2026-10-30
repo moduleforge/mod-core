@@ -36,15 +36,6 @@ items:
         - priority:high
         - effort:medium
       text: 'needs-sibling: mod-users. opctx.AuthContext now has an explicit SystemActor marker (set only by opctx.WithSystemActor; read with opctx.IsSystemActor). mod-users builds trust-bearing sessionless contexts with opctx.WithAuthContext and no marker: api/internal/service/helpers.go withActingProfile (sign-up flows) and api/internal/handlers/auth/oidc_flows.go (the actCtx built after the idp_jit profile is created). No production code in any sibling plan worktree calls opctx.WithSystemActor. mod-users'' gated() in api/internal/authz/authz.go infers a trusted system actor from SessionID == 0 && CredentialID == 0; it should key on opctx.IsSystemActor instead. Doing so makes those sessionless user contexts lose the assurance and owning-party exemption (the intended fail-closed outcome), so each such builder must be reviewed: a flow acting for a real user without a session should not be exempt, and a genuine system flow should use opctx.WithSystemActor. Also adopt setup.BindAuthInputs, which now binds the marker as the predicate''s p_system_actor argument.'
-    - title: 'Plan notes: the row-filter predicate contract'
-      id: sxxR
-      date: "2026-10-30"
-      tags:
-        - type:ambiguity
-        - plan/phase:identity-engine-proof-remediation
-        - priority:unspecified
-        - effort:unspecified
-      text: 'Plan notes: the row-filter predicate contract may mention five arguments; if any note or a mod-users task assumes five, it needs the sixth p_system_actor BOOLEAN.'
     - title: 'WZTj: largely satisfied by core_ensure_system'
       id: m8Wd
       date: "2026-10-30"
@@ -1044,4 +1035,14 @@ closed:
         Duplicate of FZSa: the item itself says FZSa carries the remaining j75L adoption work; the rest
         is a process note for the manager about mod-users-store items j75L and qvSR, carried in
         flagged_for_manager.
+      date: "2026-10-30"
+    - id: sxxR
+      title: 'Plan notes: the row-filter predicate contract'
+      disposition: dismissed
+      reason: |-
+        Stale: checked. No note under mod-core plan/notes or any mod-users plan document describes
+        the row-filter predicate's argument list (grep for p_credential_id and access_row_permitted
+        finds only an unrelated mod-users function), and the authoritative contract in
+        api/authz/setup/row_filter.go lines 70-77 and AGENTS.md (authz/setup row) already lists six
+        arguments including p_system_actor. FZSa carries the six-argument adoption.
       date: "2026-10-30"
