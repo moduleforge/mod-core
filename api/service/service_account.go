@@ -31,6 +31,13 @@ const maxTypeDepth = 64
 type CreateServiceAccountInput struct {
 	Label string
 	// AppUUID optionally binds the account to an app (service_accounts.app_id).
+	// The binding is descriptive metadata: it requires only the authority to
+	// create the service account within its owner and no authority over the
+	// app. Consumers must not treat service_accounts.app_id as conferring any
+	// authority or as proof that the account is the app's backend. An unknown
+	// and an archived app give the same 422 (service_accounts.app_not_found),
+	// returned only after authorization, so a caller allowed to create service
+	// accounts can learn whether a UUID names a live app; this is accepted.
 	AppUUID *uuid.UUID
 	// OwnerUUID optionally names the owner (a user or legal entity). When nil
 	// the owner is the acting profile's ownership subject, which must be
@@ -145,7 +152,8 @@ func actingProfileHeldByUser(ctx context.Context, q coredb.Querier) (bool, error
 // caller-supplied q (typically pool-backed) before the transaction opens, so
 // an unauthorized caller never reaches the persistence layer; the writes run
 // in a transaction the service opens via s.db. Service accounts do not have a
-// legal_entity row. See CreateServiceAccountInTx for the rules.
+// legal_entity row. See CreateServiceAccountInTx for the rules, including the
+// descriptive-only app binding (CreateServiceAccountInput.AppUUID).
 func (s *ServiceAccountService) Create(
 	ctx context.Context,
 	q coredb.Querier,
@@ -206,8 +214,13 @@ type createPlan struct {
 //
 // The in-tx observer runs before return; the caller must call
 // ObserveAfterCommit after the transaction commits. in.Label is trimmed and
-// must be non-blank. An in.AppUUID that names no live app is an
-// ErrUnprocessable error.
+// must be non-blank. An in.AppUUID that names no live app (unknown or
+// archived, indistinguishably) is an ErrUnprocessable error, returned only
+// after the create authorization has passed. The app binding is descriptive
+// metadata: it needs no authority over the app, and consumers must not treat
+// service_accounts.app_id as conferring authority or as proof that the account
+// is the app's backend. The 422 lets a caller allowed to create service
+// accounts learn whether an app UUID names a live app; this is accepted.
 func (s *ServiceAccountService) CreateServiceAccountInTx(
 	ctx context.Context,
 	tx pgx.Tx,
@@ -223,7 +236,10 @@ func (s *ServiceAccountService) CreateServiceAccountInTx(
 
 // prepareCreate runs every read-only precondition and the authorization for
 // CreateServiceAccountInTx, in the documented order, using q. It writes
-// nothing.
+// nothing. The app lookup runs after the type-in-owner authorization and
+// returns one error (service_accounts.app_not_found) for an unknown and an
+// archived app; it checks no authority over the app (the binding is
+// descriptive metadata).
 func (s *ServiceAccountService) prepareCreate(
 	ctx context.Context,
 	q coredb.Querier,
