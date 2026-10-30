@@ -50,10 +50,15 @@ type AuthContext struct {
 	// administrator's own principal. A non-zero value implies SessionID is
 	// also set: an impersonating context always carries a session and is never
 	// exempt from the operation-level assurance gate; only trusted system-actor
-	// contexts and the anonymous context skip it.
+	// contexts and the anonymous context skip it. The host's authentication
+	// middleware derives impersonation from the session row it loads, and the
+	// same row supplies SessionID, so the invariant holds by construction:
+	// this package does not validate it.
 	ImpersonatorPrincipalID int64
 	// SessionID is the sessions.id; 0 for non-interactive, system and
-	// anonymous contexts. Always non-zero when ImpersonatorPrincipalID is.
+	// anonymous contexts. Always non-zero when ImpersonatorPrincipalID is,
+	// because the host's authentication middleware reads both from the same
+	// session row.
 	SessionID int64
 	// CredentialID is the credentials.id for non-interactive calls (API key,
 	// SSH); 0 otherwise.
@@ -68,6 +73,13 @@ type AuthContext struct {
 
 // WithAuthContext returns a new context carrying ac. It replaces any
 // previously set AuthContext.
+//
+// It does not validate ac, and in particular does not check that a non-zero
+// ImpersonatorPrincipalID comes with a non-zero SessionID. The host's
+// authentication middleware derives the impersonator and the session id from
+// the same session row, so a context built from an authenticated request holds
+// the invariant by construction; trusted code that builds an AuthContext by
+// hand must uphold it itself.
 func WithAuthContext(ctx context.Context, ac AuthContext) context.Context {
 	return context.WithValue(ctx, authContextKey, ac)
 }

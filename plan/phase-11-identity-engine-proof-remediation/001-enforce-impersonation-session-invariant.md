@@ -108,3 +108,26 @@ Task 006 adds the explicit system-actor marker; do not add it here.
   how the invariant was documented and the fixtures conformed.
 - mod-users plan worktree: `/Users/zane/playground/moduleforge/mod-users/worktrees/plan/identity-model-impl`
   (read-only).
+
+## Status
+
+Outcome: succeeded (docs path), 2026-10-30. Followup `bRvr` is resolved by this task.
+
+Chosen path: **docs** (invariant is enforced upstream; no `.go` logic change).
+
+Upstream producers of a non-zero `ImpersonatorPrincipalID` (non-test `*.go`, all sibling plan worktrees plus mod-core; main checkouts of repos without a plan worktree have none):
+
+| Producer (file:line) | Derives impersonator from the same session row as SessionID |
+|---|---|
+| mod-users `api/internal/auth/authenticator.go:333-338` (`poolLiveness`, scans `session_liveness`; `session_id := v_session.id` and `impersonator_principal_id` are OUT columns of the same `mod_users.session_liveness` row, baseline migration 0100) | yes |
+| mod-users `api/internal/auth/authenticator.go:224` (`Identity` literal from that row; the only non-test `Identity{` construction) | yes |
+| mod-users `api/internal/auth/identity.go:49` (`Identity.AuthContext()`, copies both fields from the same Identity) | yes |
+| mod-users `api/internal/auth/authenticator.go:395` (`checkAppGate` candidate context, copies both from the Identity) | yes |
+| mod-core `api/apiresp/ordertest/ordertest.go:95` (test-support fixture `Impersonating`; hard-codes `SessionID: 1`) | n/a: fixture, always sets a session |
+| mod-audit `api/service/observer.go:102` (reads the context into an audit row; produces no AuthContext) | n/a: consumer |
+
+The credential-liveness branch never reads an impersonator, so credential contexts carry none. Verdict: enforced upstream; every production producer derives both fields from one session row.
+
+Changes (comments and docs only): `api/opctx/opctx.go` (field comments, `WithAuthContext` doc comment saying it does not validate and why), `api/authz/authz.go` ("Trust and assurance" paragraph), `AGENTS.md` (`authz/` and `opctx/` rows), `docs/architecture/type-level-authorization.md`.
+
+Validation: `make build`, `make test`, `cd api && make lint`, `cd model && make verify` passed; integration suites passed against a throwaway Postgres container, removed afterwards (`docker ps -a` shows none left). No sibling edited. Logs under `.flow/validation-logs/`.

@@ -185,7 +185,9 @@ relies on this division:
 - **`Authorize` trusts the installed context.** It applies only the operation-level assurance gate
   (`op.min_acr` and `op.max_auth_age`), and only when the context carries a `SessionID` or a
   `CredentialID`. A context with a non-zero `ImpersonatorPrincipalID` always carries a session, so it
-  is never exempt.
+  is never exempt. The host's authentication middleware derives impersonation from the session row
+  that also supplies the `SessionID`, so the invariant holds by construction; `opctx.WithAuthContext`
+  and `Authorize` do not validate it.
 - **Trusted system-actor contexts and the anonymous context skip both checks.** A system-actor
   context (`opctx.WithSystemActor`) is trusted code acting without authentication, and the anonymous
   context belongs to a grant-less profile.
