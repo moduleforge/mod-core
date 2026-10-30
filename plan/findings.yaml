@@ -1,14 +1,5 @@
 version: 2
 items:
-    - title: 'apps.go cites mod-users apps_user_accounts: a'
-      id: 5N3e
-      date: "2026-10-22"
-      tags:
-        - type:documentation
-        - plan/phase:identity-final-coordination
-        - priority:low
-        - effort:small
-      text: 'apps.go cites mod-users apps_user_accounts: api/httpapi/apps.go:50 names apps_user_accounts, a mod-users table; confirm it still exists under that name or reword (type:documentation, target mod-core)'
     - title: 'display_test uses retired user_account slug:'
       id: 9lLX
       date: "2026-10-22"
@@ -1077,3 +1068,8 @@ closed:
       disposition: promoted
       ref: wL0j
       date: "2026-10-22"
+    - id: 5N3e
+      title: 'apps.go cites mod-users apps_user_accounts: a'
+      disposition: promoted
+      ref: 5N3e
+      date: "2026-10-30"
