@@ -24,7 +24,7 @@ every domain type.
 | --- | --- |
 | `owner_id` is NULL, or names an entity whose type descends from `user` or `legal_entity` | `BEFORE INSERT OR UPDATE OF owner_id, fundamental_type_id` trigger `entities_owner_within_domain`, raising SQLSTATE `MF003` |
 | A `service_account` (or descendant) has an owner that is not NULL and not itself | the same trigger, `MF003` |
-| A profile's owner equals its ownership subject (see [the ownership subject](#the-ownership-subject)) | `BEFORE INSERT OR UPDATE` trigger `profiles_validate_invariants`, `MF003` |
+| A profile's owner equals its ownership subject (see [the ownership subject](#the-ownership-subject)) | checked in the INSERT branch only of the `BEFORE INSERT OR UPDATE` trigger `profiles_validate_invariants` (function `profiles_check_invariants`), `MF003`; the owner is immutable afterwards through `entities_owner_immutable` |
 | `owner_id` defaults to the entity's own id for a `user` when the insert leaves it NULL | `BEFORE INSERT` trigger `entities_owner_self_default` |
 | `owner_id` is immutable after insert | `BEFORE UPDATE OF owner_id` trigger `entities_owner_immutable` |
 | `created_by_profile_id` is immutable after insert | `BEFORE UPDATE OF created_by_profile_id` trigger `entities_created_by_immutable` |
