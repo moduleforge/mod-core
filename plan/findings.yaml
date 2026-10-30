@@ -135,6 +135,15 @@ items:
         - priority:unspecified
         - effort:unspecified
       text: 'Sequencing with task 006: the system-actor marker likely adds a predicate argument; recommend mod-users adopt the hook only after 006 lands.'
+    - title: No plan/notes edit needed.
+      id: EVW9
+      date: "2026-10-30"
+      tags:
+        - type:ambiguity
+        - plan/phase:identity-engine-proof-remediation
+        - priority:unspecified
+        - effort:unspecified
+      text: No plan/notes edit needed.
 closed:
     - id: 3RbA
       title: docs/architecture/identity-model-er.mmd and .
