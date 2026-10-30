@@ -576,3 +576,13 @@ phases:
             branch: null
             commit: []
             merge: null
+        - number: 7
+          slug: profile-lock-org-create-in-tx-policy-index
+          title: Profile Row Lock Query, Trusted Organization CreateInTx And Policy Confirmation Index
+          path: phase-11-identity-engine-proof-remediation/007-profile-lock-org-create-in-tx-policy-index.md
+          done: false
+          tier: sonnet-med
+          git:
+            branch: null
+            commit: []
+            merge: null
