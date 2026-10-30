@@ -124,6 +124,9 @@ before the final phase. A re-invocation of the planning procedure must add its
 | 3 | [Access Function Generator](./phases/access-function-generator.md) | Owned-scope and per-operation own arms in the generated list functions, with parity tests against stand-in grant tables. | 1, 2 |
 | 4 | [Documentation Updates](./phases/doc-updates.md) | Architecture docs (`entity-ownership.md` and others) and repository docs brought current. | 1 to 3 |
 | 5 | [Identity Final Coordination](./phases/identity-final-coordination.md) | mod-core drift-scan slice, cross-project coordinating scan, ADR marked implemented, `ygkL`, `rHzV` and `Uure` closed. | 4, and every other participant's final phase |
+| 11 | [mod-core remediation: identity engine proof](./phases/identity-engine-proof-remediation.md) | Fixes for the mod-core gaps mod-users' identity-engine proof found: impersonation session invariant, operator-profile availability, service-account app binding docs, doc wording, a module-supplied row filter for the generated access functions, an explicit system-actor marker and contract text, a profile row-lock query, a trusted organization `CreateInTx` and a policy-confirmation index. | 1 to 4, mod-users' phase 8 findings |
+
+Phases 6 to 10 are finding-evaluation remediation rounds added at gates.
 
 Within phase 1, the ADR task (001) is parallel with the code tasks. The `apiresp` action-required
 error task (004) is independent of the others and is ordered before the phase-closing authz-contract
@@ -132,3 +135,10 @@ first and the queries task second; the service, organization, service-account an
 run in parallel; the invariant test suites close the phase. Phase 3 is sequential. Phase 4's two
 tasks are parallel. Phase 5's scans precede the followup closure. The
 [work packages](./notes/work-packages.md) note gives the suggested task boundaries.
+
+Phase 11 runs **before** phase 5's pending tasks 002 and 003, which must stay last (after every
+participant finishes). Phase 11 is an ordinary phase numbered above 5, so the default selection
+(lowest-numbered phase with a pending task) would pick phase 5 first: run phase 11 by naming it
+explicitly. Phase 11's seven tasks are sequential, in task order: tasks 001 and 006 share
+`api/opctx/opctx.go` and `api/authz/authz.go`, task 006 builds on task 005's hook, and tasks 002 and
+007 both edit `model/migrations/0001_baseline.sql`.
