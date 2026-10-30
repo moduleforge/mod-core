@@ -536,3 +536,13 @@ phases:
             branch: null
             commit: []
             merge: null
+        - number: 3
+          slug: document-service-account-app-binding
+          title: Document Service Account App Binding
+          path: phase-11-identity-engine-proof-remediation/003-document-service-account-app-binding.md
+          done: false
+          tier: sonnet-low
+          git:
+            branch: null
+            commit: []
+            merge: null
