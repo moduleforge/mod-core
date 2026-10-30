@@ -189,6 +189,15 @@ items:
         - priority:unspecified
         - effort:unspecified
       text: 'Downstream finding FZSa (type:bug, needs-sibling: mod-users) filed: sessionless marker-less user contexts in helpers.go:72 and oidc_flows.go:294 treated as trusted by gated(); covers marker adoption and six-argument predicate.'
+    - title: Index confirmed_by_profile_id?
+      id: X03I
+      date: "2026-10-30"
+      tags:
+        - type:optimization
+        - priority:low
+        - plan/phase:identity-engine-proof-remediation
+        - effort:unspecified
+      text: 'model/migrations/0001_baseline.sql: profile_policy_confirmations.confirmed_by_profile_id is a foreign key to profiles(entity_id) ON DELETE RESTRICT with no supporting index (the primary key leads with profile_id; profile_policy_confirmations_party_id_idx leads with party_id). Deleting a profile row therefore scans profile_policy_confirmations to evaluate the RESTRICT check. Profile deletion is rare so the cost is low today; add an index on confirmed_by_profile_id only if profile deletes or bulk cleanup become routine.'
 closed:
     - id: 3RbA
       title: docs/architecture/identity-model-er.mmd and .
