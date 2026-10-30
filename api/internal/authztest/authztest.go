@@ -29,6 +29,7 @@ package authztest
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"sync/atomic"
 	"time"
 
@@ -554,8 +555,40 @@ FROM types WHERE slug = 'entity'`, InstanceCollisionSlug); err != nil {
 // that holds a targeted grant over the entity whose id happens to equal a
 // types.id passed as the target. That is the contract, not a defect in
 // this stand-in; it is why call sites must never pass a type id.
+//
+// RowFilter, when set, models an implementation-level prelude gate: before any
+// arm, a non-nil target is refused (ErrForbidden) unless the named predicate,
+// called with the setup.RowFilterGenerator argument list (acting profile,
+// target id, target owner_id, AuthContext.SessionID, AuthContext.CredentialID),
+// returns true. NULL and a missing entities row refuse. This is the single-row
+// counterpart of an access function generated through
+// setup.NewRowFilterGenerator with the same predicate. A nil target (the
+// wildcard-only check) is not gated, as there is no row to test.
 type EntitySemantic struct {
 	Pool *pgxpool.Pool
+	// RowFilter is a "schema.function" name as accepted by
+	// setup.NewRowFilterGenerator, or empty for no gate.
+	RowFilter string
+}
+
+// rowFilterName guards the RowFilter name interpolated into SQL text; it is
+// the same shape setup.NewRowFilterGenerator accepts.
+var rowFilterName = regexp.MustCompile(`^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$`)
+
+// rowPermitted evaluates the RowFilter predicate for target.
+func (a *EntitySemantic) rowPermitted(ctx context.Context, actor, target int64) (bool, error) {
+	if !rowFilterName.MatchString(a.RowFilter) {
+		return false, fmt.Errorf("authztest: invalid RowFilter %q", a.RowFilter)
+	}
+	ac, _ := opctx.Auth(ctx)
+	var ok bool
+	if err := a.Pool.QueryRow(ctx, `SELECT COALESCE((
+    SELECT `+a.RowFilter+`($1::bigint, e.id, e.owner_id, $3::bigint, $4::bigint)
+    FROM entities e WHERE e.id = $2::bigint), false)`,
+		actor, target, ac.SessionID, ac.CredentialID).Scan(&ok); err != nil {
+		return false, fmt.Errorf("authztest: row filter: %w", err)
+	}
+	return ok, nil
 }
 
 // actorChainCTE walks UP the actor group hierarchy from $1.
@@ -609,6 +642,18 @@ func (a *EntitySemantic) Authorize(ctx context.Context, operation string, target
 	ops := OperationIDs(operation)
 	if len(ops) == 0 {
 		return apiresp.ErrForbidden
+	}
+
+	// The prelude gate runs before every arm, the wildcard included, exactly
+	// as the generated list function filters every arm's rows.
+	if target != nil && a.RowFilter != "" {
+		ok, err := a.rowPermitted(ctx, actor, *target)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return apiresp.ErrForbidden
+		}
 	}
 
 	wildcard, err := a.hasWildcard(ctx, actor, ops)
@@ -709,7 +754,8 @@ SELECT EXISTS (
 // ownerID <= 0 is forbidden.
 //
 // Both count their invocations so tests can prove the type-aware branch
-// actually ran.
+// actually ran. Neither applies EntitySemantic.RowFilter: there is no row to
+// pass to the predicate.
 type TypeAware struct {
 	*EntitySemantic
 	calls       atomic.Int64
