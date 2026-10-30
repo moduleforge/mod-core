@@ -1,14 +1,5 @@
 version: 2
 items:
-    - title: 'display_test uses retired user_account slug:'
-      id: 9lLX
-      date: "2026-10-22"
-      tags:
-        - type:style
-        - plan/phase:identity-final-coordination
-        - priority:low
-        - effort:small
-      text: 'display_test uses retired user_account slug: api/service/display_test.go:53 uses user_account as an unregistered-type fixture slug; optional cleanup needing a test code change (type:documentation)'
     - title: Close followup bRvr as resolved by this task
       id: aVUk
       date: "2026-10-30"
@@ -1072,4 +1063,9 @@ closed:
       title: 'apps.go cites mod-users apps_user_accounts: a'
       disposition: promoted
       ref: 5N3e
+      date: "2026-10-30"
+    - id: 9lLX
+      title: 'display_test uses retired user_account slug:'
+      disposition: promoted
+      ref: 9lLX
       date: "2026-10-30"
