@@ -525,7 +525,7 @@ phases:
           tier: sonnet-high
           digest: Upstream audit found mod-users' authenticator the only production producer. It reads impersonator and session id from the same session_liveness row, so the invariant holds by construction. Documented in opctx field comments, WithAuthContext, the Authorizer doc, AGENTS.md and the type-level-authorization doc, with no behavioural change.
           git:
-            branch: null
+            branch: plan/identity-model-impl-11-001
             commit: []
             merge: null
         - number: 2
