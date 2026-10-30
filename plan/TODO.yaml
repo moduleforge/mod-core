@@ -585,7 +585,7 @@ phases:
           tier: sonnet-high
           digest: 'Added AuthContext.SystemActor and opctx.IsSystemActor, set only by WithSystemActor and failing closed on impersonating, anonymous or non-positive-profile contexts. Rewrote the Authorizer and OwnerScopedTypeAuthorizer contract text and updated AGENTS.md and architecture docs. Row-filter binding extended: predicate now takes a sixth argument p_system_actor BOOLEAN (NULL when unbound), since the five-argument form could not distinguish a trusted system context from a missing binding. Validation passed, including integration suite and mod-users build and vet.'
           git:
-            branch: null
+            branch: plan/identity-model-impl-11-006
             commit: []
             merge: null
         - number: 7
