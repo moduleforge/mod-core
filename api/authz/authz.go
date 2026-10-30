@@ -101,7 +101,10 @@ import (
 // contexts that carry a session or credential. A context with a non-zero
 // ImpersonatorPrincipalID always carries a session and is never exempt from
 // the operation-level assurance gate; only trusted system-actor contexts and
-// the anonymous context skip it. An assurance refusal is
+// the anonymous context skip it. The host's authentication middleware derives
+// impersonation from the session row, which also supplies SessionID, so this
+// invariant holds by construction and neither opctx.WithAuthContext nor
+// Authorize validates it. An assurance refusal is
 // returned as the shared action-required error built with apiresp.ActionRequired
 // (for example fmt.Errorf("...: %w", ErrStepUpRequired)), so apiresp.WriteError
 // renders it as an action wherever it surfaces rather than as a plain 403.
