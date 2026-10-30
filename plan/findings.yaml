@@ -22,10 +22,10 @@ items:
       id: 8hQB
       date: "2026-10-30"
       tags:
-        - type:ambiguity
+        - type:security
         - plan/phase:identity-engine-proof-remediation
-        - priority:unspecified
-        - effort:unspecified
+        - priority:high
+        - effort:medium
       text: 'Ddx9 (mod-users store): mod-core part resolved; decide whether it stays open for mod-users adoption (access_row_permitted predicate migration, ApplyFuncs wiring, BindAuthInputs in list transactions, paritytest extension).'
     - title: 'Sequencing with task 006: the system-actor ma'
       id: ZpGU
