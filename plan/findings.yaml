@@ -9,15 +9,6 @@ items:
         - priority:medium
         - effort:medium
       text: 'needs-sibling: mod-authz. check_target_group_member_operator in model/migrations/0504_authz_target_group_members.sql evaluates NOT authz_is_operator_actor(g.actor_id) for every existing entity-scope grant over the group chain whenever a type entity is added under a group. Since core_is_operator_profile now returns false for ended or suspended operator profiles and for profiles of disabled holders, a grant that was legitimately created for an operator profile that later ended, was suspended or was disabled makes adding a type entity under that group fail with MF501 operator_actor_required until the stale grant is removed. Grant inserts are unaffected (grants are immutable, the operator trigger fires only on INSERT). Decide whether this fail-closed behaviour is intended or whether the membership trigger should judge only grants held by live actors.'
-    - title: mfmanager rewriter misses 2 canonicals
-      id: MnLo
-      date: "2026-10-30"
-      tags:
-        - type:security
-        - plan/phase:identity-engine-proof-remediation
-        - priority:high
-        - effort:small
-      text: 'needs-sibling: app-mfmanager. app-mfmanager api/pgownership/accessfuncs.go lists accessFuncCanonicalRelations (entities, grants, authz_actor_group_members, authz_target_group_members, types) and the single accessFuncCanonicalFunction type_is_or_descends_from, but mod-core''s setup.GrantTableGenerator output (api/authz/setup/grant_table.go; canonical lists in api/authz/setup/qualify.go) also names authz_operations (own arm''s ownership_confers test) and calls profile_own_subject. generateAccessFuncSQL only rewrites and re-scans names in its own map, so in managed mode both are emitted bare into the private-schema access functions and re-resolve against the calling app''s search_path, the shadowing hole the qualification exists to close (a shadow authz_operations or profile_own_subject could widen the own arm). TestGeneratedAccessFuncs_NameOnlyKnownRelations already fails on authz_operations against the current mod-core generator. Fix: add authz_operations to accessFuncCanonicalRelations and make accessFuncCanonicalFunction a list holding type_is_or_descends_from and profile_own_subject, resolving each via resolveFunctionSchema.'
     - title: 'Ddx9 (mod-users store): mod-core part resolve'
       id: 8hQB
       date: "2026-10-30"
@@ -902,4 +893,9 @@ closed:
         contexts. The repository convention for these docs is current behaviour only, with no
         migration history (task 006 requirement 8), and the plan is pre-release with no backward
         compatibility. The only consumer found building such contexts (mod-users) is carried by FZSa.
+      date: "2026-10-30"
+    - id: MnLo
+      title: mfmanager rewriter misses 2 canonicals
+      disposition: promoted
+      ref: MnLo
       date: "2026-10-30"
