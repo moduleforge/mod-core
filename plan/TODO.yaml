@@ -526,3 +526,13 @@ phases:
             branch: null
             commit: []
             merge: null
+        - number: 2
+          slug: harden-core-is-operator-profile
+          title: Harden Core Is Operator Profile
+          path: phase-11-identity-engine-proof-remediation/002-harden-core-is-operator-profile.md
+          done: false
+          tier: sonnet-high
+          git:
+            branch: null
+            commit: []
+            merge: null
