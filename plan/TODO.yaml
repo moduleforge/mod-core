@@ -545,11 +545,13 @@ phases:
           slug: document-service-account-app-binding
           title: Document Service Account App Binding
           path: phase-11-identity-engine-proof-remediation/003-document-service-account-app-binding.md
-          done: false
+          done: true
           tier: sonnet-low
+          digest: Documented the accepted app-binding contract (descriptive metadata, no authority over the app, no authority conferred, uniform post-authorization 422, accepted disclosure) in comments, OpenAPI and docs. No behavioural change, and the code already matched the accepted behaviour.
           git:
-            branch: null
-            commit: []
+            branch: plan/identity-model-impl-11-003
+            commit:
+                - b2b3953
             merge: null
         - number: 4
           slug: fix-sqlstate-and-invariants-doc-wording
