@@ -546,3 +546,13 @@ phases:
             branch: null
             commit: []
             merge: null
+        - number: 4
+          slug: fix-sqlstate-and-invariants-doc-wording
+          title: Fix SQLSTATE Allocation And Invariants Table Wording
+          path: phase-11-identity-engine-proof-remediation/004-fix-sqlstate-and-invariants-doc-wording.md
+          done: false
+          tier: haiku-med
+          git:
+            branch: null
+            commit: []
+            merge: null
