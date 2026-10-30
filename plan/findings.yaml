@@ -36,6 +36,15 @@ items:
         - priority:unspecified
         - effort:unspecified
       text: No findings filed and no sibling edits needed. Nothing in plan/notes needs editing.
+    - title: mod-authz operator-fn comments stale
+      id: nlxr
+      date: "2026-10-30"
+      tags:
+        - type:documentation
+        - plan/phase:identity-engine-proof-remediation
+        - priority:unspecified
+        - effort:unspecified
+      text: 'needs-sibling: mod-authz. model/migrations/0504_authz_target_group_members.sql (comment above authz_is_operator_actor: "core_is_operator_profile counts every system actor''s profile") and model/migrations/0505_grants.sql (header comment on trg_grants_1_actor: "core_is_operator_profile is true for every system actor''s profile, anonymous included") are stale: mod-core''s core_is_operator_profile now returns false for the anonymous system actor''s profile and for ended or suspended profiles and disabled holders. The explicit anonymous exclusion inside authz_is_operator_actor is now redundant defence in depth and may stay; the comments should say so.'
 closed:
     - id: 3RbA
       title: docs/architecture/identity-model-er.mmd and .
