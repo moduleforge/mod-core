@@ -575,3 +575,13 @@ items:
         - plan/phase:identity-engine-proof-remediation
         - plan/slug:identity-model-impl
       text: 'needs-sibling: mod-authz. model/migrations/0504_authz_target_group_members.sql (comment above authz_is_operator_actor: "core_is_operator_profile counts every system actor''s profile") and model/migrations/0505_grants.sql (header comment on trg_grants_1_actor: "core_is_operator_profile is true for every system actor''s profile, anonymous included") are stale: mod-core''s core_is_operator_profile now returns false for the anonymous system actor''s profile and for ended or suspended profiles and disabled holders. The explicit anonymous exclusion inside authz_is_operator_actor is now redundant defence in depth and may stay; the comments should say so.'
+    - title: Managed mode cannot apply a row filter
+      id: DfcS
+      date: "2026-10-30"
+      tags:
+        - type:enhancement
+        - priority:medium
+        - effort:medium
+        - plan/phase:identity-engine-proof-remediation
+        - plan/slug:identity-model-impl
+      text: 'needs-sibling: app-mfmanager. app-mfmanager api/pgownership/accessfuncs.go generateAccessFuncSQL hard-codes setup.GenerateFuncs(setup.NewGrantTableGenerator(), slugs), so a managed app''s private-schema accessible_<slug>_ids_for_actor functions can never carry a module''s row filter (mod-core setup.NewRowFilterGenerator, api/authz/setup/row_filter.go). Once a composed module (mod-users'' owning-party policy) adopts the filter on its own ApplyFuncs path, managed apps would list rows that module''s single-row Authorize refuses. The rewriter itself tolerates the hooked text: the predicate is schema-qualified (its function token follows a dot, its schema token is not in schemaFor), pg_catalog.current_setting is left as written, the wrapper''s extra JOIN entities is rewritten like the others, and the signature is unchanged. Needed: a way for the catalog or provisioner config to name the row-filter predicate (or pass a generator) and, if the predicate lives in a module schema, the app role''s EXECUTE on it.'
