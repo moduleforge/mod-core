@@ -555,3 +555,13 @@ items:
         - plan/phase:identity-final-coordination
         - plan/slug:identity-model-impl
       text: 'apps.go cites mod-users apps_user_accounts: api/httpapi/apps.go:50 names apps_user_accounts, a mod-users table; confirm it still exists under that name or reword (type:documentation, target mod-core)'
+    - title: 'display_test uses retired user_account slug:'
+      id: 9lLX
+      date: "2026-10-22"
+      tags:
+        - type:style
+        - priority:low
+        - effort:small
+        - plan/phase:identity-final-coordination
+        - plan/slug:identity-model-impl
+      text: 'display_test uses retired user_account slug: api/service/display_test.go:53 uses user_account as an unregistered-type fixture slug; optional cleanup needing a test code change (type:documentation)'
