@@ -64,3 +64,11 @@ Suggested role: tech-writer. Runs after task 003.
 - `AGENTS.md`: "SQLSTATE allocation" bullet.
 - `docs/architecture/entity-ownership.md`: the owner-domain invariants table.
 - `model/migrations/0001_baseline.sql`: `profiles_validate_invariants`.
+
+## Status
+
+- **Outcome:** succeeded. Date: 2026-10-30.
+- **9A80 (resolved, no edit):** `AGENTS.md` line 245 already presents the sibling codes as allocated ("The codes allocated to the other modules (a module may not yet raise every code in its block)"). This rewording was made by commit `abd1e37`. `rg -n "codes in use" AGENTS.md` returns no match. No other `AGENTS.md` or `docs/` statement about the SQLSTATE allocation needed changing.
+- **wL0j (resolved):** `docs/architecture/entity-ownership.md` line 27, the profile-owner row, now says the owner check is in the INSERT branch only of the `BEFORE INSERT OR UPDATE` trigger `profiles_validate_invariants` (`MF003`), and that the owner is immutable afterwards through `entities_owner_immutable`. Checked against `model/migrations/0001_baseline.sql`: the `profiles_check_invariants` function is at lines 1272-1358 (the trigger definition at 1356-1358). The owner check sits in the `IF TG_OP = 'INSERT'` branch (line 1326 onward; the subject comparison and `MF003` raise at lines 1344-1348). `entities_owner_immutable` is at lines 914-916. The code matches the finding; no difference.
+- **Other statements:** grep of `docs/`, `AGENTS.md` and `model/README.md` for `profiles_validate_invariants`, `profiles_check_invariants` and the allocation found no other statement needing change (`docs/architecture/type-entities.md` names only the function, in the search-path list).
+- **Validation:** check 1 (diff touches only `docs/architecture/entity-ownership.md`) passed. Check 2 (`codes in use` absent) passed. Check 3 (INSERT-branch wording and line citations) passed. Check 4 (no new links; `#the-ownership-subject` anchor exists) passed. Check 5 (no trailing spaces, one-line table cell) passed.
