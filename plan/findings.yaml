@@ -72,6 +72,15 @@ items:
         - priority:unspecified
         - effort:unspecified
       text: 'Triage findings nlxr (needs-sibling: mod-authz, stale comments) and U1kB (needs-sibling: mod-authz, group-member trigger re-checking held grants; decide whether that is intended).'
+    - title: 'Hook note: a Bash call containing git checkou'
+      id: J2V3
+      date: "2026-10-30"
+      tags:
+        - type:ambiguity
+        - plan/phase:identity-engine-proof-remediation
+        - priority:unspecified
+        - effort:unspecified
+      text: 'Hook note: a Bash call containing git checkout <path> was blocked by guard G-6 before it ran; agent used git restore instead, no impact.'
 closed:
     - id: 3RbA
       title: docs/architecture/identity-model-er.mmd and .
