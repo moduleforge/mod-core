@@ -557,7 +557,7 @@ phases:
           slug: fix-sqlstate-and-invariants-doc-wording
           title: Fix SQLSTATE Allocation And Invariants Table Wording
           path: phase-11-identity-engine-proof-remediation/004-fix-sqlstate-and-invariants-doc-wording.md
-          done: false
+          done: true
           tier: haiku-med
           digest: 'Reworded the profile-owner invariant row in docs/architecture/entity-ownership.md to name the INSERT branch of profiles_check_invariants and the post-insert immutability guarantee. AGENTS.md needed no edit: the bullet already reads as allocation (commit abd1e37).'
           git:
