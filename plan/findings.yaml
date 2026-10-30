@@ -18,15 +18,6 @@ items:
         - priority:high
         - effort:small
       text: 'needs-sibling: app-mfmanager. app-mfmanager api/pgownership/accessfuncs.go lists accessFuncCanonicalRelations (entities, grants, authz_actor_group_members, authz_target_group_members, types) and the single accessFuncCanonicalFunction type_is_or_descends_from, but mod-core''s setup.GrantTableGenerator output (api/authz/setup/grant_table.go; canonical lists in api/authz/setup/qualify.go) also names authz_operations (own arm''s ownership_confers test) and calls profile_own_subject. generateAccessFuncSQL only rewrites and re-scans names in its own map, so in managed mode both are emitted bare into the private-schema access functions and re-resolve against the calling app''s search_path, the shadowing hole the qualification exists to close (a shadow authz_operations or profile_own_subject could widen the own arm). TestGeneratedAccessFuncs_NameOnlyKnownRelations already fails on authz_operations against the current mod-core generator. Fix: add authz_operations to accessFuncCanonicalRelations and make accessFuncCanonicalFunction a list holding type_is_or_descends_from and profile_own_subject, resolving each via resolveFunctionSchema.'
-    - title: 'Findings filed against app-mfmanager: MnLo (t'
-      id: JXF7
-      date: "2026-10-30"
-      tags:
-        - type:ambiguity
-        - plan/phase:identity-engine-proof-remediation
-        - priority:unspecified
-        - effort:unspecified
-      text: 'Findings filed against app-mfmanager: MnLo (type:security, needs-sibling: app-mfmanager): accessfuncs.go canonical lists lack authz_operations and profile_own_subject; pre-existing failure of TestGeneratedAccessFuncs_NameOnlyKnownRelations. DfcS (type:enhancement, needs-sibling: app-mfmanager): managed mode hard-codes NewGrantTableGenerator and cannot apply a row filter.'
     - title: 'Ddx9 (mod-users store): mod-core part resolve'
       id: 8hQB
       date: "2026-10-30"
@@ -1051,4 +1042,11 @@ closed:
       title: Managed mode cannot apply a row filter
       disposition: promoted
       ref: DfcS
+      date: "2026-10-30"
+    - id: JXF7
+      title: 'Findings filed against app-mfmanager: MnLo (t'
+      disposition: dismissed
+      reason: |-
+        Duplicate of MnLo (and of DfcS): a summary note restating the two app-mfmanager findings,
+        both of which are promoted in this report.
       date: "2026-10-30"
