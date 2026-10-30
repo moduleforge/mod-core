@@ -588,7 +588,7 @@ phases:
             branch: plan/identity-model-impl-11-006
             commit:
                 - 85a3df7
-            merge: null
+            merge: b430cb61154f58138611773ecdbf68568b6621a1
         - number: 7
           slug: profile-lock-org-create-in-tx-policy-index
           title: Profile Row Lock Query, Trusted Organization CreateInTx And Policy Confirmation Index
