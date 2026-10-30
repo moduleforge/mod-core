@@ -24,8 +24,8 @@ items:
       tags:
         - type:enhancement
         - plan/phase:identity-engine-proof-remediation
-        - priority:unspecified
-        - effort:unspecified
+        - priority:medium
+        - effort:medium
       text: 'needs-sibling: app-mfmanager. app-mfmanager api/pgownership/accessfuncs.go generateAccessFuncSQL hard-codes setup.GenerateFuncs(setup.NewGrantTableGenerator(), slugs), so a managed app''s private-schema accessible_<slug>_ids_for_actor functions can never carry a module''s row filter (mod-core setup.NewRowFilterGenerator, api/authz/setup/row_filter.go). Once a composed module (mod-users'' owning-party policy) adopts the filter on its own ApplyFuncs path, managed apps would list rows that module''s single-row Authorize refuses. The rewriter itself tolerates the hooked text: the predicate is schema-qualified (its function token follows a dot, its schema token is not in schemaFor), pg_catalog.current_setting is left as written, the wrapper''s extra JOIN entities is rewritten like the others, and the signature is unchanged. Needed: a way for the catalog or provisioner config to name the row-filter predicate (or pass a generator) and, if the predicate lives in a module schema, the app role''s EXECUTE on it.'
     - title: 'Findings filed against app-mfmanager: MnLo (t'
       id: JXF7
