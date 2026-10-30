@@ -757,3 +757,13 @@ items:
         - plan/phase:identity-engine-proof-remediation
         - plan/slug:identity-model-impl
       text: 'needs-sibling: app-mfmanager. app-mfmanager api/pgownership/accessfuncs.go lists accessFuncCanonicalRelations (entities, grants, authz_actor_group_members, authz_target_group_members, types) and the single accessFuncCanonicalFunction type_is_or_descends_from, but mod-core''s setup.GrantTableGenerator output (api/authz/setup/grant_table.go; canonical lists in api/authz/setup/qualify.go) also names authz_operations (own arm''s ownership_confers test) and calls profile_own_subject. generateAccessFuncSQL only rewrites and re-scans names in its own map, so in managed mode both are emitted bare into the private-schema access functions and re-resolve against the calling app''s search_path, the shadowing hole the qualification exists to close (a shadow authz_operations or profile_own_subject could widen the own arm). TestGeneratedAccessFuncs_NameOnlyKnownRelations already fails on authz_operations against the current mod-core generator. Fix: add authz_operations to accessFuncCanonicalRelations and make accessFuncCanonicalFunction a list holding type_is_or_descends_from and profile_own_subject, resolving each via resolveFunctionSchema.'
+    - title: 'Ddx9 (mod-users store): mod-core part resolve'
+      id: 8hQB
+      date: "2026-10-30"
+      tags:
+        - type:security
+        - priority:high
+        - effort:medium
+        - plan/phase:identity-engine-proof-remediation
+        - plan/slug:identity-model-impl
+      text: 'Ddx9 (mod-users store): mod-core part resolved; decide whether it stays open for mod-users adoption (access_row_permitted predicate migration, ApplyFuncs wiring, BindAuthInputs in list transactions, paritytest extension).'
