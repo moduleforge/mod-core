@@ -585,3 +585,13 @@ items:
         - plan/phase:identity-engine-proof-remediation
         - plan/slug:identity-model-impl
       text: 'needs-sibling: app-mfmanager. app-mfmanager api/pgownership/accessfuncs.go generateAccessFuncSQL hard-codes setup.GenerateFuncs(setup.NewGrantTableGenerator(), slugs), so a managed app''s private-schema accessible_<slug>_ids_for_actor functions can never carry a module''s row filter (mod-core setup.NewRowFilterGenerator, api/authz/setup/row_filter.go). Once a composed module (mod-users'' owning-party policy) adopts the filter on its own ApplyFuncs path, managed apps would list rows that module''s single-row Authorize refuses. The rewriter itself tolerates the hooked text: the predicate is schema-qualified (its function token follows a dot, its schema token is not in schemaFor), pg_catalog.current_setting is left as written, the wrapper''s extra JOIN entities is rewritten like the others, and the signature is unchanged. Needed: a way for the catalog or provisioner config to name the row-filter predicate (or pass a generator) and, if the predicate lives in a module schema, the app role''s EXECUTE on it.'
+    - title: Index confirmed_by_profile_id?
+      id: X03I
+      date: "2026-10-30"
+      tags:
+        - type:optimization
+        - priority:low
+        - effort:small
+        - plan/phase:identity-engine-proof-remediation
+        - plan/slug:identity-model-impl
+      text: 'model/migrations/0001_baseline.sql: profile_policy_confirmations.confirmed_by_profile_id is a foreign key to profiles(entity_id) ON DELETE RESTRICT with no supporting index (the primary key leads with profile_id; profile_policy_confirmations_party_id_idx leads with party_id). Deleting a profile row therefore scans profile_policy_confirmations to evaluate the RESTRICT check. Profile deletion is rare so the cost is low today; add an index on confirmed_by_profile_id only if profile deletes or bulk cleanup become routine.'
