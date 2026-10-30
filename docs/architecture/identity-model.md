@@ -383,8 +383,8 @@ another name.
 - **Every request validates liveness once, in the authentication middleware,** in one database
   round trip: session not revoked or expired, principal not disabled, `prof` active and held by `sub`
   (or by the impersonation's target), and the profile still available (confinement, party gate and
-  party `min_acr`). `Authorize` trusts the installed context. Trusted system-actor contexts and the
-  anonymous context skip the check. Revocation latency is zero, or the cache TTL if a cache is
+  party `min_acr`). `Authorize` trusts the installed context. Only contexts carrying the explicit
+  system-actor marker (`opctx.IsSystemActor`) and the anonymous context skip the check. Revocation latency is zero, or the cache TTL if a cache is
   added later.
 - **The OIDC login return hands the tab a one-time code,** exchanged for that tab's tokens (a
   `login_handoff` challenge); a token is never placed in the redirect.
@@ -446,8 +446,9 @@ Computing liveness per request replaces three families of cascade-revocation tri
 - **`opctx` carries an `AuthContext`** {Principal, Profile, Impersonator, SessionID, CredentialID,
   ACR, AuthTime}. The effective actor is the Profile; the sudo-first rule is deleted.
 - **Prelude:** the operation-level assurance gate (`op.min_acr`, `max_auth_age`), applied only to a
-  context that carries a session or a credential (trusted system-actor contexts and the anonymous
-  context skip it). The own subject, `profile_own_subject(actor)` (the holder if the actor is a
+  context that carries a session or a credential (only contexts carrying the explicit
+  system-actor marker and the anonymous context skip it; a sessionless, credential-less context
+  without the marker is not exempt). The own subject, `profile_own_subject(actor)` (the holder if the actor is a
   user's personal profile, else none), is not a prelude input: the generated `accessible_*`
   functions compute it themselves. Liveness and profile availability, including the party `min_acr`,
   were already evaluated once per request by the authentication middleware.
@@ -580,7 +581,7 @@ Computing liveness per request replaces three families of cascade-revocation tri
   account's profile explicitly. A UI "copy grants from …" helper is optional and non-normative: it
   creates ordinary explicit grants.
 - **System actors** are principals with no credentials and no sessions; trusted code places their
-  profile on the context directly. They never own and may hold grants. They move to mod-core with
+  profile on the context with `opctx.WithSystemActor`, which sets the explicit system-actor marker. They never own and may hold grants. They move to mod-core with
   `core_ensure_system_actor(slug, name)`, callable from the migrations of any module that holds
   EXECUTE on it, which unblocks `billing.paddle_sync`. EXECUTE is revoked from `PUBLIC` because a
   system actor's profile is operator-trusted; it is held by the function owner (the

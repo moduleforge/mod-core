@@ -559,7 +559,8 @@ FROM types WHERE slug = 'entity'`, InstanceCollisionSlug); err != nil {
 // RowFilter, when set, models an implementation-level prelude gate: before any
 // arm, a non-nil target is refused (ErrForbidden) unless the named predicate,
 // called with the setup.RowFilterGenerator argument list (acting profile,
-// target id, target owner_id, AuthContext.SessionID, AuthContext.CredentialID),
+// target id, target owner_id, AuthContext.SessionID, AuthContext.CredentialID,
+// opctx.IsSystemActor),
 // returns true. NULL and a missing entities row refuse. This is the single-row
 // counterpart of an access function generated through
 // setup.NewRowFilterGenerator with the same predicate. A nil target (the
@@ -583,9 +584,9 @@ func (a *EntitySemantic) rowPermitted(ctx context.Context, actor, target int64) 
 	ac, _ := opctx.Auth(ctx)
 	var ok bool
 	if err := a.Pool.QueryRow(ctx, `SELECT COALESCE((
-    SELECT `+a.RowFilter+`($1::bigint, e.id, e.owner_id, $3::bigint, $4::bigint)
+    SELECT `+a.RowFilter+`($1::bigint, e.id, e.owner_id, $3::bigint, $4::bigint, $5::boolean)
     FROM entities e WHERE e.id = $2::bigint), false)`,
-		actor, target, ac.SessionID, ac.CredentialID).Scan(&ok); err != nil {
+		actor, target, ac.SessionID, ac.CredentialID, opctx.IsSystemActor(ctx)).Scan(&ok); err != nil {
 		return false, fmt.Errorf("authztest: row filter: %w", err)
 	}
 	return ok, nil

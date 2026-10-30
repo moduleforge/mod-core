@@ -69,7 +69,8 @@ SELECT e.id FROM entities e
   JOIN entities rf_e ON rf_e.id = rf_row.entity_id
   WHERE mod_example.access_row_permitted(p_actor_entity_id, rf_e.id, rf_e.owner_id,
     NULLIF(pg_catalog.current_setting('moduleforge.authz_session_id', true), '')::BIGINT,
-    NULLIF(pg_catalog.current_setting('moduleforge.authz_credential_id', true), '')::BIGINT)
+    NULLIF(pg_catalog.current_setting('moduleforge.authz_credential_id', true), '')::BIGINT,
+    NULLIF(pg_catalog.current_setting('moduleforge.authz_system_actor', true), '')::BOOLEAN)
 $$;
 
 CREATE OR REPLACE FUNCTION accessible_organization_ids_for_actor(p_actor_entity_id BIGINT, p_op_ids INT[])
@@ -143,7 +144,8 @@ SELECT e.id FROM entities e
   JOIN entities rf_e ON rf_e.id = rf_row.entity_id
   WHERE mod_example.access_row_permitted(p_actor_entity_id, rf_e.id, rf_e.owner_id,
     NULLIF(pg_catalog.current_setting('moduleforge.authz_session_id', true), '')::BIGINT,
-    NULLIF(pg_catalog.current_setting('moduleforge.authz_credential_id', true), '')::BIGINT)
+    NULLIF(pg_catalog.current_setting('moduleforge.authz_credential_id', true), '')::BIGINT,
+    NULLIF(pg_catalog.current_setting('moduleforge.authz_system_actor', true), '')::BOOLEAN)
 $$;
 
 CREATE OR REPLACE FUNCTION accessible_service_account_ids_for_actor(p_actor_entity_id BIGINT, p_op_ids INT[])
@@ -217,7 +219,8 @@ SELECT e.id FROM entities e
   JOIN entities rf_e ON rf_e.id = rf_row.entity_id
   WHERE mod_example.access_row_permitted(p_actor_entity_id, rf_e.id, rf_e.owner_id,
     NULLIF(pg_catalog.current_setting('moduleforge.authz_session_id', true), '')::BIGINT,
-    NULLIF(pg_catalog.current_setting('moduleforge.authz_credential_id', true), '')::BIGINT)
+    NULLIF(pg_catalog.current_setting('moduleforge.authz_credential_id', true), '')::BIGINT,
+    NULLIF(pg_catalog.current_setting('moduleforge.authz_system_actor', true), '')::BOOLEAN)
 $$;
 
 CREATE OR REPLACE FUNCTION accessible_legal_entity_ids_for_actor(p_actor_entity_id BIGINT, p_op_ids INT[])
@@ -291,7 +294,8 @@ SELECT e.id FROM entities e
   JOIN entities rf_e ON rf_e.id = rf_row.entity_id
   WHERE mod_example.access_row_permitted(p_actor_entity_id, rf_e.id, rf_e.owner_id,
     NULLIF(pg_catalog.current_setting('moduleforge.authz_session_id', true), '')::BIGINT,
-    NULLIF(pg_catalog.current_setting('moduleforge.authz_credential_id', true), '')::BIGINT)
+    NULLIF(pg_catalog.current_setting('moduleforge.authz_credential_id', true), '')::BIGINT,
+    NULLIF(pg_catalog.current_setting('moduleforge.authz_system_actor', true), '')::BOOLEAN)
 $$;
 
 CREATE OR REPLACE FUNCTION accessible_authz_actor_group_ids_for_actor(p_actor_entity_id BIGINT, p_op_ids INT[])
@@ -365,7 +369,8 @@ SELECT e.id FROM entities e
   JOIN entities rf_e ON rf_e.id = rf_row.entity_id
   WHERE mod_example.access_row_permitted(p_actor_entity_id, rf_e.id, rf_e.owner_id,
     NULLIF(pg_catalog.current_setting('moduleforge.authz_session_id', true), '')::BIGINT,
-    NULLIF(pg_catalog.current_setting('moduleforge.authz_credential_id', true), '')::BIGINT)
+    NULLIF(pg_catalog.current_setting('moduleforge.authz_credential_id', true), '')::BIGINT,
+    NULLIF(pg_catalog.current_setting('moduleforge.authz_system_actor', true), '')::BOOLEAN)
 $$;
 
 CREATE OR REPLACE FUNCTION accessible_authz_target_group_ids_for_actor(p_actor_entity_id BIGINT, p_op_ids INT[])
@@ -439,7 +444,8 @@ SELECT e.id FROM entities e
   JOIN entities rf_e ON rf_e.id = rf_row.entity_id
   WHERE mod_example.access_row_permitted(p_actor_entity_id, rf_e.id, rf_e.owner_id,
     NULLIF(pg_catalog.current_setting('moduleforge.authz_session_id', true), '')::BIGINT,
-    NULLIF(pg_catalog.current_setting('moduleforge.authz_credential_id', true), '')::BIGINT)
+    NULLIF(pg_catalog.current_setting('moduleforge.authz_credential_id', true), '')::BIGINT,
+    NULLIF(pg_catalog.current_setting('moduleforge.authz_system_actor', true), '')::BOOLEAN)
 $$;
 
 CREATE OR REPLACE FUNCTION accessible_type_ids_for_actor(p_actor_entity_id BIGINT, p_op_ids INT[])
@@ -513,7 +519,8 @@ SELECT e.id FROM entities e
   JOIN entities rf_e ON rf_e.id = rf_row.entity_id
   WHERE mod_example.access_row_permitted(p_actor_entity_id, rf_e.id, rf_e.owner_id,
     NULLIF(pg_catalog.current_setting('moduleforge.authz_session_id', true), '')::BIGINT,
-    NULLIF(pg_catalog.current_setting('moduleforge.authz_credential_id', true), '')::BIGINT)
+    NULLIF(pg_catalog.current_setting('moduleforge.authz_credential_id', true), '')::BIGINT,
+    NULLIF(pg_catalog.current_setting('moduleforge.authz_system_actor', true), '')::BOOLEAN)
 $$;
 
 CREATE OR REPLACE FUNCTION accessible_user_ids_for_actor(p_actor_entity_id BIGINT, p_op_ids INT[])
@@ -587,7 +594,8 @@ SELECT e.id FROM entities e
   JOIN entities rf_e ON rf_e.id = rf_row.entity_id
   WHERE mod_example.access_row_permitted(p_actor_entity_id, rf_e.id, rf_e.owner_id,
     NULLIF(pg_catalog.current_setting('moduleforge.authz_session_id', true), '')::BIGINT,
-    NULLIF(pg_catalog.current_setting('moduleforge.authz_credential_id', true), '')::BIGINT)
+    NULLIF(pg_catalog.current_setting('moduleforge.authz_credential_id', true), '')::BIGINT,
+    NULLIF(pg_catalog.current_setting('moduleforge.authz_system_actor', true), '')::BOOLEAN)
 $$;
 
 CREATE OR REPLACE FUNCTION accessible_tag_ids_for_actor(p_actor_entity_id BIGINT, p_op_ids INT[])
@@ -661,7 +669,8 @@ SELECT e.id FROM entities e
   JOIN entities rf_e ON rf_e.id = rf_row.entity_id
   WHERE mod_example.access_row_permitted(p_actor_entity_id, rf_e.id, rf_e.owner_id,
     NULLIF(pg_catalog.current_setting('moduleforge.authz_session_id', true), '')::BIGINT,
-    NULLIF(pg_catalog.current_setting('moduleforge.authz_credential_id', true), '')::BIGINT)
+    NULLIF(pg_catalog.current_setting('moduleforge.authz_credential_id', true), '')::BIGINT,
+    NULLIF(pg_catalog.current_setting('moduleforge.authz_system_actor', true), '')::BOOLEAN)
 $$;
 
 CREATE OR REPLACE FUNCTION accessible_task_ids_for_actor(p_actor_entity_id BIGINT, p_op_ids INT[])
@@ -735,5 +744,6 @@ SELECT e.id FROM entities e
   JOIN entities rf_e ON rf_e.id = rf_row.entity_id
   WHERE mod_example.access_row_permitted(p_actor_entity_id, rf_e.id, rf_e.owner_id,
     NULLIF(pg_catalog.current_setting('moduleforge.authz_session_id', true), '')::BIGINT,
-    NULLIF(pg_catalog.current_setting('moduleforge.authz_credential_id', true), '')::BIGINT)
+    NULLIF(pg_catalog.current_setting('moduleforge.authz_credential_id', true), '')::BIGINT,
+    NULLIF(pg_catalog.current_setting('moduleforge.authz_system_actor', true), '')::BOOLEAN)
 $$;

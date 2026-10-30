@@ -144,3 +144,14 @@ this text must describe, and after task 001 (same files).
   session invariant outcome.
 - mod-users (read-only): `api/internal/authz/authz.go` (`gated`, `authorizePrelude`).
 - `docs/architecture/type-level-authorization.md`: the trusted-context rule.
+
+## Status
+
+Outcome: succeeded (2026-10-30).
+
+- Added `AuthContext.SystemActor`, `opctx.IsSystemActor` (marker set, `Anonymous` false, `ImpersonatorPrincipalID` 0, positive `ProfileID`); `WithSystemActor` sets the marker (`api/opctx/opctx.go`, tests in `api/opctx/opctx_test.go`).
+- Rewrote the `Authorizer` "Trust and assurance" text, added "Implementation-level gates" with the list-side parity obligation, and extended `OwnerScopedTypeAuthorizer`'s doc (`api/authz/authz.go`).
+- Row-filter binding: `setup.BindAuthInputs` now also binds `opctx.IsSystemActor(ctx)`; the predicate gains a sixth argument `p_system_actor BOOLEAN` (NULL unbound, false/true bound). Golden file, `api/authz/setup/row_filter*.go`, `setup.go` doc, `api/internal/authztest/authztest.go` stand-in and tests updated.
+- Docs: `AGENTS.md`, `docs/architecture/type-level-authorization.md`, `docs/architecture/identity-model.md`.
+- Validation: unit tests, `make build`, `make test`, `api` lint, `model` verify, full integration suite (throwaway Postgres, removed), mod-users scratch-GOWORK build/vet/vet-integration and plan-state `make build.api` all passed; mod-users `git status --porcelain` unchanged (empty).
+- Decisions: see structured report.

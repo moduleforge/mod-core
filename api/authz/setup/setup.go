@@ -34,12 +34,14 @@
 // module-supplied predicate:
 //
 //	<schema>.<function>(p_actor_entity_id BIGINT, p_entity_id BIGINT,
-//	  p_owner_id BIGINT, p_session_id BIGINT, p_credential_id BIGINT) RETURNS BOOLEAN
+//	  p_owner_id BIGINT, p_session_id BIGINT, p_credential_id BIGINT,
+//	  p_system_actor BOOLEAN) RETURNS BOOLEAN
 //
 // NULL and false drop the row. The access-function signature above does not
-// change: BindAuthInputs binds the request's session and credential ids to the
-// caller's transaction, and the generated call passes them to the predicate.
-// A list query outside a bound transaction passes NULL for both, and the
+// change: BindAuthInputs binds the request's session id, credential id and
+// system-actor marker (opctx.IsSystemActor) to the caller's transaction, and
+// the generated call passes them to the predicate.
+// A list query outside a bound transaction passes NULL for all three, and the
 // predicate must treat that as untrusted (fail closed); the list then silently
 // returns fewer rows. The predicate runs once per candidate row. See
 // RowFilterGenerator for the full contract, and the paritytest package for

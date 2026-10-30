@@ -20,7 +20,8 @@ const testRowFilter = "mod_example.access_row_permitted"
 // RowFilterGenerator emits it for testRowFilter.
 const rowFilterCall = testRowFilter + `(p_actor_entity_id, rf_e.id, rf_e.owner_id,
     NULLIF(pg_catalog.current_setting('moduleforge.authz_session_id', true), '')::BIGINT,
-    NULLIF(pg_catalog.current_setting('moduleforge.authz_credential_id', true), '')::BIGINT)`
+    NULLIF(pg_catalog.current_setting('moduleforge.authz_credential_id', true), '')::BIGINT,
+    NULLIF(pg_catalog.current_setting('moduleforge.authz_system_actor', true), '')::BOOLEAN)`
 
 func mustRowFilter(t *testing.T, inner setup.AccessFuncGenerator) *setup.RowFilterGenerator {
 	t.Helper()
@@ -227,12 +228,33 @@ func TestBindAuthInputs(t *testing.T) {
 		if err := setup.BindAuthInputs(ctx, tx); err != nil {
 			t.Fatal(err)
 		}
-		if !strings.Contains(tx.sql, "pg_catalog.set_config($1, $2, true)") || !strings.Contains(tx.sql, "pg_catalog.set_config($3, $4, true)") {
+		if !strings.Contains(tx.sql, "pg_catalog.set_config($1, $2, true)") || !strings.Contains(tx.sql, "pg_catalog.set_config($3, $4, true)") || !strings.Contains(tx.sql, "pg_catalog.set_config($5, $6, true)") {
 			t.Errorf("unexpected statement %q", tx.sql)
 		}
-		want := []any{"moduleforge.authz_session_id", "4242", "moduleforge.authz_credential_id", "0"}
+		want := []any{"moduleforge.authz_session_id", "4242", "moduleforge.authz_credential_id", "0", "moduleforge.authz_system_actor", "false"}
 		if !slices.Equal(tx.args, want) {
 			t.Errorf("args = %v, want %v", tx.args, want)
+		}
+	})
+	t.Run("binds the system-actor marker only for a trusted system actor", func(t *testing.T) {
+		t.Parallel()
+		for _, tc := range []struct {
+			name string
+			ctx  context.Context
+			want string
+		}{
+			{"system actor", opctx.WithSystemActor(context.Background(), 1, 9), "true"},
+			{"sessionless user without marker", opctx.WithAuthContext(context.Background(), opctx.AuthContext{PrincipalID: 9, ProfileID: 9}), "false"},
+			{"marker with impersonator", opctx.WithAuthContext(context.Background(), opctx.AuthContext{ProfileID: 9, ImpersonatorPrincipalID: 3, SessionID: 1, SystemActor: true}), "false"},
+			{"marker with anonymous", opctx.WithAuthContext(context.Background(), opctx.AuthContext{ProfileID: 9, Anonymous: true, SystemActor: true}), "false"},
+		} {
+			tx := &recordingTx{}
+			if err := setup.BindAuthInputs(tc.ctx, tx); err != nil {
+				t.Fatalf("%s: %v", tc.name, err)
+			}
+			if got := tx.args[len(tx.args)-1]; got != tc.want || tx.args[len(tx.args)-2] != "moduleforge.authz_system_actor" {
+				t.Errorf("%s: args = %v, want system-actor value %q", tc.name, tx.args, tc.want)
+			}
 		}
 	})
 	t.Run("statement error is returned", func(t *testing.T) {
