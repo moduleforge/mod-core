@@ -90,6 +90,60 @@ items:
         - priority:unspecified
         - effort:unspecified
       text: Close followups 9A80 and wL0j. 9A80 is resolved by commit abd1e37 (AGENTS.md line 245); wL0j is resolved by commit b3152b0 (docs/architecture/entity-ownership.md line 27).
+    - title: mfmanager rewriter misses 2 canonicals
+      id: MnLo
+      date: "2026-10-30"
+      tags:
+        - type:security
+        - plan/phase:identity-engine-proof-remediation
+        - priority:unspecified
+        - effort:unspecified
+      text: 'needs-sibling: app-mfmanager. app-mfmanager api/pgownership/accessfuncs.go lists accessFuncCanonicalRelations (entities, grants, authz_actor_group_members, authz_target_group_members, types) and the single accessFuncCanonicalFunction type_is_or_descends_from, but mod-core''s setup.GrantTableGenerator output (api/authz/setup/grant_table.go; canonical lists in api/authz/setup/qualify.go) also names authz_operations (own arm''s ownership_confers test) and calls profile_own_subject. generateAccessFuncSQL only rewrites and re-scans names in its own map, so in managed mode both are emitted bare into the private-schema access functions and re-resolve against the calling app''s search_path, the shadowing hole the qualification exists to close (a shadow authz_operations or profile_own_subject could widen the own arm). TestGeneratedAccessFuncs_NameOnlyKnownRelations already fails on authz_operations against the current mod-core generator. Fix: add authz_operations to accessFuncCanonicalRelations and make accessFuncCanonicalFunction a list holding type_is_or_descends_from and profile_own_subject, resolving each via resolveFunctionSchema.'
+    - title: Managed mode cannot apply a row filter
+      id: DfcS
+      date: "2026-10-30"
+      tags:
+        - type:enhancement
+        - plan/phase:identity-engine-proof-remediation
+        - priority:unspecified
+        - effort:unspecified
+      text: 'needs-sibling: app-mfmanager. app-mfmanager api/pgownership/accessfuncs.go generateAccessFuncSQL hard-codes setup.GenerateFuncs(setup.NewGrantTableGenerator(), slugs), so a managed app''s private-schema accessible_<slug>_ids_for_actor functions can never carry a module''s row filter (mod-core setup.NewRowFilterGenerator, api/authz/setup/row_filter.go). Once a composed module (mod-users'' owning-party policy) adopts the filter on its own ApplyFuncs path, managed apps would list rows that module''s single-row Authorize refuses. The rewriter itself tolerates the hooked text: the predicate is schema-qualified (its function token follows a dot, its schema token is not in schemaFor), pg_catalog.current_setting is left as written, the wrapper''s extra JOIN entities is rewritten like the others, and the signature is unchanged. Needed: a way for the catalog or provisioner config to name the row-filter predicate (or pass a generator) and, if the predicate lives in a module schema, the app role''s EXECUTE on it.'
+    - title: 'Findings filed against app-mfmanager: MnLo (t'
+      id: JXF7
+      date: "2026-10-30"
+      tags:
+        - type:ambiguity
+        - plan/phase:identity-engine-proof-remediation
+        - priority:unspecified
+        - effort:unspecified
+      text: 'Findings filed against app-mfmanager: MnLo (type:security, needs-sibling: app-mfmanager): accessfuncs.go canonical lists lack authz_operations and profile_own_subject; pre-existing failure of TestGeneratedAccessFuncs_NameOnlyKnownRelations. DfcS (type:enhancement, needs-sibling: app-mfmanager): managed mode hard-codes NewGrantTableGenerator and cannot apply a row filter.'
+    - title: 'Ddx9 (mod-users store): mod-core part resolve'
+      id: 8hQB
+      date: "2026-10-30"
+      tags:
+        - type:ambiguity
+        - plan/phase:identity-engine-proof-remediation
+        - priority:unspecified
+        - effort:unspecified
+      text: 'Ddx9 (mod-users store): mod-core part resolved; decide whether it stays open for mod-users adoption (access_row_permitted predicate migration, ApplyFuncs wiring, BindAuthInputs in list transactions, paritytest extension).'
+    - title: 'Sequencing with task 006: the system-actor ma'
+      id: ZpGU
+      date: "2026-10-30"
+      tags:
+        - type:ambiguity
+        - plan/phase:identity-engine-proof-remediation
+        - priority:unspecified
+        - effort:unspecified
+      text: 'Sequencing with task 006: the system-actor marker likely adds a predicate argument; recommend mod-users adopt the hook only after 006 lands.'
+    - title: No plan/notes edit needed.
+      id: EVW9
+      date: "2026-10-30"
+      tags:
+        - type:ambiguity
+        - plan/phase:identity-engine-proof-remediation
+        - priority:unspecified
+        - effort:unspecified
+      text: No plan/notes edit needed.
 closed:
     - id: 3RbA
       title: docs/architecture/identity-model-er.mmd and .
