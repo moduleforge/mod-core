@@ -4,10 +4,10 @@ items:
       id: 9lLX
       date: "2026-10-22"
       tags:
-        - type:ambiguity
+        - type:style
         - plan/phase:identity-final-coordination
-        - priority:unspecified
-        - effort:unspecified
+        - priority:low
+        - effort:small
       text: 'display_test uses retired user_account slug: api/service/display_test.go:53 uses user_account as an unregistered-type fixture slug; optional cleanup needing a test code change (type:documentation)'
     - title: Close followup bRvr as resolved by this task
       id: aVUk
