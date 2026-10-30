@@ -556,3 +556,13 @@ phases:
             branch: null
             commit: []
             merge: null
+        - number: 5
+          slug: list-side-row-filter-hook
+          title: Module-Supplied Row Filter Hook For Generated Access Functions
+          path: phase-11-identity-engine-proof-remediation/005-list-side-row-filter-hook.md
+          done: false
+          tier: opus-high
+          git:
+            branch: null
+            commit: []
+            merge: null
