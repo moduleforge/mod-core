@@ -81,6 +81,15 @@ items:
         - priority:unspecified
         - effort:unspecified
       text: 'Hook note: a Bash call containing git checkout <path> was blocked by guard G-6 before it ran; agent used git restore instead, no impact.'
+    - title: Close followups 9A80 and wL0j. 9A80 is resolv
+      id: H0QP
+      date: "2026-10-30"
+      tags:
+        - type:ambiguity
+        - plan/phase:identity-engine-proof-remediation
+        - priority:unspecified
+        - effort:unspecified
+      text: Close followups 9A80 and wL0j. 9A80 is resolved by commit abd1e37 (AGENTS.md line 245); wL0j is resolved by commit b3152b0 (docs/architecture/entity-ownership.md line 27).
 closed:
     - id: 3RbA
       title: docs/architecture/identity-model-er.mmd and .
