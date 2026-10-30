@@ -387,6 +387,9 @@ items:
         - effort:small
         - plan/phase:identity-schema-and-entity-services
         - plan/slug:identity-model-impl
+        - resolution/task:phase-11-identity-engine-proof-remediation/002-harden-core-is-operator-profile.md
+        - resolution/plan:identity-model-impl
+        - resolution/commit:e3271710ae01175b7b776a3cf565db9f96086bf8
       text: |-
         core_is_operator_profile does not judge profile status; an ended operator-party membership still reports true. Confirm intent.
 
