@@ -36,15 +36,6 @@ items:
         - priority:high
         - effort:medium
       text: 'needs-sibling: mod-users. opctx.AuthContext now has an explicit SystemActor marker (set only by opctx.WithSystemActor; read with opctx.IsSystemActor). mod-users builds trust-bearing sessionless contexts with opctx.WithAuthContext and no marker: api/internal/service/helpers.go withActingProfile (sign-up flows) and api/internal/handlers/auth/oidc_flows.go (the actCtx built after the idp_jit profile is created). No production code in any sibling plan worktree calls opctx.WithSystemActor. mod-users'' gated() in api/internal/authz/authz.go infers a trusted system actor from SessionID == 0 && CredentialID == 0; it should key on opctx.IsSystemActor instead. Doing so makes those sessionless user contexts lose the assurance and owning-party exemption (the intended fail-closed outcome), so each such builder must be reviewed: a flow acting for a real user without a session should not be exempt, and a genuine system flow should use opctx.WithSystemActor. Also adopt setup.BindAuthInputs, which now binds the marker as the predicate''s p_system_actor argument.'
-    - title: mod-core parts of FAK8, 0b75 and h0m8 resolve
-      id: p7RL
-      date: "2026-10-30"
-      tags:
-        - type:ambiguity
-        - plan/phase:identity-engine-proof-remediation
-        - priority:unspecified
-        - effort:unspecified
-      text: mod-core parts of FAK8, 0b75 and h0m8 resolved; they live in mod-users store, so the manager decides whether they stay open for mod-users adoption.
     - title: 'mod-users adoption: lockProfile uses dblock.N'
       id: T9ZL
       date: "2026-10-30"
@@ -1037,4 +1028,12 @@ closed:
       title: Index confirmed_by_profile_id?
       disposition: promoted
       ref: X03I
+      date: "2026-10-30"
+    - id: p7RL
+      title: mod-core parts of FAK8, 0b75 and h0m8 resolve
+      disposition: dismissed
+      reason: |-
+        Not actionable as a finding: process note, manager handles the mod-users-store items FAK8,
+        0b75 and h0m8. Their mod-core parts are done (phase 11 task 007 Status); the mod-users adoption
+        work is carried by T9ZL. Carried in flagged_for_manager.
       date: "2026-10-30"
