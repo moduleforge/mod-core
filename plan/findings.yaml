@@ -36,15 +36,6 @@ items:
         - priority:high
         - effort:medium
       text: 'needs-sibling: mod-users. opctx.AuthContext now has an explicit SystemActor marker (set only by opctx.WithSystemActor; read with opctx.IsSystemActor). mod-users builds trust-bearing sessionless contexts with opctx.WithAuthContext and no marker: api/internal/service/helpers.go withActingProfile (sign-up flows) and api/internal/handlers/auth/oidc_flows.go (the actCtx built after the idp_jit profile is created). No production code in any sibling plan worktree calls opctx.WithSystemActor. mod-users'' gated() in api/internal/authz/authz.go infers a trusted system actor from SessionID == 0 && CredentialID == 0; it should key on opctx.IsSystemActor instead. Doing so makes those sessionless user contexts lose the assurance and owning-party exemption (the intended fail-closed outcome), so each such builder must be reviewed: a flow acting for a real user without a session should not be exempt, and a genuine system flow should use opctx.WithSystemActor. Also adopt setup.BindAuthInputs, which now binds the marker as the predicate''s p_system_actor argument.'
-    - title: 'WZTj: largely satisfied by core_ensure_system'
-      id: m8Wd
-      date: "2026-10-30"
-      tags:
-        - type:ambiguity
-        - plan/phase:identity-engine-proof-remediation
-        - priority:unspecified
-        - effort:unspecified
-      text: 'WZTj: largely satisfied by core_ensure_system_actor(slug, name) in model/migrations/0001_baseline.sql and service.SystemActorProfileID; remaining work is a declarative seeding mechanism plus EXECUTE grant story. Suggest manager retarget or annotate WZTj.'
     - title: Downstream finding FZSa (type:bug, needs-sibl
       id: go3w
       date: "2026-10-30"
@@ -1045,4 +1036,13 @@ closed:
         finds only an unrelated mod-users function), and the authoritative contract in
         api/authz/setup/row_filter.go lines 70-77 and AGENTS.md (authz/setup row) already lists six
         arguments including p_system_actor. FZSa carries the six-argument adoption.
+      date: "2026-10-30"
+    - id: m8Wd
+      title: 'WZTj: largely satisfied by core_ensure_system'
+      disposition: dismissed
+      reason: |-
+        Not actionable here: process note, manager handles retargeting. It suggests the manager
+        annotate or retarget WZTj (a mod-users project-store item); the remaining work it names (a
+        declarative seeding mechanism and EXECUTE grant story) already lives in WZTj. Carried in
+        flagged_for_manager.
       date: "2026-10-30"
