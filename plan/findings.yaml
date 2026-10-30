@@ -216,6 +216,15 @@ items:
         - priority:unspecified
         - effort:unspecified
       text: 'mod-users adoption: lockProfile uses dblock.New(tx).GetProfileByEntityIDForUpdate with coredb.Profile conversion; bootstrap createOrganization uses svcs.Organization.CreateInTx(ctx, tx, in, service.WithoutOwner()) plus ObserveAfterCommit after commit; dropPolicyConfirmations needs no change.'
+    - title: mod-repos does not build against current mod-
+      id: pyAX
+      date: "2026-10-30"
+      tags:
+        - type:ambiguity
+        - plan/phase:identity-engine-proof-remediation
+        - priority:unspecified
+        - effort:unspecified
+      text: mod-repos does not build against current mod-core even before this task; sibling-side issue, not filed as a followup.
 closed:
     - id: 3RbA
       title: docs/architecture/identity-model-er.mmd and .
