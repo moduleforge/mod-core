@@ -545,3 +545,13 @@ items:
           The invariants table says the profile-owner rule is enforced by a 'BEFORE INSERT' trigger profiles_validate_invariants. The trigger is BEFORE INSERT OR UPDATE ON profiles; only the owner check (invariant 6) is INSERT-gated inside the function. Minor imprecision, harmless to a reader.
         recommendation:
           Say 'the INSERT branch of the profiles_validate_invariants trigger' or leave as is.
+    - title: 'apps.go cites mod-users apps_user_accounts: a'
+      id: 5N3e
+      date: "2026-10-22"
+      tags:
+        - type:documentation
+        - priority:low
+        - effort:small
+        - plan/phase:identity-final-coordination
+        - plan/slug:identity-model-impl
+      text: 'apps.go cites mod-users apps_user_accounts: api/httpapi/apps.go:50 names apps_user_accounts, a mod-users table; confirm it still exists under that name or reword (type:documentation, target mod-core)'
