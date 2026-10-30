@@ -40,7 +40,9 @@ for the rationale behind the Postgres + goose choices.
   - `profile_policy_confirmations.sql` — `UpsertProfilePolicyConfirmation`, `GetProfilePolicyConfirmation`, `DeleteProfilePolicyConfirmation`
   - `apps.sql` — `InsertApp`, `UpdateApp`, `GetAppByUUID`, `GetAppBySlug`, `ListApps` (all carry `invite_only`)
   - `field_crypto_keys.sql` — field-encryption key management
+- `lockqueries/` — sqlc query files for row-locking reads (`profiles.sql` — `GetProfileByEntityIDForUpdate`), generated into a separate package so `coredb.Querier` does not grow
 - `db/` — sqlc-generated Go code (do not edit)
+- `dblock/` — sqlc-generated Go code for `lockqueries/` (do not edit)
 - `scripts/shadow-db-lint.sh` — ephemeral-Postgres lint runner
 - `sqlc.yaml` — sqlc v2 configuration
 

@@ -1715,6 +1715,10 @@ CREATE TABLE profile_policy_confirmations (
   PRIMARY KEY (profile_id, party_id)
 );
 
+-- The primary key leads with profile_id; this index serves per-party lookups
+-- and deletes (for example dropping all confirmations for a party).
+CREATE INDEX profile_policy_confirmations_party_id_idx ON profile_policy_confirmations(party_id);
+
 -- field_crypto_keys holds every AES-256-GCM field-encryption key this
 -- database has ever used: exactly one active key (retired_at IS NULL),
 -- which all new encryption uses, plus an indefinite number of retired,

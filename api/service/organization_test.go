@@ -407,3 +407,141 @@ func TestOrganizationService_Update_LegalFormAndRegistrationNumber(t *testing.T)
 		}
 	}
 }
+
+// failIfCalledAuthz fails the test when any authorization method is called.
+type failIfCalledAuthz struct{ t *testing.T }
+
+func (a failIfCalledAuthz) Authorize(context.Context, string, *int64) error {
+	a.t.Helper()
+	a.t.Error("CreateInTx must not call the Authorizer")
+	return ErrForbidden
+}
+
+func newCorpServiceRec(t *testing.T, q *mockQuerier, rec *recordingObserver) *OrganizationService {
+	t.Helper()
+	return &OrganizationService{
+		db:             newFakeDB(),
+		az:             failIfCalledAuthz{t},
+		obs:            observer.NewObserverGroup(rec),
+		cipher:         testRotatingCipher(t),
+		newQuerier:     mockQuerierFactory(q),
+		entityResolver: testEntityResolver(),
+		typeResolver:   testTypeResolver(q),
+	}
+}
+
+func TestOrganizationCreateInTx_NormalizesAndObserves(t *testing.T) {
+	q := newMockQuerier()
+	rec := &recordingObserver{}
+	svc := newCorpServiceRec(t, q, rec)
+
+	org, u, id, err := svc.CreateInTx(authedCtx(), &fakeTx{}, CreateOrganizationInput{
+		LegalName: "  Acme  ", LegalForm: " llc ", Jurisdiction: "  ", RegistrationNumber: "", TaxID: "  12-3456789 ",
+	})
+	if err != nil {
+		t.Fatalf("CreateInTx: %v", err)
+	}
+	if org.LegalName != "Acme" || org.LegalForm != "llc" {
+		t.Errorf("legal_name/form = %q/%q; want trimmed Acme/llc", org.LegalName, org.LegalForm)
+	}
+	if org.Jurisdiction.Valid || org.RegistrationNumber.Valid {
+		t.Errorf("blank jurisdiction/registration_number stored %+v / %+v; want NULL", org.Jurisdiction, org.RegistrationNumber)
+	}
+	if len(org.TaxID) == 0 || strings.Contains(string(org.TaxID), "12-3456789") {
+		t.Errorf("tax_id = %q; want a non-empty encrypted blob", org.TaxID)
+	}
+	plain, err := svc.cipher.DecryptOrganizationTaxID(context.Background(), id, org.TaxID)
+	if err != nil || plain != "12-3456789" {
+		t.Errorf("decrypted tax_id = %q, %v; want trimmed plaintext", plain, err)
+	}
+	row := q.entities[u]
+	if row.ID != id || row.OwnerID.Int64 != actingUserID || row.CreatedByProfileID.Int64 != actingProfileID {
+		t.Errorf("entity = %+v; want default owner/creator of the acting profile", row)
+	}
+
+	if len(rec.observeCalls) != 1 {
+		t.Fatalf("in-tx observe calls = %d; want 1", len(rec.observeCalls))
+	}
+	c := rec.observeCalls[0]
+	if c.op != "create" || c.resource != "organization" || c.targetEntityID == nil || *c.targetEntityID != id {
+		t.Errorf("observe call = %+v; want create/organization on entity %d", c, id)
+	}
+	after, ok := c.after.(map[string]any)
+	if !ok || after["tax_id"] != "set" || after["legal_name"] != "Acme" || after["uuid"] != u.String() {
+		t.Errorf("audit map = %#v; want legal_name Acme, tax_id set, uuid", c.after)
+	}
+	if len(rec.observeAfterCommitCalls) != 0 {
+		t.Error("CreateInTx must leave ObserveAfterCommit to the caller")
+	}
+}
+
+func TestOrganizationCreateInTx_NoTaxIDAudit(t *testing.T) {
+	q := newMockQuerier()
+	rec := &recordingObserver{}
+	svc := newCorpServiceRec(t, q, rec)
+	org, _, _, err := svc.CreateInTx(authedCtx(), &fakeTx{}, CreateOrganizationInput{LegalName: "Acme", LegalForm: "corporation", TaxID: "   "})
+	if err != nil {
+		t.Fatalf("CreateInTx: %v", err)
+	}
+	if org.TaxID != nil {
+		t.Errorf("tax_id = %q; want nil for a blank tax_id", org.TaxID)
+	}
+	if after := rec.observeCalls[0].after.(map[string]any); after["tax_id"] != "unchanged" {
+		t.Errorf("audit tax_id = %v; want unchanged", after["tax_id"])
+	}
+}
+
+func TestOrganizationCreateInTx_Validation(t *testing.T) {
+	for name, in := range map[string]CreateOrganizationInput{
+		"blank legal_name": {LegalName: "  ", LegalForm: "corporation"},
+		"missing form":     {LegalName: "Acme"},
+		"unknown form":     {LegalName: "Acme", LegalForm: "club"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			q := newMockQuerier()
+			rec := &recordingObserver{}
+			svc := newCorpServiceRec(t, q, rec)
+			seeded := len(q.entitiesByID)
+			_, _, _, err := svc.CreateInTx(authedCtx(), &fakeTx{}, in)
+			if !errors.Is(err, ErrInvalidInput) {
+				t.Errorf("err = %v; want ErrInvalidInput", err)
+			}
+			if len(q.entitiesByID) != seeded || len(rec.observeCalls) != 0 {
+				t.Error("rows written or observer called for invalid input")
+			}
+		})
+	}
+}
+
+func TestOrganizationCreateInTx_ExplicitOwnerOptions(t *testing.T) {
+	q := newMockQuerier()
+	svc := newCorpServiceRec(t, q, &recordingObserver{})
+	in := CreateOrganizationInput{LegalName: "Acme", LegalForm: "corporation"}
+
+	_, u, _, err := svc.CreateInTx(context.Background(), &fakeTx{}, in, WithoutOwner(), WithCreatedBy(654))
+	if err != nil {
+		t.Fatalf("WithoutOwner: %v", err)
+	}
+	if row := q.entities[u]; row.OwnerID.Valid || row.CreatedByProfileID.Int64 != 654 {
+		t.Errorf("entity = %+v; want NULL owner, created_by 654", row)
+	}
+
+	_, u, _, err = svc.CreateInTx(authedCtx(), &fakeTx{}, in, WithOwner(321))
+	if err != nil {
+		t.Fatalf("WithOwner: %v", err)
+	}
+	if row := q.entities[u]; row.OwnerID != (pgtype.Int8{Int64: 321, Valid: true}) {
+		t.Errorf("owner = %+v; want 321", row.OwnerID)
+	}
+}
+
+func TestOrganizationCreateInTx_ObserverErrorPropagates(t *testing.T) {
+	q := newMockQuerier()
+	boom := errors.New("observer boom")
+	rec := &recordingObserver{observeErr: boom}
+	svc := newCorpServiceRec(t, q, rec)
+	_, _, _, err := svc.CreateInTx(authedCtx(), &fakeTx{}, CreateOrganizationInput{LegalName: "Acme", LegalForm: "corporation"})
+	if !errors.Is(err, boom) {
+		t.Errorf("err = %v; want the observer error (the caller rolls back)", err)
+	}
+}

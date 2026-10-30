@@ -91,6 +91,10 @@ func (f *fakeOrganizationService) Create(_ context.Context, _ coredb.Querier, _ 
 	return f.createCorp, f.createUUID, f.err
 }
 
+func (f *fakeOrganizationService) CreateInTx(_ context.Context, _ pgx.Tx, _ service.CreateOrganizationInput, _ ...service.CreateOption) (coredb.Organization, uuid.UUID, int64, error) {
+	return coredb.Organization{}, uuid.UUID{}, 0, nil
+}
+
 func (f *fakeOrganizationService) GetByEntityUUID(_ context.Context, _ coredb.Querier, _ uuid.UUID) (service.EntityView, error) {
 	return f.profile, f.err
 }
