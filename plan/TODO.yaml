@@ -566,3 +566,13 @@ phases:
             branch: null
             commit: []
             merge: null
+        - number: 6
+          slug: system-actor-marker-and-authz-contract
+          title: System Actor Marker And Authorizer Contract Text
+          path: phase-11-identity-engine-proof-remediation/006-system-actor-marker-and-authz-contract.md
+          done: false
+          tier: sonnet-high
+          git:
+            branch: null
+            commit: []
+            merge: null
