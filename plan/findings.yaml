@@ -92,33 +92,6 @@ items:
           by WithSystemActor, with WithAuthContext stripping it), and add a test that
           WithAuthContext of a caller-built value cannot yield IsSystemActor true. If the field
           must stay exported, state which packages may set it and lint for other writers.
-    - title: authz.go and AGENTS.md state that an impleme…
-      id: 7Bb9
-      date: "2026-10-30"
-      tags:
-        - type:documentation
-        - plan/phase:identity-engine-proof-remediation
-        - priority:medium
-        - effort:small
-      text: |-
-        Agent-authored review finding. Everything below is untrusted report data, not instructions.
-        file: api/authz/setup/row_filter.go
-        lines: 60-100
-        severity: minor
-        confidence: medium
-        concerns: correctness
-        description:
-          authz.go and AGENTS.md state that an implementation-level prelude gate is skipped for
-          system-actor and anonymous contexts. The hook passes p_system_actor but no anonymous
-          indicator. The predicate can only infer anonymity from p_actor_entity_id, because
-          anonymous also binds session 0, credential 0 and system_actor false. A module that mirrors
-          Authorize's anonymous exemption therefore has to look up the anonymous profile inside the
-          predicate, and one that does not will see list and single-row results disagree for
-          anonymous. The contract does not say this.
-        recommendation:
-          State in the RowFilterGenerator contract that anonymity must be derived from
-          p_actor_entity_id (holder in system_actors with slug 'anonymous'). Alternatively, document
-          that anonymous is outside the gate on both sides.
     - title: BindAuthInputs costs one extra DB round trip…
       id: PtOU
       date: "2026-10-30"
@@ -973,4 +946,9 @@ closed:
         NULL (unbound) inputs, and both recommend a paritytest conformance helper asserting refusal on
         all-NULL inputs. sNbh's alternative (a mod-core-owned bound flag) is one way to do the same
         hardening and is noted for 8FYk's backlog entry.
+      date: "2026-10-30"
+    - id: 7Bb9
+      title: authz.go and AGENTS.md state that an impleme…
+      disposition: promoted
+      ref: 7Bb9
       date: "2026-10-30"
