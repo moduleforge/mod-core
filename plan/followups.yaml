@@ -270,6 +270,9 @@ items:
         - type:bug
         - priority:low
         - effort:small
+        - resolution/task:phase-11-identity-engine-proof-remediation/002-harden-core-is-operator-profile.md
+        - resolution/plan:identity-model-impl
+        - resolution/commit:e3271710ae01175b7b776a3cf565db9f96086bf8
       text: 'Identity-model plan finding (mod-authz decision A11): core_is_operator_profile returns true for the anonymous system actor''s profile. mod-authz''s triggers exclude it explicitly; mod-core should exclude it inside the function too so every consumer gets the same answer. Check against the mod-core api surface note and the owner-domain/operator triggers added in the identity-model plan.'
     - title: 'Requirement 7: file a followup for docs-mf-st'
       id: S25w
