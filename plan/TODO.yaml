@@ -550,7 +550,8 @@ phases:
           digest: Documented the accepted app-binding contract (descriptive metadata, no authority over the app, no authority conferred, uniform post-authorization 422, accepted disclosure) in comments, OpenAPI and docs. No behavioural change, and the code already matched the accepted behaviour.
           git:
             branch: plan/identity-model-impl-11-003
-            commit: []
+            commit:
+                - b2b3953
             merge: null
         - number: 4
           slug: fix-sqlstate-and-invariants-doc-wording
