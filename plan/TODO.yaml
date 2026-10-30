@@ -573,7 +573,7 @@ phases:
           tier: opus-high
           digest: 'Added a module-agnostic list-side row-filter hook to mod-core: setup.NewRowFilterGenerator wraps any access-function generator so every row from every arm passes a module-supplied predicate (actor, entity id, owner id, session id, credential id) returning BOOLEAN, NULL treated as false. Request authentication reaches the predicate through setup.BindAuthInputs (transaction-local settings), so the accessible_<slug>_ids_for_actor signature and call sites are unchanged. Without the hook the generated text is byte-identical to before (golden test recorded before any change). Single-row stand-in gained a matching RowFilter gate; new exported test-support package paritytest.Compare drives a hooked parity test. Mutation checks confirm the tests fail without the filter. mod-users builds unchanged; mod-users must still adopt the hook.'
           git:
-            branch: null
+            branch: plan/identity-model-impl-11-005
             commit: []
             merge: null
         - number: 6
