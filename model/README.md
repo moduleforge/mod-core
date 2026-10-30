@@ -18,7 +18,8 @@ The baseline also enforces the database invariants (owner domain `MF003`, profil
 platform settings `MF005`; `MF002` is retired), defines the SQL functions other modules call
 (`core_create_entity`, `core_ensure_system_actor`, `is_profile`, `profile_ownership_subject`,
 `profile_own_subject`, `core_is_operator_profile`, `core_claim_operator_party`) and seeds the
-`anonymous` system actor. It is extracted from mod-users so that any downstream module can depend on a
+`anonymous` system actor. `core_is_operator_profile` is false for an ended or suspended profile, for a
+profile whose holder is disabled (`principals.disabled_at`) and for the `anonymous` actor's profile. It is extracted from mod-users so that any downstream module can depend on a
 stable, shared identity schema without pulling in mod-users application logic.
 
 See [../docs/mf-standards/architecture/db-considerations.md](../docs/mf-standards/architecture/db-considerations.md)

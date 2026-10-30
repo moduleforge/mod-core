@@ -1628,6 +1628,18 @@ INSERT INTO platform_settings (id, operator_party_id) VALUES (1, NULL);
 -- service account owned by the operator party. With no operator party set,
 -- only system actors' profiles qualify. mod-authz adds the "group owned by
 -- the operator party" case itself.
+--
+-- Excluded, whatever the profile's party or holder:
+--   * a profile whose status is 'ended' or 'suspended' ('invited' and 'active'
+--     profiles qualify, so a grant to an operator profile before it is
+--     accepted keeps working);
+--   * a profile whose holder is a disabled principal
+--     (principals.disabled_at IS NOT NULL);
+--   * the anonymous system actor's profile (holder in system_actors with
+--     slug 'anonymous'), so every consumer gets the same answer without
+--     excluding it themselves.
+-- Request-time liveness still runs in the host's authentication middleware;
+-- these exclusions are defence in depth.
 -- +goose StatementBegin
 CREATE FUNCTION core_is_operator_profile(p_profile_id BIGINT) RETURNS BOOLEAN
 LANGUAGE sql STABLE
@@ -1639,6 +1651,17 @@ AS $$
       JOIN public.entities h ON h.id = p.holder_id
       LEFT JOIN public.platform_settings s ON s.id = 1
      WHERE p.entity_id = p_profile_id
+       AND p.status IN ('invited', 'active')
+       AND NOT EXISTS (
+             SELECT 1 FROM public.principals pr
+              WHERE pr.entity_id = p.holder_id
+                AND pr.disabled_at IS NOT NULL
+           )
+       AND NOT EXISTS (
+             SELECT 1 FROM public.system_actors sa
+              WHERE sa.entity_id = p.holder_id
+                AND sa.slug = 'anonymous'
+           )
        AND (
              (s.operator_party_id IS NOT NULL AND p.party_id = s.operator_party_id)
           OR public.type_is_or_descends_from(h.fundamental_type_id, 'system_actor')

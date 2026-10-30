@@ -101,3 +101,12 @@ which also edits `0001_baseline.sql`.
   functions table, and decision D23 in
   [decisions and resolutions](../notes/decisions-and-resolutions.md) (liveness runs in the host's
   authentication middleware; this change is defence in depth, not a replacement).
+
+## Status
+
+Outcome: succeeded (2026-10-30). Resolves `Q6ZQ`, `wZYK`, `O75M`.
+
+- `core_is_operator_profile` (`model/migrations/0001_baseline.sql`, edited in place) now requires profile status `invited` or `active`, no disabled holder principal, and a holder that is not the `anonymous` system actor. Signature, `LANGUAGE sql STABLE`, `search_path` and grants unchanged.
+- Tests in `api/types/schema_functions_integration_test.go`: the negative cases failed before the change and pass after; positive cases passed both ways. Full integration suite passed against a throwaway Postgres (removed afterwards).
+- Docs updated: `AGENTS.md`, `model/README.md`, `docs/architecture/type-entities.md`.
+- Findings filed: `nlxr` (stale mod-authz comments), `U1kB` (mod-authz group-member trigger re-checks held grants).
