@@ -31,10 +31,10 @@ items:
       id: FZSa
       date: "2026-10-30"
       tags:
-        - type:bug
+        - type:security
         - plan/phase:identity-engine-proof-remediation
-        - priority:unspecified
-        - effort:unspecified
+        - priority:high
+        - effort:medium
       text: 'needs-sibling: mod-users. opctx.AuthContext now has an explicit SystemActor marker (set only by opctx.WithSystemActor; read with opctx.IsSystemActor). mod-users builds trust-bearing sessionless contexts with opctx.WithAuthContext and no marker: api/internal/service/helpers.go withActingProfile (sign-up flows) and api/internal/handlers/auth/oidc_flows.go (the actCtx built after the idp_jit profile is created). No production code in any sibling plan worktree calls opctx.WithSystemActor. mod-users'' gated() in api/internal/authz/authz.go infers a trusted system actor from SessionID == 0 && CredentialID == 0; it should key on opctx.IsSystemActor instead. Doing so makes those sessionless user contexts lose the assurance and owning-party exemption (the intended fail-closed outcome), so each such builder must be reviewed: a flow acting for a real user without a session should not be exempt, and a genuine system flow should use opctx.WithSystemActor. Also adopt setup.BindAuthInputs, which now binds the marker as the predicate''s p_system_actor argument.'
     - title: 'j75L and qvSR: mod-core parts resolved; both'
       id: XXY6
