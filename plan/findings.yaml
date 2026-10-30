@@ -63,6 +63,15 @@ items:
         - priority:unspecified
         - effort:unspecified
       text: Close Q6ZQ, wZYK and O75M (resolved by this task).
+    - title: 'Triage findings nlxr (needs-sibling: mod-auth'
+      id: fM43
+      date: "2026-10-30"
+      tags:
+        - type:ambiguity
+        - plan/phase:identity-engine-proof-remediation
+        - priority:unspecified
+        - effort:unspecified
+      text: 'Triage findings nlxr (needs-sibling: mod-authz, stale comments) and U1kB (needs-sibling: mod-authz, group-member trigger re-checking held grants; decide whether that is intended).'
 closed:
     - id: 3RbA
       title: docs/architecture/identity-model-er.mmd and .
