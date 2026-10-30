@@ -40,10 +40,10 @@ items:
       id: pyAX
       date: "2026-10-30"
       tags:
-        - type:ambiguity
+        - type:bug
         - plan/phase:identity-engine-proof-remediation
-        - priority:unspecified
-        - effort:unspecified
+        - priority:medium
+        - effort:medium
       text: mod-repos does not build against current mod-core even before this task; sibling-side issue, not filed as a followup.
     - title: OrganizationServicer (exported interface tha…
       id: U6SE
