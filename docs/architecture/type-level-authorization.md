@@ -288,6 +288,79 @@ another type's function:
 
 The generated SQL never reads `entities.created_by_profile_id`: creation provenance is not authority.
 
+## The row-filter hook
+
+An `Authorizer` implementation may refuse a target in its prelude, before any arm, for reasons the
+four arms do not express. One example is an owning-party policy: the acting profile is outside the
+party that owns the target, and the request's session or credential does not meet that party's
+authentication requirements. The arms alone would then list rows that single-row `Authorize`
+refuses. The row-filter hook lets the module apply the same gate on the list side. mod-core supplies
+the call and its arguments, and the module supplies the predicate. mod-core knows nothing of what
+the predicate tests.
+
+**What the module supplies.** A `BOOLEAN` SQL function, named as `schema.function`:
+
+```sql
+<schema>.<function>(
+    p_actor_entity_id BIGINT,  -- the acting profile (the access function's own argument)
+    p_entity_id       BIGINT,  -- the candidate row's entities.id
+    p_owner_id        BIGINT,  -- the candidate row's entities.owner_id; NULL when unowned
+    p_session_id      BIGINT,  -- AuthContext.SessionID as bound; 0 = no session
+    p_credential_id   BIGINT   -- AuthContext.CredentialID as bound; 0 = no credential
+) RETURNS BOOLEAN
+```
+
+The arguments are positional, in this order. A row is listed only when the predicate returns
+`true`. Both `false` and `NULL` drop the row (fail closed).
+
+**How it is installed.** `setup.NewRowFilterGenerator(inner, "schema.function")` wraps another
+generator. `inner` is usually `setup.NewGrantTableGenerator()`, or a module's decorating generator
+around it, so the filter also covers arms the decorator appends. Pass the result to `ApplyFuncs`
+(or `GenerateFuncs`) in place of `inner`. The wrapper selects from the inner body as a derived
+table, joins `entities` for `owner_id`, and calls the predicate once per row of the deduplicated
+union, so no arm can admit a row the predicate rejects. The function name is validated: it must be
+two lower_snake_case identifiers of at most 63 bytes each, the schema must not be a system schema,
+and the schema must not share a name with a canonical reference. It is emitted exactly as written.
+Qualification leaves it alone and does not add it to the canonical lists. Qualification does
+qualify the wrapper's own `entities` join. Without the hook, `GenerateFuncs`, `ApplyFuncs` and
+`GrantTableGenerator` emit byte-identical text to before, and a golden test pins that.
+
+**How the request's authentication reaches it.** The access-function signature does not change, so
+every list query in every module keeps calling `accessible_<slug>_ids_for_actor(actor, op_ids)`, and
+app-mfmanager's managed-mode rewriter is unaffected. Instead, `setup.BindAuthInputs(ctx, tx)` writes
+the session and credential ids of ctx's `AuthContext` as transaction-local settings
+(`set_config(..., true)` on mod-core-owned names). The generated call reads them with
+`pg_catalog.current_setting` and passes them to the predicate. The binding lasts until the
+transaction ends and never leaks to a later transaction on the same pooled connection. Explicit
+function parameters were rejected for this purpose. A signature change would need a
+`DROP FUNCTION` of the old signature, because `CREATE OR REPLACE` cannot change an argument list and
+an overload would make two-argument calls ambiguous. It would also break every list query in every
+composed module at once, including modules that do not use the hook.
+
+**Missing binding.** A list query run outside a bound transaction (the caller never called
+`BindAuthInputs`, or ran the query directly on a pool) passes `NULL` for both inputs. A bound
+context without a session or credential passes `0`, so the predicate can tell "no binding" apart
+from "bound, no session". An unbound caller is a caller that skipped the binding, not a trusted
+context. The predicate should therefore refuse any row its gate would refuse. The failure is
+silent: the list returns fewer rows rather than an error. A module adopting the hook must bind in
+every transaction that runs a list query. In a composed app that includes list queries of other
+modules on the same access functions.
+
+**Cost.** The predicate runs once per candidate row, after deduplication, plus one primary-key
+lookup on `entities`. For a wildcard actor that is every row of the type. The wrapped access
+function stays a single `SELECT` and is still inlined into the calling query (checked with
+`EXPLAIN` on PostgreSQL 16: no `Function Scan`). The predicate sits in a plain `WHERE` position. A
+`LANGUAGE sql STABLE` predicate with no `SET` clause and no `SECURITY DEFINER`, whose body is a
+single expression without subqueries, is inlined too. A predicate that reads tables, as any real
+policy check does, is called once per row. Back its lookups with indexes.
+
+**Parity obligation.** A module that adds an implementation-level gate to single-row `Authorize`
+must supply the same predicate on the list side, reading the session and credential the same way,
+or list and single-row checks disagree. `authz/setup/paritytest.Compare` runs a module's list
+functions under the binding against its `Authorizer` for one request context and operation, and
+reports every disagreeing row. mod-core's own conformance test uses it with the stand-in
+`authztest.EntitySemantic.RowFilter`.
+
 ## How the access functions are hardened
 
 The `accessible_<slug>_ids_for_actor` functions are `LANGUAGE sql` and invoker-rights, and they name

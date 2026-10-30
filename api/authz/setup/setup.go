@@ -25,6 +25,27 @@
 // through their personal profile) when an operation in p_op_ids confers
 // ownership. See GrantTableGenerator for the exact rules.
 //
+// # Row-filter hook
+//
+// A module whose single-row Authorize refuses a target in its prelude, before
+// the arms (for example under an owning party's authentication policy), must
+// apply the same gate on the list side. NewRowFilterGenerator wraps any
+// generator so every row it admits, from every arm, passes through a
+// module-supplied predicate:
+//
+//	<schema>.<function>(p_actor_entity_id BIGINT, p_entity_id BIGINT,
+//	  p_owner_id BIGINT, p_session_id BIGINT, p_credential_id BIGINT) RETURNS BOOLEAN
+//
+// NULL and false drop the row. The access-function signature above does not
+// change: BindAuthInputs binds the request's session and credential ids to the
+// caller's transaction, and the generated call passes them to the predicate.
+// A list query outside a bound transaction passes NULL for both, and the
+// predicate must treat that as untrusted (fail closed); the list then silently
+// returns fewer rows. The predicate runs once per candidate row. See
+// RowFilterGenerator for the full contract, and the paritytest package for
+// checking a module's list functions against its Authorizer. Without the hook
+// the generated text is unchanged.
+//
 // # Qualification of canonical references
 //
 // The text GenerateFuncs and GrantTableGenerator.GenerateForResource emit

@@ -98,10 +98,13 @@ const maxIdentifierLen = 63
 //
 // The predicate runs once per row of the inner body's result, after
 // deduplication, plus one primary-key lookup on entities for owner_id. For a
-// wildcard actor that is every row of the type. Keep the predicate a
-// LANGUAGE sql STABLE function with no SET clause and no SECURITY DEFINER, so
-// the planner can inline it into the access function, which itself stays an
-// inlinable single SELECT.
+// wildcard actor that is every row of the type. The wrapped access function
+// stays a single SELECT and is still inlined into the calling query. The
+// predicate is called in a plain WHERE position, so a LANGUAGE sql STABLE
+// predicate with no SET clause and no SECURITY DEFINER whose body is a single
+// expression without subqueries is inlined too; one that reads tables (any
+// realistic policy check) is called per row. Back its lookups with indexes on
+// the owner and the session or credential ids.
 //
 // # Parity
 //
