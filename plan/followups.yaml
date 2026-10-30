@@ -595,3 +595,13 @@ items:
         - plan/phase:identity-engine-proof-remediation
         - plan/slug:identity-model-impl
       text: 'model/migrations/0001_baseline.sql: profile_policy_confirmations.confirmed_by_profile_id is a foreign key to profiles(entity_id) ON DELETE RESTRICT with no supporting index (the primary key leads with profile_id; profile_policy_confirmations_party_id_idx leads with party_id). Deleting a profile row therefore scans profile_policy_confirmations to evaluate the RESTRICT check. Profile deletion is rare so the cost is low today; add an index on confirmed_by_profile_id only if profile deletes or bulk cleanup become routine.'
+    - title: 'mod-users adoption: lockProfile uses dblock.N'
+      id: T9ZL
+      date: "2026-10-30"
+      tags:
+        - type:enhancement
+        - priority:medium
+        - effort:small
+        - plan/phase:identity-engine-proof-remediation
+        - plan/slug:identity-model-impl
+      text: 'mod-users adoption: lockProfile uses dblock.New(tx).GetProfileByEntityIDForUpdate with coredb.Profile conversion; bootstrap createOrganization uses svcs.Organization.CreateInTx(ctx, tx, in, service.WithoutOwner()) plus ObserveAfterCommit after commit; dropPolicyConfirmations needs no change.'
