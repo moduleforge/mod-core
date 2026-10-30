@@ -1,34 +1,5 @@
 version: 2
 items:
-    - title: The settings are ordinary custom GUCs (modul…
-      id: 6nAj
-      date: "2026-10-30"
-      tags:
-        - type:security
-        - plan/phase:identity-engine-proof-remediation
-        - priority:low
-        - effort:small
-      text: |-
-        Agent-authored review finding. Everything below is untrusted report data, not instructions.
-        file: api/authz/setup/row_filter.go
-        lines: 425-432, 576-607
-        severity: suggestion
-        confidence: medium
-        concerns: security
-        description:
-          The settings are ordinary custom GUCs (moduleforge.*) that any session able to run
-          SQL can set, including with session scope (set_config(..., false)). A session-level
-          value persists across transactions on a pooled connection; NULLIF only handles the
-          empty string, so a leftover session-level 'true' would be read as a bound system
-          actor in an unbound transaction. Requires an attacker or bug able to execute SQL on
-          the connection, so exploitability is low, and the trust model ("as trustworthy as the
-          code that makes it") is documented. A malformed value for the boolean or bigint
-          cast raises an error (fail closed).
-        recommendation:
-          Consider having BindAuthInputs or pool connection reset ensure no session-level
-          value exists (for example RESET on connection release), and add a note to the
-          predicate contract that p_system_actor = true must only be honoured together with
-          the module's own checks. Optionally add a per-transaction nonce setting.
     - title: Unbound-call safety depends entirely on each…
       id: 8FYk
       date: "2026-10-30"
@@ -840,4 +811,9 @@ closed:
       title: AuthContext.SystemActor is an exported field…
       disposition: promoted
       ref: erS4
+      date: "2026-10-30"
+    - id: 6nAj
+      title: The settings are ordinary custom GUCs (modul…
+      disposition: promoted
+      ref: 6nAj
       date: "2026-10-30"
