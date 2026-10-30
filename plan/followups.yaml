@@ -683,3 +683,23 @@ items:
           State in the RowFilterGenerator contract that anonymity must be derived from
           p_actor_entity_id (holder in system_actors with slug 'anonymous'). Alternatively, document
           that anonymous is outside the gate on both sides.
+    - title: BindAuthInputs costs one extra DB round trip…
+      id: PtOU
+      date: "2026-10-30"
+      tags:
+        - type:optimization
+        - priority:low
+        - effort:medium
+        - plan/phase:identity-engine-proof-remediation
+        - plan/slug:identity-model-impl
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: api/authz/setup/row_filter.go
+        lines: 203-217
+        severity: suggestion
+        confidence: medium
+        concerns: efficiency
+        description:
+          BindAuthInputs costs one extra DB round trip per transaction (a SELECT with three set_config calls) before the list queries. Small constant, and only paid by modules using the hook, but it is per request.
+        recommendation:
+          Where the caller already issues a first statement in the tx, offer a pgx.Batch-based variant (or queue the bind in the same batch as the first query) to avoid the extra round trip; otherwise accept.
