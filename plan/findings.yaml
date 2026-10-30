@@ -36,15 +36,6 @@ items:
         - priority:high
         - effort:medium
       text: 'needs-sibling: mod-users. opctx.AuthContext now has an explicit SystemActor marker (set only by opctx.WithSystemActor; read with opctx.IsSystemActor). mod-users builds trust-bearing sessionless contexts with opctx.WithAuthContext and no marker: api/internal/service/helpers.go withActingProfile (sign-up flows) and api/internal/handlers/auth/oidc_flows.go (the actCtx built after the idp_jit profile is created). No production code in any sibling plan worktree calls opctx.WithSystemActor. mod-users'' gated() in api/internal/authz/authz.go infers a trusted system actor from SessionID == 0 && CredentialID == 0; it should key on opctx.IsSystemActor instead. Doing so makes those sessionless user contexts lose the assurance and owning-party exemption (the intended fail-closed outcome), so each such builder must be reviewed: a flow acting for a real user without a session should not be exempt, and a genuine system flow should use opctx.WithSystemActor. Also adopt setup.BindAuthInputs, which now binds the marker as the predicate''s p_system_actor argument.'
-    - title: Index confirmed_by_profile_id?
-      id: X03I
-      date: "2026-10-30"
-      tags:
-        - type:optimization
-        - priority:low
-        - plan/phase:identity-engine-proof-remediation
-        - effort:small
-      text: 'model/migrations/0001_baseline.sql: profile_policy_confirmations.confirmed_by_profile_id is a foreign key to profiles(entity_id) ON DELETE RESTRICT with no supporting index (the primary key leads with profile_id; profile_policy_confirmations_party_id_idx leads with party_id). Deleting a profile row therefore scans profile_policy_confirmations to evaluate the RESTRICT check. Profile deletion is rare so the cost is low today; add an index on confirmed_by_profile_id only if profile deletes or bulk cleanup become routine.'
     - title: mod-core parts of FAK8, 0b75 and h0m8 resolve
       id: p7RL
       date: "2026-10-30"
@@ -1041,4 +1032,9 @@ closed:
       title: Downstream finding FZSa (type:bug, needs-sibl
       disposition: dismissed
       reason: 'Duplicate of FZSa: a note announcing that FZSa was filed, restating its content.'
+      date: "2026-10-30"
+    - id: X03I
+      title: Index confirmed_by_profile_id?
+      disposition: promoted
+      ref: X03I
       date: "2026-10-30"
