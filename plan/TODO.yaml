@@ -549,7 +549,7 @@ phases:
           tier: sonnet-low
           digest: Documented the accepted app-binding contract (descriptive metadata, no authority over the app, no authority conferred, uniform post-authorization 422, accepted disclosure) in comments, OpenAPI and docs. No behavioural change, and the code already matched the accepted behaviour.
           git:
-            branch: null
+            branch: plan/identity-model-impl-11-003
             commit: []
             merge: null
         - number: 4
