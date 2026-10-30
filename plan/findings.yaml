@@ -225,6 +225,377 @@ items:
         - priority:unspecified
         - effort:unspecified
       text: mod-repos does not build against current mod-core even before this task; sibling-side issue, not filed as a followup.
+    - title: OrganizationServicer (exported interface tha…
+      id: U6SE
+      date: "2026-10-30"
+      tags:
+        - type:conflict
+        - plan/phase:identity-engine-proof-remediation
+        - priority:unspecified
+        - effort:unspecified
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: api/service/organization.go
+        lines: 72-79
+        severity: major
+        confidence: high
+        concerns: architecture
+        description:
+          OrganizationServicer (exported interface that httpapi handlers and sibling-module fakes implement) gained CreateInTx. Adding a method to an exported interface breaks every external implementer or fake at compile time (api/httpapi/mock_test.go had to be edited). Task 007 deliberately kept the row-lock query out of coredb.Querier for exactly this reason (sibling fakes), so the same no-breaking-change principle is applied inconsistently. AGENTS.md documents the new method but does not flag it as a consumer-facing break.
+        recommendation:
+          Keep OrganizationServicer unchanged and expose CreateInTx on the concrete *OrganizationService or on a new narrow interface (for example OrganizationInTxCreator). If the widening is accepted, state it explicitly as a breaking interface change in AGENTS.md and the phase report so sibling modules (mod-users, mod-authz, app-mfmanager) are told to extend their fakes.
+    - title: CreateInTx was added to the exported Organiz…
+      id: xHmU
+      date: "2026-10-30"
+      tags:
+        - type:bug
+        - plan/phase:identity-engine-proof-remediation
+        - priority:unspecified
+        - effort:unspecified
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: api/service/organization.go
+        lines: 72-80
+        severity: major
+        confidence: high
+        concerns: correctness
+        description:
+          CreateInTx was added to the exported OrganizationServicer interface. Any consumer module
+          that implements or fakes OrganizationServicer (the in-repo httpapi mock had to be edited)
+          stops compiling. This contradicts the phase's own stated design rationale for
+          model/dblock, which is to avoid growing interfaces that sibling modules' fakes implement
+          in full. CreateInTx is a trusted, non-authorizing method, yet it is now part of the
+          interface handed to httpapi handlers, which widens that surface.
+        recommendation:
+          Keep OrganizationServicer unchanged and expose CreateInTx on the concrete
+          *OrganizationService only, or on a separate small interface (for example
+          OrganizationTxCreator). If widening the interface is intended, record it as a breaking
+          change for consumers.
+    - title: The three pg_catalog.current_setting(...) ca…
+      id: UlWW
+      date: "2026-10-30"
+      tags:
+        - type:optimization
+        - plan/phase:identity-engine-proof-remediation
+        - priority:unspecified
+        - effort:unspecified
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: api/authz/setup/row_filter.go
+        lines: 35-42
+        severity: minor
+        confidence: medium
+        concerns: efficiency
+        description:
+          The three pg_catalog.current_setting(...) calls, NULLIF and the BIGINT/BOOLEAN casts are STABLE expressions with constant arguments but sit directly in the per-row WHERE call, so they are re-evaluated for every candidate row (3 GUC lookups plus 3 casts per row). For a wildcard actor this is every row of the type. They are transaction-invariant.
+        recommendation:
+          Hoist them into a once-evaluated source, for example a CROSS JOIN against (SELECT NULLIF(...)::BIGINT AS sid, NULLIF(...)::BIGINT AS cid, NULLIF(...)::BOOLEAN AS sys) rf_auth (planned as a single-row scan, evaluated once) and pass rf_auth.sid etc. to the predicate. Update golden SQL.
+    - title: BindAuthInputs overwrites the transaction-lo…
+      id: aQow
+      date: "2026-10-30"
+      tags:
+        - type:security
+        - plan/phase:identity-engine-proof-remediation
+        - priority:unspecified
+        - effort:unspecified
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: api/authz/setup/row_filter.go
+        lines: 576-607
+        severity: minor
+        confidence: medium
+        concerns: security
+        description:
+          BindAuthInputs overwrites the transaction-local settings only on success. If a
+          transaction is bound once for an elevated context (system actor, so
+          authz_system_actor = true) and later list queries in the same transaction serve a
+          de-escalated or different context, a missing re-bind (or a BindAuthInputs call that
+          returns the "no AuthContext" error, which leaves the earlier values in place) leaves
+          the previous trusted values in force. A predicate then sees p_system_actor = true
+          and lists gated rows. The doc says binding again overwrites but offers no way to
+          clear a binding, and the failure path does not clear it.
+        recommendation:
+          On the no-AuthContext error path (and ideally via an exported UnbindAuthInputs),
+          reset all three settings to empty so they read as NULL (fail closed). Document that
+          one transaction must serve one request context.
+    - title: AuthContext.SystemActor is an exported field…
+      id: erS4
+      date: "2026-10-30"
+      tags:
+        - type:security
+        - plan/phase:identity-engine-proof-remediation
+        - priority:unspecified
+        - effort:unspecified
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: api/opctx/opctx.go
+        lines: 74-87, 117-138
+        severity: minor
+        confidence: medium
+        concerns: security
+        description:
+          AuthContext.SystemActor is an exported field, so any code in the process can mint a
+          trusted system-actor context through opctx.WithAuthContext, not only WithSystemActor;
+          "set by nothing else in this module" is a convention, not an enforced property. IsSystemActor
+          fails closed for anonymous, impersonating and non-positive-profile contexts, but it does
+          not verify that the profile actually belongs to a system actor, so a bug or a
+          misconstructed context in middleware (for example copying a struct literal with the
+          field set) grants the assurance-gate and row-filter exemption without authentication.
+        recommendation:
+          Make the marker unexported with a constructor (or keep a private context key set only
+          by WithSystemActor, with WithAuthContext stripping it), and add a test that
+          WithAuthContext of a caller-built value cannot yield IsSystemActor true. If the field
+          must stay exported, state which packages may set it and lint for other writers.
+    - title: Fail-closed behaviour for the unbound case i…
+      id: sNbh
+      date: "2026-10-30"
+      tags:
+        - type:conflict
+        - plan/phase:identity-engine-proof-remediation
+        - priority:unspecified
+        - effort:unspecified
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: api/authz/setup/row_filter.go
+        lines: 568-589
+        severity: minor
+        confidence: medium
+        concerns: architecture
+        description:
+          Fail-closed behaviour for the unbound case is delegated entirely to the module-supplied predicate. mod-core passes NULL for all three inputs when BindAuthInputs was not called and documents that the predicate should refuse, but nothing in mod-core enforces it, so a lenient predicate (or one that COALESCEs NULL to trusted) silently admits rows. The module-agnostic boundary itself is preserved (no party policy, names or columns in mod-core). The system-actor marker is fail closed in Go (IsSystemActor requires marker, not anonymous, no impersonator, ProfileID > 0) and false/NULL both drop rows.
+        recommendation:
+          Optional hardening that stays module-agnostic: add a mod-core-owned bound flag to the settings and drop all rows in the wrapper when it is absent unless the module opts in to unbound reads, or ship a predicate-conformance helper in paritytest that asserts the predicate refuses on NULL inputs.
+    - title: authz.go and AGENTS.md state that an impleme…
+      id: 7Bb9
+      date: "2026-10-30"
+      tags:
+        - type:bug
+        - plan/phase:identity-engine-proof-remediation
+        - priority:unspecified
+        - effort:unspecified
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: api/authz/setup/row_filter.go
+        lines: 60-100
+        severity: minor
+        confidence: medium
+        concerns: correctness
+        description:
+          authz.go and AGENTS.md state that an implementation-level prelude gate is skipped for
+          system-actor and anonymous contexts. The hook passes p_system_actor but no anonymous
+          indicator. The predicate can only infer anonymity from p_actor_entity_id, because
+          anonymous also binds session 0, credential 0 and system_actor false. A module that mirrors
+          Authorize's anonymous exemption therefore has to look up the anonymous profile inside the
+          predicate, and one that does not will see list and single-row results disagree for
+          anonymous. The contract does not say this.
+        recommendation:
+          State in the RowFilterGenerator contract that anonymity must be derived from
+          p_actor_entity_id (holder in system_actors with slug 'anonymous'). Alternatively, document
+          that anonymous is outside the gate on both sides.
+    - title: BindAuthInputs costs one extra DB round trip…
+      id: PtOU
+      date: "2026-10-30"
+      tags:
+        - type:optimization
+        - plan/phase:identity-engine-proof-remediation
+        - priority:unspecified
+        - effort:unspecified
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: api/authz/setup/row_filter.go
+        lines: 203-217
+        severity: suggestion
+        confidence: medium
+        concerns: efficiency
+        description:
+          BindAuthInputs costs one extra DB round trip per transaction (a SELECT with three set_config calls) before the list queries. Small constant, and only paid by modules using the hook, but it is per request.
+        recommendation:
+          Where the caller already issues a first statement in the tx, offer a pgx.Batch-based variant (or queue the bind in the same batch as the first query) to avoid the extra round trip; otherwise accept.
+    - title: core_is_operator_profile now adds two NOT EX…
+      id: DPlm
+      date: "2026-10-30"
+      tags:
+        - type:optimization
+        - plan/phase:identity-engine-proof-remediation
+        - priority:unspecified
+        - effort:unspecified
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: model/migrations/0001_baseline.sql
+        lines: 1628-1670
+        severity: suggestion
+        confidence: medium
+        concerns: efficiency
+        description:
+          core_is_operator_profile now adds two NOT EXISTS probes (principals, system_actors by entity_id). Each is a PK/unique-style lookup if entity_id is indexed there; per call cost remains a handful of index probes. It is used as a per-row predicate by consumers, so constants multiply, but they are small. Nothing indicates a missing index (profile_policy_confirmations party_id index added; profiles lookups use the PK).
+        recommendation:
+          Confirm principals.entity_id and system_actors.entity_id are PK/indexed (appears so) and keep the function STABLE so it can be evaluated once per statement where arguments are constant.
+    - title: The settings are ordinary custom GUCs (modul…
+      id: 6nAj
+      date: "2026-10-30"
+      tags:
+        - type:security
+        - plan/phase:identity-engine-proof-remediation
+        - priority:unspecified
+        - effort:unspecified
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: api/authz/setup/row_filter.go
+        lines: 425-432, 576-607
+        severity: suggestion
+        confidence: medium
+        concerns: security
+        description:
+          The settings are ordinary custom GUCs (moduleforge.*) that any session able to run
+          SQL can set, including with session scope (set_config(..., false)). A session-level
+          value persists across transactions on a pooled connection; NULLIF only handles the
+          empty string, so a leftover session-level 'true' would be read as a bound system
+          actor in an unbound transaction. Requires an attacker or bug able to execute SQL on
+          the connection, so exploitability is low, and the trust model ("as trustworthy as the
+          code that makes it") is documented. A malformed value for the boolean or bigint
+          cast raises an error (fail closed).
+        recommendation:
+          Consider having BindAuthInputs or pool connection reset ensure no session-level
+          value exists (for example RESET on connection release), and add a note to the
+          predicate contract that p_system_actor = true must only be honoured together with
+          the module's own checks. Optionally add a per-transaction nonce setting.
+    - title: Unbound-call safety depends entirely on each…
+      id: 8FYk
+      date: "2026-10-30"
+      tags:
+        - type:security
+        - plan/phase:identity-engine-proof-remediation
+        - priority:unspecified
+        - effort:unspecified
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: api/authz/setup/row_filter.go
+        lines: 469-493
+        severity: suggestion
+        confidence: medium
+        concerns: security
+        description:
+          Unbound-call safety depends entirely on each module's predicate treating NULL
+          session, credential and system-actor inputs as untrusted. The contract is documented
+          and the generator drops NULL/false results, but a predicate written as
+          "p_system_actor IS NOT FALSE" or "COALESCE(p_system_actor, true)" would fail open for
+          callers that skipped BindAuthInputs. Nothing in mod-core enforces the fail-closed
+          reading.
+        recommendation:
+          Provide a reusable conformance helper (in paritytest) that calls the predicate with
+          all-NULL inputs against a gated row and asserts a non-true result.
+    - title: Hardened core_is_operator_profile still retu…
+      id: OUgZ
+      date: "2026-10-30"
+      tags:
+        - type:security
+        - plan/phase:identity-engine-proof-remediation
+        - priority:unspecified
+        - effort:unspecified
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: model/migrations/0001_baseline.sql
+        lines: 1651-1668
+        severity: suggestion
+        confidence: low
+        concerns: security
+        description:
+          Hardened core_is_operator_profile still returns true for status 'invited' operator-party
+          profiles, so an invited, not-yet-accepted profile counts as an operator (wildcard arm)
+          until accepted. This is documented as intentional, but it extends operator authority to a
+          profile whose holder has not authenticated into it. The function remains SECURITY INVOKER
+          with search_path pinned to public, pg_temp and schema-qualified references (good); the
+          anonymous, disabled-principal, ended and suspended exclusions are correct.
+        recommendation:
+          Confirm that invited-profile operator status is required; if only the pre-acceptance grant
+          case needs it, consider restricting wildcard authority to active profiles.
+    - title: OrganizationServicer.CreateInTx (added to th…
+      id: ujE9
+      date: "2026-10-30"
+      tags:
+        - type:security
+        - plan/phase:identity-engine-proof-remediation
+        - priority:unspecified
+        - effort:unspecified
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: api/service/organization.go
+        lines: 150-190
+        severity: suggestion
+        confidence: medium
+        concerns: security
+        description:
+          OrganizationServicer.CreateInTx (added to the exported interface) performs no
+          authorization and sits on the same interface that httpapi handlers consume, so a handler
+          author could call it by mistake and bypass the Authorizer. The doc comment states the
+          trust model, and the repo already has the same pattern for CreateServiceAccountInTx.
+        recommendation:
+          Keep CreateInTx off the handler-facing interface (a separate narrow interface for
+          composing callers) or add an architecture test forbidding httpapi handlers from
+          referencing it.
+    - title: SystemActor is an exported field, so any cod…
+      id: Vyst
+      date: "2026-10-30"
+      tags:
+        - type:conflict
+        - plan/phase:identity-engine-proof-remediation
+        - priority:unspecified
+        - effort:unspecified
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: api/opctx/opctx.go
+        lines: 74-86
+        severity: suggestion
+        confidence: medium
+        concerns: architecture
+        description:
+          SystemActor is an exported field, so any code can set it through WithAuthContext; 'set by nothing else in this module' is a convention, not an enforced boundary. IsSystemActor does fail closed on anonymous, impersonating and non-positive ProfileID combinations, and the doc states the marker is for trusted code only. The BindAuthInputs binding is likewise only as trustworthy as the caller, which is documented.
+        recommendation:
+          Acceptable as is; consider noting in the consumer migration text that hand-built AuthContext values without the marker are now treated as untrusted (a behaviour change for consumers that previously inferred trust from absent session and credential), since the docs describe the rule but not the migration.
+    - title: Baseline edited in place (core_is_operator_p…
+      id: znLa
+      date: "2026-10-30"
+      tags:
+        - type:conflict
+        - plan/phase:identity-engine-proof-remediation
+        - priority:unspecified
+        - effort:unspecified
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: model/migrations/0001_baseline.sql
+        lines: 1628-1665
+        severity: suggestion
+        confidence: medium
+        concerns: architecture
+        description:
+          Baseline edited in place (core_is_operator_profile tightened, profile_policy_confirmations_party_id_idx added), which conforms to the pre-release policy. The function tightening changes results for consumers (ended or suspended profiles, disabled holders and the anonymous profile are now excluded) and is recorded in the SQL comment, model/README.md and type-entities.md, but not called out as a behaviour change for downstream databases that already applied the baseline.
+        recommendation:
+          Mention in the phase report or AGENTS.md that existing dev databases must be rebuilt to pick up the in-place baseline edits.
+    - title: Fail-closed behavior is a breaking change fo…
+      id: 0kAh
+      date: "2026-10-30"
+      tags:
+        - type:bug
+        - plan/phase:identity-engine-proof-remediation
+        - priority:unspecified
+        - effort:unspecified
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: api/opctx/opctx.go
+        lines: 115-137
+        severity: suggestion
+        confidence: medium
+        concerns: correctness
+        description:
+          Fail-closed behavior is a breaking change for consumers. A context hand-built with
+          WithAuthContext(AuthContext{ProfileID: n}) and no session or credential used to be treated
+          as a trusted system context. The authz.go contract now says conforming implementations fail
+          closed for it, and only WithSystemActor sets the marker. Consumer background jobs that
+          build such contexts by hand will begin to be refused or gated. The doc comments say this
+          but give no migration note.
+        recommendation:
+          Add a short migration or compatibility note (AGENTS.md or release notes) telling consumers
+          to switch hand-built system contexts to opctx.WithSystemActor.
 closed:
     - id: 3RbA
       title: docs/architecture/identity-model-er.mmd and .
