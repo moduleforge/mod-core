@@ -163,3 +163,34 @@ Authorizer contract text).
   and `model/migrations/sql/0100_baseline.sql` (`mod_users.session_meets_party_policy`).
 - [Access function generator phase](../phases/access-function-generator.md): why the signature
   was kept unchanged and the app-mfmanager rewriter coupling.
+
+## Status
+
+- **Outcome:** succeeded (2026-10-30).
+- **Design:** a decorator, `setup.NewRowFilterGenerator(inner, "schema.function")`, instead of an
+  option on `GrantTableGenerator`. It wraps any generator's body as a derived table, joins
+  `entities` for `owner_id` and filters once over the deduplicated union, so it also covers arms a
+  decorating generator appends (mod-repos' `CompositeAccessFuncGenerator` appends a UNION arm after
+  the `GrantTableGenerator` body, and an option inside `GrantTableGenerator` would leave that arm
+  unfiltered). `NewGrantTableGenerator()`'s signature is untouched.
+- **Authentication inputs:** design (b). `setup.BindAuthInputs(ctx, tx)` writes the
+  `AuthContext` session and credential ids as transaction-local settings
+  (`moduleforge.authz_session_id`, `moduleforge.authz_credential_id`). A bound context passes 0 for
+  an absent id; an unbound query passes NULL, so the predicate can tell the two apart. The predicate
+  signature is `(p_actor_entity_id, p_entity_id, p_owner_id, p_session_id, p_credential_id)
+  RETURNS BOOLEAN`, and NULL counts as false.
+- **Conformance:** `authztest.EntitySemantic.RowFilter` (a single-row prelude gate) and the exported
+  test-support helper `authz/setup/paritytest.Compare`, used by the hooked parity test.
+- **Validation:** golden test (pre-change output recorded before any code change) passes. Unit,
+  integration (throwaway Postgres; full suite) and conformance tests pass. Mutation checks:
+  disabling the filter fails all five per-arm subtests and the parity test; disabling the
+  single-row gate fails parity; swapping the argument order fails all five arms. `make build`,
+  `make test`, `api make lint` and `model make verify` pass. mod-users scratch-`go.work` build and
+  both vets pass, and `make build.api` passes against the plan state, with mod-users status
+  unchanged. The app-mfmanager scratch build fails identically before and after the change (the
+  failures are in sibling packages unrelated to this change).
+- **Files:** `api/authz/setup/row_filter.go`, `api/authz/setup/paritytest/paritytest.go`,
+  `api/authz/setup/setup.go`, `api/authz/setup/grant_table.go`,
+  `api/internal/authztest/authztest.go`, `api/authz/setup/golden_test.go`,
+  `api/authz/setup/row_filter_test.go`, `api/authz/setup/row_filter_integration_test.go`,
+  `api/authz/setup/testdata/`, `AGENTS.md`, `docs/architecture/type-level-authorization.md`.

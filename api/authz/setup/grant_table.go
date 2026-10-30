@@ -149,6 +149,13 @@ const sharedCTEPrefix = `WITH RECURSIVE
 //
 // Non-Entity dependent data (e.g. contacts) does NOT get its own access
 // function; list queries for such data JOIN the parent entity's access function.
+//
+// The generator applies no module gate of its own. A module whose single-row
+// Authorize adds an implementation-level gate before the four arms (such as an
+// owning party's authentication policy) wraps this generator, or its own
+// decorator around it, in NewRowFilterGenerator with the same predicate, and
+// binds each transaction's request authentication with BindAuthInputs; see
+// RowFilterGenerator. Used directly, the output is unchanged by the hook.
 type GrantTableGenerator struct{}
 
 // NewGrantTableGenerator constructs a GrantTableGenerator.
