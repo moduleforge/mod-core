@@ -533,7 +533,7 @@ phases:
           slug: harden-core-is-operator-profile
           title: Harden Core Is Operator Profile
           path: phase-11-identity-engine-proof-remediation/002-harden-core-is-operator-profile.md
-          done: false
+          done: true
           tier: sonnet-high
           digest: 'Hardened core_is_operator_profile in the baseline to exclude ended and suspended profiles, disabled holders and the anonymous system actor, with one integration case per exclusion verified to fail before and pass after. Docs updated. Two mod-authz findings filed: stale comments, and a fail-closed behaviour change in the group-member trigger.'
           git:
