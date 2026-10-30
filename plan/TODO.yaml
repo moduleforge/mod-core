@@ -598,5 +598,6 @@ phases:
           digest: Added OrganizationService.CreateInTx, a trusted non-authorizing variant sharing one in-tx helper with Create. Added the party_id index to the baseline. The row-lock query is generated into a separate dblock package, not coredb.Querier, because adding it to the interface broke mod-authz's full fake. mod-users and mod-authz build and vet cleanly against the change.
           git:
             branch: plan/identity-model-impl-11-007
-            commit: []
+            commit:
+                - 69ccb37
             merge: null
