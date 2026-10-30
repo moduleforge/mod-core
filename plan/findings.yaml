@@ -126,6 +126,15 @@ items:
         - priority:unspecified
         - effort:unspecified
       text: 'Ddx9 (mod-users store): mod-core part resolved; decide whether it stays open for mod-users adoption (access_row_permitted predicate migration, ApplyFuncs wiring, BindAuthInputs in list transactions, paritytest extension).'
+    - title: 'Sequencing with task 006: the system-actor ma'
+      id: ZpGU
+      date: "2026-10-30"
+      tags:
+        - type:ambiguity
+        - plan/phase:identity-engine-proof-remediation
+        - priority:unspecified
+        - effort:unspecified
+      text: 'Sequencing with task 006: the system-actor marker likely adds a predicate argument; recommend mod-users adopt the hook only after 006 lands.'
 closed:
     - id: 3RbA
       title: docs/architecture/identity-model-er.mmd and .
