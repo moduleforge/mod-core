@@ -9,15 +9,6 @@ items:
         - priority:medium
         - effort:medium
       text: 'needs-sibling: mod-authz. check_target_group_member_operator in model/migrations/0504_authz_target_group_members.sql evaluates NOT authz_is_operator_actor(g.actor_id) for every existing entity-scope grant over the group chain whenever a type entity is added under a group. Since core_is_operator_profile now returns false for ended or suspended operator profiles and for profiles of disabled holders, a grant that was legitimately created for an operator profile that later ended, was suspended or was disabled makes adding a type entity under that group fail with MF501 operator_actor_required until the stale grant is removed. Grant inserts are unaffected (grants are immutable, the operator trigger fires only on INSERT). Decide whether this fail-closed behaviour is intended or whether the membership trigger should judge only grants held by live actors.'
-    - title: Close Q6ZQ, wZYK and O75M (resolved by this t
-      id: lYPb
-      date: "2026-10-30"
-      tags:
-        - type:ambiguity
-        - plan/phase:identity-engine-proof-remediation
-        - priority:unspecified
-        - effort:unspecified
-      text: Close Q6ZQ, wZYK and O75M (resolved by this task).
     - title: 'Triage findings nlxr (needs-sibling: mod-auth'
       id: fM43
       date: "2026-10-30"
@@ -1061,4 +1052,12 @@ closed:
       title: mod-authz operator-fn comments stale
       disposition: promoted
       ref: nlxr
+      date: "2026-10-30"
+    - id: lYPb
+      title: Close Q6ZQ, wZYK and O75M (resolved by this t
+      disposition: dismissed
+      reason: |-
+        Not actionable as a finding: process note, manager handles closing. It asks the manager to
+        close Q6ZQ, wZYK and O75M as resolved by phase 11 task 002; no change remains in mod-core.
+        Carried in flagged_for_manager (O75M interacts with phase 5 task 5-003).
       date: "2026-10-30"
