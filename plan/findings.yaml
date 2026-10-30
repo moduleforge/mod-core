@@ -1,14 +1,5 @@
 version: 2
 items:
-    - title: Close followup bRvr as resolved by this task
-      id: aVUk
-      date: "2026-10-30"
-      tags:
-        - type:ambiguity
-        - plan/phase:identity-engine-proof-remediation
-        - priority:unspecified
-        - effort:unspecified
-      text: 'Close followup bRvr as resolved by this task (docs path: enforced upstream, documented).'
     - title: No findings filed and no sibling edits needed
       id: H55V
       date: "2026-10-30"
@@ -1068,4 +1059,12 @@ closed:
       title: 'display_test uses retired user_account slug:'
       disposition: promoted
       ref: 9lLX
+      date: "2026-10-30"
+    - id: aVUk
+      title: Close followup bRvr as resolved by this task
+      disposition: dismissed
+      reason: |-
+        Not actionable as a finding: process note, manager handles closing. It asks the manager to
+        close followup bRvr as resolved by phase 11 task 003 (service-account app binding documented);
+        no code or doc change remains. The closure request is carried in flagged_for_manager.
       date: "2026-10-30"
