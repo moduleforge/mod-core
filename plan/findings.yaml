@@ -18,6 +18,24 @@ items:
         - priority:unspecified
         - effort:unspecified
       text: 'display_test uses retired user_account slug: api/service/display_test.go:53 uses user_account as an unregistered-type fixture slug; optional cleanup needing a test code change (type:documentation)'
+    - title: Close followup bRvr as resolved by this task
+      id: aVUk
+      date: "2026-10-30"
+      tags:
+        - type:ambiguity
+        - plan/phase:identity-engine-proof-remediation
+        - priority:unspecified
+        - effort:unspecified
+      text: 'Close followup bRvr as resolved by this task (docs path: enforced upstream, documented).'
+    - title: No findings filed and no sibling edits needed
+      id: H55V
+      date: "2026-10-30"
+      tags:
+        - type:ambiguity
+        - plan/phase:identity-engine-proof-remediation
+        - priority:unspecified
+        - effort:unspecified
+      text: No findings filed and no sibling edits needed. Nothing in plan/notes needs editing.
 closed:
     - id: 3RbA
       title: docs/architecture/identity-model-er.mmd and .
