@@ -198,6 +198,15 @@ items:
         - plan/phase:identity-engine-proof-remediation
         - effort:unspecified
       text: 'model/migrations/0001_baseline.sql: profile_policy_confirmations.confirmed_by_profile_id is a foreign key to profiles(entity_id) ON DELETE RESTRICT with no supporting index (the primary key leads with profile_id; profile_policy_confirmations_party_id_idx leads with party_id). Deleting a profile row therefore scans profile_policy_confirmations to evaluate the RESTRICT check. Profile deletion is rare so the cost is low today; add an index on confirmed_by_profile_id only if profile deletes or bulk cleanup become routine.'
+    - title: mod-core parts of FAK8, 0b75 and h0m8 resolve
+      id: p7RL
+      date: "2026-10-30"
+      tags:
+        - type:ambiguity
+        - plan/phase:identity-engine-proof-remediation
+        - priority:unspecified
+        - effort:unspecified
+      text: mod-core parts of FAK8, 0b75 and h0m8 resolved; they live in mod-users store, so the manager decides whether they stay open for mod-users adoption.
 closed:
     - id: 3RbA
       title: docs/architecture/identity-model-er.mmd and .
