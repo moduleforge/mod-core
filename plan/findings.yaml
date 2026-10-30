@@ -9,15 +9,6 @@ items:
         - priority:medium
         - effort:medium
       text: 'needs-sibling: mod-authz. check_target_group_member_operator in model/migrations/0504_authz_target_group_members.sql evaluates NOT authz_is_operator_actor(g.actor_id) for every existing entity-scope grant over the group chain whenever a type entity is added under a group. Since core_is_operator_profile now returns false for ended or suspended operator profiles and for profiles of disabled holders, a grant that was legitimately created for an operator profile that later ended, was suspended or was disabled makes adding a type entity under that group fail with MF501 operator_actor_required until the stale grant is removed. Grant inserts are unaffected (grants are immutable, the operator trigger fires only on INSERT). Decide whether this fail-closed behaviour is intended or whether the membership trigger should judge only grants held by live actors.'
-    - title: 'Ddx9 (mod-users store): mod-core part resolve'
-      id: 8hQB
-      date: "2026-10-30"
-      tags:
-        - type:security
-        - plan/phase:identity-engine-proof-remediation
-        - priority:high
-        - effort:medium
-      text: 'Ddx9 (mod-users store): mod-core part resolved; decide whether it stays open for mod-users adoption (access_row_permitted predicate migration, ApplyFuncs wiring, BindAuthInputs in list transactions, paritytest extension).'
     - title: 'needs-sibling: mod-users adopt SystemActor'
       id: FZSa
       date: "2026-10-30"
@@ -898,4 +889,9 @@ closed:
       title: mfmanager rewriter misses 2 canonicals
       disposition: promoted
       ref: MnLo
+      date: "2026-10-30"
+    - id: 8hQB
+      title: 'Ddx9 (mod-users store): mod-core part resolve'
+      disposition: promoted
+      ref: 8hQB
       date: "2026-10-30"
