@@ -52,10 +52,22 @@ func TestRequireAuthNoActor(t *testing.T) {
 	}
 }
 
+func TestRequireAuthAnonymousContext(t *testing.T) {
+	p := &probe{status: http.StatusOK}
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req = req.WithContext(opctx.WithAuthContext(req.Context(), opctx.AuthContext{PrincipalID: 1, ProfileID: 1, Anonymous: true}))
+	rec := httptest.NewRecorder()
+	authz.RequireAuth(p).ServeHTTP(rec, req)
+	assertUnauthenticated(t, rec)
+	if p.called {
+		t.Fatal("next invoked for an anonymous AuthContext")
+	}
+}
+
 func TestRequireAuthWithActor(t *testing.T) {
 	p := &probe{status: http.StatusTeapot}
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
-	req = req.WithContext(opctx.WithActor(req.Context(), 7))
+	req = req.WithContext(opctx.WithAuthContext(req.Context(), opctx.AuthContext{PrincipalID: 7, ProfileID: 7}))
 	rec := httptest.NewRecorder()
 	authz.RequireAuth(p).ServeHTTP(rec, req)
 	if !p.called {
@@ -66,17 +78,14 @@ func TestRequireAuthWithActor(t *testing.T) {
 	}
 }
 
-func TestRequireAuthSudoAware(t *testing.T) {
+func TestRequireAuthImpersonating(t *testing.T) {
 	p := &probe{status: http.StatusOK}
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
-	ctx := opctx.WithSudoActor(req.Context(), 9)
-	if _, ok := opctx.ActorEntityID(ctx); ok {
-		t.Fatal("opctx.ActorEntityID unexpectedly reported an actor for a sudo-only ctx")
-	}
+	ctx := opctx.WithAuthContext(req.Context(), opctx.AuthContext{PrincipalID: 3, ProfileID: 9, ImpersonatorPrincipalID: 3, SessionID: 1})
 	rec := httptest.NewRecorder()
 	authz.RequireAuth(p).ServeHTTP(rec, req.WithContext(ctx))
 	if !p.called {
-		t.Fatal("next not invoked for sudo-only ctx")
+		t.Fatal("next not invoked for impersonating ctx")
 	}
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200", rec.Code)
@@ -108,7 +117,7 @@ func TestRequireAuthChi(t *testing.T) {
 		g.Use(func(next http.Handler) http.Handler {
 			return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 				if req.Header.Get("X-Actor") != "" {
-					req = req.WithContext(opctx.WithActor(req.Context(), 1))
+					req = req.WithContext(opctx.WithAuthContext(req.Context(), opctx.AuthContext{PrincipalID: 1, ProfileID: 1}))
 				}
 				next.ServeHTTP(w, req)
 			})
@@ -136,5 +145,17 @@ func TestRequireAuthChi(t *testing.T) {
 	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/public", nil))
 	if !public.called || rec.Code != http.StatusOK {
 		t.Fatalf("public route: called=%v status=%d", public.called, rec.Code)
+	}
+}
+
+func TestRequireAuthZeroValueContext(t *testing.T) {
+	p := &probe{status: http.StatusOK}
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req = req.WithContext(opctx.WithAuthContext(req.Context(), opctx.AuthContext{}))
+	rec := httptest.NewRecorder()
+	authz.RequireAuth(p).ServeHTTP(rec, req)
+	assertUnauthenticated(t, rec)
+	if p.called {
+		t.Fatal("next invoked for a zero-value AuthContext")
 	}
 }

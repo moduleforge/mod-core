@@ -352,7 +352,7 @@ func adminRotationRequest(body string) *http.Request {
 		req = httptest.NewRequest(http.MethodPost, "/field-crypto-keys/rotations", strings.NewReader(body))
 		req.Header.Set("Content-Type", "application/json")
 	}
-	return req.WithContext(opctx.WithActor(req.Context(), 1))
+	return req.WithContext(opctx.WithAuthContext(req.Context(), opctx.AuthContext{PrincipalID: 1, ProfileID: 1}))
 }
 
 func decodeRotationBody(t *testing.T, rec *httptest.ResponseRecorder) map[string]any {

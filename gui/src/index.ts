@@ -6,8 +6,8 @@ export * from './lib/toast-context';
 // here is unambiguous — no collision to work around.
 export * from './FieldError';
 export * from './ErrorBanner';
-export * from './ProfileEditor';
+export * from './AccountEditor';
 export * from './NaturalPersonForm';
-export * from './CorporationForm';
+export * from './OrganizationForm';
 export * from './ServiceAccountForm';
 export * from './HomeAppSwitcher';

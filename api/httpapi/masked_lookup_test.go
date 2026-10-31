@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/moduleforge/core-api/entity"
 	"github.com/moduleforge/core-api/observer"
@@ -65,6 +66,8 @@ func TestGetEntity_MaskedMiss_Returns403Forbidden(t *testing.T) {
 // resolverStubQuerier, which lives in package entity_test and cannot be
 // imported directly here.
 type stubQuerier struct {
+	coredb.Querier
+
 	getEntityErr error
 
 	// entitiesByUUID/entitiesByID seed GetEntityByUUID/GetEntityByID for a
@@ -76,8 +79,19 @@ type stubQuerier struct {
 	entitiesByID   map[int64]coredb.GetEntityByIDRow
 
 	naturalPersonsByEntityID  map[int64]coredb.GetNaturalPersonByEntityIDRow
-	corporationsByEntityID    map[int64]coredb.GetCorporationByEntityIDRow
+	organizationsByEntityID   map[int64]coredb.Organization
 	serviceAccountsByEntityID map[int64]coredb.ServiceAccount
+
+	// ownershipSubject is returned by GetProfileOwnershipSubject (zero value:
+	// NULL).
+	ownershipSubject pgtype.Int8
+	// profilesByID seeds GetProfileByEntityID; a nil map reports
+	// pgx.ErrNoRows for every id.
+	profilesByID map[int64]coredb.Profile
+	// typesBySlug seeds GetTypeBySlug and GetTypeByID. A nil map keeps the
+	// zero-row, nil-error behaviour; a non-nil map reports pgx.ErrNoRows for
+	// an absent key.
+	typesBySlug map[string]coredb.Type
 }
 
 func (s *stubQuerier) GetEntityByUUID(_ context.Context, u uuid.UUID) (coredb.GetEntityByUUIDRow, error) {
@@ -94,14 +108,27 @@ func (s *stubQuerier) GetEntityByUUID(_ context.Context, u uuid.UUID) (coredb.Ge
 	return row, nil
 }
 
+func (s *stubQuerier) GetProfileOwnershipSubject(_ context.Context, _ int64) (pgtype.Int8, error) {
+	return s.ownershipSubject, nil
+}
+func (s *stubQuerier) GetProfileByEntityID(_ context.Context, id int64) (coredb.Profile, error) {
+	p, ok := s.profilesByID[id]
+	if !ok {
+		return coredb.Profile{}, pgx.ErrNoRows
+	}
+	return p, nil
+}
+func (s *stubQuerier) CreatePrincipal(_ context.Context, id int64) (coredb.Principal, error) {
+	return coredb.Principal{EntityID: id}, nil
+}
+func (s *stubQuerier) CreateProfile(_ context.Context, _ coredb.CreateProfileParams) (coredb.Profile, error) {
+	return coredb.Profile{}, nil
+}
 func (s *stubQuerier) ArchiveEntity(_ context.Context, _ uuid.UUID) error { return nil }
-func (s *stubQuerier) CreateCorporation(_ context.Context, _ coredb.CreateCorporationParams) (coredb.CreateCorporationRow, error) {
-	return coredb.CreateCorporationRow{}, nil
+func (s *stubQuerier) CreateOrganization(_ context.Context, _ coredb.CreateOrganizationParams) (coredb.Organization, error) {
+	return coredb.Organization{}, nil
 }
-func (s *stubQuerier) CreateEntity(_ context.Context, _ int64) (coredb.Entity, error) {
-	return coredb.Entity{}, nil
-}
-func (s *stubQuerier) CreateEntityWithOwner(_ context.Context, _ coredb.CreateEntityWithOwnerParams) (coredb.Entity, error) {
+func (s *stubQuerier) CreateEntity(_ context.Context, _ coredb.CreateEntityParams) (coredb.Entity, error) {
 	return coredb.Entity{}, nil
 }
 func (s *stubQuerier) CreateLegalEntity(_ context.Context, _ int64) (int64, error) {
@@ -119,15 +146,18 @@ func (s *stubQuerier) GetAppBySlug(_ context.Context, _ string) (coredb.GetAppBy
 func (s *stubQuerier) GetAppByUUID(_ context.Context, _ uuid.UUID) (coredb.GetAppByUUIDRow, error) {
 	return coredb.GetAppByUUIDRow{}, nil
 }
-func (s *stubQuerier) GetCorporationByEntityID(_ context.Context, id int64) (coredb.GetCorporationByEntityIDRow, error) {
-	if s.corporationsByEntityID == nil {
-		return coredb.GetCorporationByEntityIDRow{}, nil
+func (s *stubQuerier) GetOrganizationByEntityID(_ context.Context, id int64) (coredb.Organization, error) {
+	if s.organizationsByEntityID == nil {
+		return coredb.Organization{}, nil
 	}
-	row, ok := s.corporationsByEntityID[id]
+	row, ok := s.organizationsByEntityID[id]
 	if !ok {
-		return coredb.GetCorporationByEntityIDRow{}, pgx.ErrNoRows
+		return coredb.Organization{}, pgx.ErrNoRows
 	}
 	return row, nil
+}
+func (s *stubQuerier) GetPrincipalByEntityID(_ context.Context, id int64) (coredb.Principal, error) {
+	return coredb.Principal{EntityID: id}, nil
 }
 func (s *stubQuerier) GetEntityByID(_ context.Context, id int64) (coredb.GetEntityByIDRow, error) {
 	if s.entitiesByID == nil {
@@ -165,11 +195,26 @@ func (s *stubQuerier) GetServiceAccountByEntityID(_ context.Context, id int64) (
 	}
 	return row, nil
 }
-func (s *stubQuerier) GetTypeByID(_ context.Context, _ int64) (coredb.Type, error) {
-	return coredb.Type{}, nil
+func (s *stubQuerier) GetTypeByID(_ context.Context, id int64) (coredb.Type, error) {
+	if s.typesBySlug == nil {
+		return coredb.Type{}, nil
+	}
+	for _, t := range s.typesBySlug {
+		if t.ID == id {
+			return t, nil
+		}
+	}
+	return coredb.Type{}, pgx.ErrNoRows
 }
-func (s *stubQuerier) GetTypeBySlug(_ context.Context, _ string) (coredb.Type, error) {
-	return coredb.Type{}, nil
+func (s *stubQuerier) GetTypeBySlug(_ context.Context, slug string) (coredb.Type, error) {
+	if s.typesBySlug == nil {
+		return coredb.Type{}, nil
+	}
+	t, ok := s.typesBySlug[slug]
+	if !ok {
+		return coredb.Type{}, pgx.ErrNoRows
+	}
+	return t, nil
 }
 func (s *stubQuerier) InsertActiveFieldCryptoKey(_ context.Context, _ []byte) (coredb.FieldCryptoKey, error) {
 	return coredb.FieldCryptoKey{}, nil
@@ -205,10 +250,10 @@ func (s *stubQuerier) UnarchiveEntity(_ context.Context, _ uuid.UUID) error { re
 func (s *stubQuerier) UpdateApp(_ context.Context, _ coredb.UpdateAppParams) error {
 	return nil
 }
-func (s *stubQuerier) UpdateCorporation(_ context.Context, _ coredb.UpdateCorporationParams) error {
+func (s *stubQuerier) UpdateOrganization(_ context.Context, _ coredb.UpdateOrganizationParams) error {
 	return nil
 }
-func (s *stubQuerier) UpdateCorporationEINBlob(_ context.Context, _ coredb.UpdateCorporationEINBlobParams) (int64, error) {
+func (s *stubQuerier) UpdateOrganizationTaxIDBlob(_ context.Context, _ coredb.UpdateOrganizationTaxIDBlobParams) (int64, error) {
 	return 0, nil
 }
 func (s *stubQuerier) UpdateNaturalPerson(_ context.Context, _ coredb.UpdateNaturalPersonParams) error {

@@ -1,0 +1,747 @@
+version: 2
+items: []
+closed:
+    - id: 3RbA
+      title: docs/architecture/identity-model-er.mmd and .
+      disposition: dismissed
+      reason: 'Already fixed (the feared divergence does not exist). Stamped ambiguity by default; it is a conditional documentation-drift check. docs/architecture/identity-model-er.mmd is a 17-line relationship-only diagram with no attribute lists; its only policy line is "PARTY ||--o| PARTY_AUTHN_POLICY : publishes" (line 8), and grep for invite_only finds no match in identity-model-er.mmd or identity-model-er.svg (count 0). The ADR itself carries only apps.invite_only (docs/architecture/identity-model.md lines 183, 591, 828). The diagram therefore does not show party_authn_policies.invite_only and needs no update.'
+      date: "2026-10-20"
+    - id: pzd4
+      title: The ADR data-model prose does not describe lo
+      disposition: dismissed
+      reason: 'Already fixed. Stamped ambiguity by default; it is a documentation-completeness note. The ADR describes login_handoff beyond the kind name: docs/architecture/identity-model.md lines 389-390 state that the OIDC login return hands the tab a one-time code exchanged for that tab''s tokens (a login_handoff challenge) and that no token is ever placed in the redirect, and the auth_challenges sketch (lines 199-200) gives the row shape shared by every kind (code_hash, expires_at, consumed_at). That is exactly what phase 1 task 001 requirement 4 (decision D24) asked for; the row-level detail beyond that is mod-users'' implementation, not ADR content.'
+      date: "2026-10-20"
+    - id: S25w
+      title: 'Requirement 7: file a followup for docs-mf-st'
+      disposition: promoted
+      ref: S25w
+      date: "2026-10-20"
+    - id: AU36
+      title: GetSelf documents and previously guaranteed…
+      disposition: dismissed
+      reason: 'Already planned: phase-02/003 (task 003-entity-types-and-service-core) requirement 3 says "api/service/entity.go: remove EntityService.GetSelf and its tests", and its validation greps api for GetSelf and expects no match, so the anonymous-context path the finding describes (GetSelf at api/service/entity.go lines 85-100, confirmed: it checks only the ok flag of opctx.ProfileID, which is true for an Anonymous AuthContext) is deleted outright by that task.'
+      date: "2026-10-20"
+    - id: 6JT3
+      title: The 401-gate table row says RequireAuth is '…
+      disposition: dismissed
+      reason: 'Already planned: phase-04/001 (task 001-update-architecture-docs) requirement 2 lists docs/architecture/type-level-authorization.md with "Remove all assume and sudo wording", and its validation greps that file for sudo and assume expecting no match. The drift is confirmed at type-level-authorization.md lines 110-113 (assume) and 189, 200 (Sudo-aware, sudo-unaware); the task''s rewrite of RequireAuth and the anonymous-401 context covers it. Corrected type from bug to documentation (doc drift, no code defect).'
+      date: "2026-10-20"
+    - id: sIHe
+      title: Forward links from README.md target docs/mf-…
+      disposition: dismissed
+      reason: 'Not actionable: the links are correct; only this worktree lacks the initialized submodule. .gitmodules declares docs/mf-standards, and in the main checkout (/Users/zane/playground/moduleforge/mod-core/docs/mf-standards) every target README.md links exists: architecture/http-error-precedence.md, building-applications.md (with the "First-time setup" heading at line 175) and manifest-spec.md. No edit to README.md can or should change this; the finding''s own recommendation is "no edit if intentionally absent".'
+      date: "2026-10-20"
+    - id: io4z
+      title: Changed in this phase. Forward links target…
+      disposition: dismissed
+      reason: 'Not actionable, for the same reason as sIHe in a different file: the AGENTS.md links point into the docs/mf-standards submodule, which is uninitialized only in this worktree; the targets (for example architecture/http-error-precedence.md and manifest-spec.md) exist in the main checkout''s initialized submodule.'
+      date: "2026-10-20"
+    - id: Jmft
+      title: Forward links ../mf-standards/manifest-spec.…
+      disposition: dismissed
+      reason: 'Not actionable: docs/architecture/display-name-http.md links into the docs/mf-standards submodule, which is uninitialized only in this worktree; in the main checkout the submodule is initialized and its documents are present, so the links are correct as written.'
+      date: "2026-10-20"
+    - id: q52D
+      title: Forward link ../mf-standards/manifest-spec.m…
+      disposition: dismissed
+      reason: 'Not actionable: docs/architecture/observer-registration.md line 13 links to ../mf-standards/manifest-spec.md, which exists in the main checkout''s initialized docs/mf-standards submodule; the target is missing only because this worktree did not initialize the submodule.'
+      date: "2026-10-20"
+    - id: tnG5
+      title: Forward link ../docs/mf-standards/architectu…
+      disposition: dismissed
+      reason: 'Not actionable: model/README.md line 12 links to ../docs/mf-standards/architecture/db-considerations.md, which exists in the main checkout''s initialized docs/mf-standards submodule; the link is correct and only this worktree lacks the submodule checkout.'
+      date: "2026-10-20"
+    - id: bOu5
+      title: Forward links ../../docs/mf-standards/manife…
+      disposition: dismissed
+      reason: 'Not actionable: gui/tokens/STYLE-PACKAGE-CONTRACT.md lines 293, 561-562 link to docs/mf-standards/manifest-spec.md#gui and docs/mf-standards/architecture.md; both files exist in the main checkout''s initialized submodule (manifest-spec.md has the "gui" heading at line 121), so the links are correct and only this worktree lacks the submodule checkout.'
+      date: "2026-10-20"
+    - id: OK6P
+      title: RequireAuthenticated treats any installed Au…
+      disposition: fixed
+      ref: phase-06-remediation-01/001-harden-authz-auth-context-gates.md
+      date: "2026-10-20"
+    - id: 4GCM
+      title: The contract states Authorize applies the as…
+      disposition: fixed
+      ref: phase-06-remediation-01/001-harden-authz-auth-context-gates.md
+      date: "2026-10-20"
+    - id: bRvr
+      title: The invariant (ImpersonatorPrincipalID != 0…
+      disposition: promoted
+      ref: bRvr
+      date: "2026-10-20"
+    - id: tajV
+      title: The Impersonating test-identity helper build…
+      disposition: fixed
+      ref: phase-07-remediation-02/001-conform-impersonating-fixtures-to-session-invariant.md
+      date: "2026-10-20"
+    - id: dsCh
+      title: Other projects (mod-users) still seed system_
+      disposition: dismissed
+      reason: |-
+        Not actionable in mod-core. The overlap is transitional and expected: mod-core
+        runs first by design, and removing mod-users' system_actor type seed, system_actors
+        table, anonymous seed and entities_no_system_actor_owner is mod-users' own plan
+        work. It is assigned in plan/notes/mod-core-api-surface.md:420 and in
+        migration-note-mapping.md row 18 ("mod-users (delete its guard)"). No mod-core
+        change could resolve it. Delivery is verified by
+        phase-05-identity-final-coordination/002-cross-project-coordinating-scan
+        (requirement 6, migration-note-mapping delivery check).
+      date: "2026-10-21"
+    - id: Xs68
+      title: Go tests hardcoding type ids will break until
+      disposition: dismissed
+      reason: |-
+        Already fixed. Tasks 002 and 003 landed, and the 009 status records make build,
+        make test and the full integration suite (go test -tags=integration ./...) green.
+        A grep for literal type ids in *_test.go now finds only hand-built mock rows
+        (for example api/service/entity_owner_test.go:55, api/display/registry_test.go:201),
+        which do not depend on database seed ids. 007 resolves type ids by slug in the
+        integration suites.
+      date: "2026-10-21"
+    - id: 0rfq
+      title: 'Decide how the grep validation is satisfied:'
+      disposition: dismissed
+      reason: |-
+        Already fixed. api/types/natural_person_owner_integration_test.go no longer
+        exists, and grep -rn "IsNaturalPersonOwnerError|CreateEntityWithOwner" api model
+        --include=*.go returns nothing at HEAD f3ec33c. Task 007 rewrote
+        model/db/entities_owner_test.go and model/db/entities_write_functions_test.go.
+      date: "2026-10-21"
+    - id: Ikpd
+      title: Packages api/service, api/httpapi, api/intern
+      disposition: dismissed
+      reason: |-
+        Already fixed. Task 003's status records go build ./... and go vet with and without
+        -tags integration passing. Task 009's status records make build, make test and the
+        full integration suite passing, including api/service, api/httpapi and
+        api/authz/setup.
+      date: "2026-10-21"
+    - id: fZCM
+      title: Integration suites (-tags integration) compil
+      disposition: dismissed
+      reason: |-
+        Stale. The integration suites have since run green against a throwaway Postgres 16:
+        007 ran ./types/... (with -count=3) and model/db/..., 008 ran ./authz/...
+        ./internal/... ./service/... ./httpapi/..., and 009 ran the full
+        go test -tags=integration -p 1 -count=1 ./... (status sections of 007, 008, 009).
+      date: "2026-10-21"
+    - id: Uprd
+      title: Organization integration cases need adapt-aut
+      disposition: dismissed
+      reason: |-
+        Already fixed. Task 008 merged (617c0bf) and api/internal/authztest/authztest.go no
+        longer mentions corporation (grep empty). Task 009 then ran the full integration
+        suite green, including the organization cases
+        TestIdentityInvariantsHTTP_Organization_ValidationCodes and
+        _TaxIDEncryptedAtRestLabeledTIN.
+      date: "2026-10-21"
+    - id: pLUI
+      title: api/types integration tests fail on core_crea
+      disposition: dismissed
+      reason: |-
+        Already fixed. Task 007 updated the api/types integration tests for the
+        three-argument core_create_entity and slug-resolved type ids
+        (type_entities_integration_test.go and others). Its status records
+        ./types/... passing (60 top-level tests, -count=3), and 009's full suite is green.
+      date: "2026-10-21"
+    - id: dRS6
+      title: Confirm which task owns the pre-existing //go
+      disposition: dismissed
+      reason: |-
+        Stale; the question has been answered by what happened. 007 took api/types, 008
+        took api/authz/setup and the service and httpapi type-level suites (plus
+        entity_update_integration_test.go), and 009 took the rest, running the full
+        integration suite green across api/service, api/httpapi, api/types and
+        api/authz/setup.
+      date: "2026-10-21"
+    - id: 6GxJ
+      title: 'Merge note: this task and organization-servic'
+      disposition: dismissed
+      reason: |-
+        Stale. This was a merge-coordination note. Both tasks merged:
+        api/httpapi/router.go:69-75 carries both the organization routes and the
+        service-account routes, and the phase builds and tests green (009 status).
+      date: "2026-10-21"
+    - id: 7YW9
+      title: api/httpapi/entity_update_integration_test.go
+      disposition: dismissed
+      reason: |-
+        Not actionable; this is a scope note, not a defect. Commit f94a653 changed only the
+        fixture in api/httpapi/entity_update_integration_test.go: the allowed actor is now
+        a real user-held profile seeded with authztest.SeedUserProfile, because create
+        routes resolve the owner from the acting profile. No assertion was weakened. That
+        matches 008 requirement 4's intent, and the suite is green (008 and 009 status).
+      date: "2026-10-21"
+    - id: 6ISa
+      title: The comment still says 'organization / authz…
+      disposition: dismissed
+      reason: |-
+        Already planned: phase-03-access-function-generator/002-generator-scope-aware-arms.
+        Its requirement 5 says to "replace the stale 'corporation / authz-group have no
+        self-access' invariant text" in the GrantTableGenerator doc comment when it
+        rewrites the own arm. The stale text is confirmed at api/authz/setup/grant_table.go:84-87.
+      date: "2026-10-21"
+    - id: Lmmt
+      title: The doc still states natural persons are alw…
+      disposition: dismissed
+      reason: |-
+        Already planned: phase-04-doc-updates/001-update-architecture-docs requirement 2
+        rewrites docs/architecture/entity-ownership.md for the new model, and explicitly
+        removes MF002, entities_owner_self_natural_person and CreateEntityWithOwner. That
+        is exactly the drift this finding reports.
+      date: "2026-10-21"
+    - id: 0xlP
+      title: resolveSystemActorView calls ListSystemActor…
+      disposition: promoted
+      ref: 0xlP
+      date: "2026-10-21"
+    - id: mzdR
+      title: resolveSystemActorView loads every system ac…
+      disposition: dismissed
+      reason: |-
+        Duplicate of 0xlP: the same list-and-scan in resolveSystemActorView
+        (api/service/entity_view.go:183-194), with the same recommendation
+        (GetSystemActorByEntityID). 0xlP is promoted, not dismissed.
+      date: "2026-10-21"
+    - id: fulG
+      title: typeDescendsFrom walks parent_id with one Ge…
+      disposition: promoted
+      ref: fulG
+      date: "2026-10-21"
+    - id: Qh8g
+      title: service_accounts.app_id is a foreign key (ON…
+      disposition: promoted
+      ref: Qh8g
+      date: "2026-10-21"
+    - id: XuSE
+      title: ResolveEntityView issues sequential small qu…
+      disposition: dismissed
+      reason: |-
+        Not actionable: the finding's own condition ("if list endpoints use
+        ResolveEntityView") does not hold. Its only callers are single-entity GETs:
+        EntityService.ResolveView (api/service/entity.go:94) and the GetByEntityUUID
+        methods in natural_person.go:290, organization.go:225 and service_account.go:383.
+        The remaining fixed per-call fan-out of 2-3 queries leaves nothing to fix.
+      date: "2026-10-21"
+    - id: JCVH
+      title: README links to uninitialized docs submodule
+      disposition: dismissed
+      reason: |-
+        Not a defect; an environment artifact. In the plan worktree, docs/mf-standards is
+        an uninitialized submodule (git submodule status shows "-236e429..."). The main
+        checkout's submodule is at that same pinned commit, 236e429bf1bdb7ecaadbfe1215f1d2aa1adc76fd,
+        and every distinct mf-standards link target in the project's Markdown resolves there:
+        architecture.md, architecture/db-considerations.md,
+        architecture/http-error-precedence.md, building-applications.md (including the
+        #first-time-setup heading at line 175), building-modules.md and manifest-spec.md.
+      date: "2026-10-21"
+    - id: 4s1w
+      title: 'Behaviour: service-account creator can learn'
+      disposition: promoted
+      ref: 4s1w
+      date: "2026-10-21"
+    - id: wZYK
+      title: core_is_operator_profile does not judge profi
+      disposition: promoted
+      ref: wZYK
+      date: "2026-10-21"
+    - id: Q6ZQ
+      title: core_is_operator_profile does not consider p…
+      disposition: promoted
+      ref: Q6ZQ
+      date: "2026-10-21"
+    - id: GPMQ
+      title: CreateServiceAccount binds service_accounts.…
+      disposition: promoted
+      ref: GPMQ
+      date: "2026-10-21"
+    - id: QC3E
+      title: Profile DELETE escapes machine-profile check
+      disposition: dismissed
+      reason: |-
+        Already fixed by phase-08-remediation-03 task 001. model/migrations/0001_baseline.sql:1409-1445
+        adds the deferred constraint trigger profiles_machine_holder_personal_profile (function
+        profiles_check_machine_holder_on_delete, EXECUTE revoked from PUBLIC) that re-applies
+        invariant 7 on profiles DELETE. TestMachinePrincipalProfileDeletion
+        (api/types/profile_invariants_integration_test.go:411) covers it.
+      date: "2026-10-21"
+    - id: j6Jn
+      title: Rename owner-domain trigger in API surface
+      disposition: dismissed
+      reason: |-
+        Already fixed by phase-08-remediation-03 task 004. plan/notes/mod-core-api-surface.md:155 (section 3
+        trigger table) names entities_owner_within_domain, and line 163 states the name-order firing
+        reason. The API surface note is the binding contract the other participants plan against, so
+        the rename now reaches them through it. A grep for entities_owner_domain outside findings and
+        task history finds only the historical rationale in phase-02 task 001.
+      date: "2026-10-21"
+    - id: FLv3
+      title: platform_settings guard misses TRUNCATE
+      disposition: dismissed
+      reason: |-
+        Already fixed by phase-08-remediation-03 task 005. model/migrations/0001_baseline.sql:1593 adds a
+        TG_OP = 'TRUNCATE' branch to platform_settings_guard, and line 1613 attaches it BEFORE TRUNCATE
+        ON platform_settings. The subtest "TRUNCATE is rejected"
+        (api/types/schema_functions_integration_test.go:538) covers it.
+      date: "2026-10-21"
+    - id: kmsX
+      title: Doc comment on OwnerDomainSQLState names the…
+      disposition: dismissed
+      reason: |-
+        Already fixed by phase-08-remediation-03 task 004. api/types/owner.go:12 and AGENTS.md:137 and :239
+        now name entities_owner_within_domain. No entities_owner_domain reference remains in code or
+        durable docs.
+      date: "2026-10-21"
+    - id: G6pN
+      title: The Profile/entity view schema's kind enum i…
+      disposition: dismissed
+      reason: |-
+        Already fixed by phase-08-remediation-03 task 003. api/openapi.fragment.yaml:916 enum is
+        [natural_person, organization, service_account, system_actor, profile, type]. The Profile schema
+        now carries app_uuid, legal_form, registration_number, slug, name, holder_uuid, party_uuid,
+        status and source (about lines 1059-1090), and the ServiceAccount schema carries app_uuid and
+        disabled_at (about lines 996-1004). The task introduced a residual error in the entity view's
+        deprecated_at/disabled_at description, filed separately as pYf0.
+      date: "2026-10-21"
+    - id: 8QwY
+      title: UpdateProfileStatus sets ended_at = now() an…
+      disposition: dismissed
+      reason: |-
+        Already fixed by phase-08-remediation-03 task 001. profiles_check_invariants now freezes ended_at
+        and end_reason once a profile is ended (model/migrations/0001_baseline.sql:1311-1316, raising
+        MF004), so a repeat UpdateProfileStatus to 'ended' cannot overwrite them. The ended-freeze
+        subtest of TestProfileEndedAt covers it.
+      date: "2026-10-21"
+    - id: 9BWP
+      title: UpdateByEntityUUID writes pgtype.Text{Valid:…
+      disposition: dismissed
+      reason: |-
+        Already fixed by phase-08-remediation-03 task 006. In api/service/organization.go:295-299,
+        UpdateByEntityUUID now routes jurisdiction and registration_number through textOrNull (lines
+        362-366), which trims and stores NULL for blank input. A related remaining inconsistency, the
+        Create path, is filed separately as 3dAZ.
+      date: "2026-10-21"
+    - id: FRPy
+      title: The create response echoes req.TaxID untrimm…
+      disposition: dismissed
+      reason: |-
+        Already fixed by phase-08-remediation-03 task 006. api/httpapi/organizations.go now reads
+        "if taxID := strings.TrimSpace(req.TaxID); taxID != """ and echoes the trimmed taxID. This
+        matches the service, which stores strings.TrimSpace(in.TaxID) only when it is non-blank
+        (api/service/organization.go:159-160). api/httpapi/taxid_test.go covers it.
+      date: "2026-10-21"
+    - id: xgZR
+      title: Invariant 7 (a machine principal has exactly…
+      disposition: promoted
+      ref: xgZR
+      date: "2026-10-21"
+    - id: g1hZ
+      title: Token storage moves from localStorage to ses…
+      disposition: promoted
+      ref: g1hZ
+      date: "2026-10-21"
+    - id: fCnw
+      title: CreateInTx (and service.WithOwner/WithoutOwn…
+      disposition: promoted
+      ref: fCnw
+      date: "2026-10-21"
+    - id: 2y5r
+      title: The generated own arm still compares e.owner…
+      disposition: promoted
+      ref: 2y5r
+      date: "2026-10-21"
+    - id: CTiR
+      title: Any role can mint operator profiles
+      disposition: dismissed
+      reason: 'Fixed by phase 8 task 007: REVOKE EXECUTE on core_ensure_system_actor(TEXT, TEXT) FROM PUBLIC (manager option 1); verified by TestEnsureSystemActorExecutePrivilege and the phase 8 full security lens.'
+      ref: phase-08-remediation-03/007-revoke-public-execute-on-ensure-system-actor.md
+      date: "2026-10-21"
+    - id: RSc6
+      title: core_ensure_system_actor is SECURITY DEFINER…
+      disposition: dismissed
+      reason: Duplicate of CTiR; fixed by phase 8 task 007 (REVOKE EXECUTE on core_ensure_system_actor FROM PUBLIC), verified by the phase 8 full security lens.
+      ref: phase-08-remediation-03/007-revoke-public-execute-on-ensure-system-actor.md
+      date: "2026-10-21"
+    - id: pYf0
+      title: The entity view schema now says deprecated_a…
+      disposition: dismissed
+      reason: |-
+        Already fixed (phase 9 task 002, merged on plan/identity-model-impl HEAD 2b44c4c).
+        api/openapi.fragment.yaml:1053-1056 Profile deprecated_at is now "Present only when
+        kind is `type` and the type is deprecated." and lines 1057-1060 add disabled_at
+        (string, date-time, "Present only when kind is `service_account` and the account is
+        disabled."), matching api/httpapi/response.go:50 (disabled_at) and :75 (deprecated_at).
+        The five other Profile key gaps are separate project followup kRoH, out of this finding's scope.
+      date: "2026-10-21"
+    - id: 3dAZ
+      title: Task 006 requirement 1 says Update should st…
+      disposition: dismissed
+      reason: |-
+        Already fixed (phase 9 task 003): api/service/organization.go:172-173 Create now stores
+        Jurisdiction and RegistrationNumber via textOrNull, the same helper Update uses at
+        :295-299 (defined :362-363). Create-side coverage added in
+        api/service/update_blank_test.go:265 TestOrganizationService_Create_NormalizesBlankAndPaddedFields.
+      date: "2026-10-21"
+    - id: RAKi
+      title: The new clear test iterates q.organizations…
+      disposition: dismissed
+      reason: |-
+        Already fixed (phase 9 task 003): the clear test now asserts len(q.organizations) != 1
+        -> t.Fatalf at api/service/update_blank_test.go:254-255, so it cannot pass vacuously.
+        The task status records the organization integration suites ran against a throwaway
+        Postgres (go test -tags=integration ./service/... ./httpapi/..., exit 0, zero SKIP lines).
+      date: "2026-10-21"
+    - id: koge
+      title: defaultAuthHandler.getToken calls localStora…
+      disposition: dismissed
+      reason: |-
+        Already fixed (phase 9 task 001): gui/src/lib/api-client.ts:92 adds module-level
+        legacyTokenPurged flag; getToken (:108-115) purges only when the flag is unset, so the
+        localStorage removeItem runs at most once per page load; the 401 path still purges (:119).
+      date: "2026-10-21"
+    - id: 2Aa8
+      title: Decide how check 1 should be resolved before
+      disposition: dismissed
+      reason: |-
+        Stale: the decision it asks for has been made. The manager chose option (b): task 002's
+        validation 1 is narrowed to deprecated_at and disabled_at (recorded in
+        plan/phase-09-remediation-04/002-openapi-entity-view-disabled-at.md Validation 1), the
+        five Profile gaps and the flat-versus-nested shape are tracked as project followup kRoH,
+        and task 002 was re-validated and marked succeeded.
+      date: "2026-10-21"
+    - id: 8qGa
+      title: Status subsection is recorded in the task doc
+      disposition: dismissed
+      reason: |-
+        Stale: it reports task 002's interim "validation failed" status caused by the pre-narrowing
+        check 1. After the manager's scope decision, task 002's Status now reads "succeeded
+        (2026-10-21, re-validated after scope narrowing)" and its fix is on plan branch HEAD
+        (api/openapi.fragment.yaml:1053-1060). Nothing remains to act on.
+      date: "2026-10-21"
+    - id: XFM6
+      title: purgeLegacyLocalToken() calls window.localSt…
+      disposition: dismissed
+      reason: 'Fixed by phase 9 task 001 (merge a4a227c): the legacy token purge is best-effort and sessionStorage is cleared before it runs; phase 9 correctness and full security lenses found nothing.'
+      ref: phase-09-remediation-04/001-harden-legacy-token-purge.md
+      date: "2026-10-21"
+    - id: sD70
+      title: 'Coupling to coordinate: app-mfmanager/api/pgo'
+      disposition: dismissed
+      reason: 'Reclassified from the default ambiguity stamp: it is a latent cross-repo breakage, not an open question. Not actionable in mod-core: the required change is in app-mfmanager''s api/pgownership/accessfuncs.go, mod-core''s side is complete (api/authz/setup/qualify.go:29-41 lists authz_operations and profile_own_subject and its COUPLING comment names the lockstep change), and the companion change is already tracked by app-mfmanager''s identity-model-impl plan, phase-80-mfmanager-identity-adoption task 007-update-managed-mode-privileges.md lines 24-25 (canonical relations gain authz_operations; the canonical function becomes the list {type_is_or_descends_from, profile_own_subject}). Same issue as yuGJ (also dismissed on this ground).'
+      date: "2026-10-21"
+    - id: ueLj
+      title: The symmetry suite reference query no longer
+      disposition: dismissed
+      reason: 'Reclassified from the default ambiguity stamp. Not actionable in mod-core: the action it names is on mod-users'' port, and that is already planned in mod-users'' identity-model-impl plan, phase-08-users-authorization-engine task 001-rewrite-authorization-engine.md lines 37-49 (entity-scope filter on the grant arm, owned-scope arm, and the own arm through profile_own_subject plus ownership_confers, "the same predicate as mod-core''s generated accessible_* functions"). mod-core''s reference query already documents its two adaptations (api/authz/setup/grant_table_symmetry_integration_test.go:38-52). The file-header wording "ported verbatim" (lines 9-10, 20-22) is slightly loose but the constant''s own comment states the adaptations; see flagged_for_manager.'
+      date: "2026-10-21"
+    - id: e5KM
+      title: Validation check 4 (created_by_profile_id) ha
+      disposition: dismissed
+      reason: 'Reclassified from the default ambiguity stamp (a validation-wording note on a plan task doc). Stale: phase 3 is complete and its gate has run, so task 002''s validation line (plan/phase-03-access-function-generator/002-generator-scope-aware-arms.md:83) will not be re-run. The invariant itself holds: the only non-comment hits are banned-substring assertions that enforce it (api/authz/setup/setup_test.go:78 and :118), and grant_table.go mentions created_by_profile_id only in a comment (line 108).'
+      date: "2026-10-21"
+    - id: yuGJ
+      title: 'KNOWN, cross-repo: GenerateFuncs output now…'
+      disposition: dismissed
+      reason: 'Not actionable in mod-core: the finding''s own recommendation is "no change needed in this diff". mod-core''s side is done and documented (api/authz/setup/qualify.go:29-41 COUPLING comment); the companion change is tracked in app-mfmanager''s identity-model-impl plan, phase-80-mfmanager-identity-adoption task 007-update-managed-mode-privileges.md lines 24-25. The release-ordering concern is covered by the master execution order (app-mfmanager 80 runs after mod-core 1 to 3 merge).'
+      date: "2026-10-21"
+    - id: pzEg
+      title: type_is_or_descends_from is a STABLE SQL fun…
+      disposition: promoted
+      ref: pzEg
+      date: "2026-10-21"
+    - id: EGoT
+      title: Arms are combined with UNION (dedup) rather…
+      disposition: promoted
+      ref: EGoT
+      date: "2026-10-21"
+    - id: o2o2
+      title: Broken mf-standards architecture.md link
+      disposition: promoted
+      ref: o2o2
+      date: "2026-10-21"
+    - id: KUfk
+      title: The owned-scope arm joins grants g ON g.targ…
+      disposition: fixed
+      ref: phase-10-remediation-05/001-exclude-owner-row-from-owned-scope-arm.md
+      date: "2026-10-21"
+    - id: oigF
+      title: The own arm tests EXISTS (any operation in p…
+      disposition: fixed
+      ref: phase-10-remediation-05/001-exclude-owner-row-from-owned-scope-arm.md
+      date: "2026-10-21"
+    - id: 9A80
+      title: The SQLSTATE allocation bullet says 'The cod…
+      disposition: promoted
+      ref: 9A80
+      date: "2026-10-22"
+    - id: wL0j
+      title: The invariants table says the profile-owner…
+      disposition: promoted
+      ref: wL0j
+      date: "2026-10-22"
+    - id: 5N3e
+      title: 'apps.go cites mod-users apps_user_accounts: a'
+      disposition: promoted
+      ref: 5N3e
+      date: "2026-10-30"
+    - id: 9lLX
+      title: 'display_test uses retired user_account slug:'
+      disposition: promoted
+      ref: 9lLX
+      date: "2026-10-30"
+    - id: aVUk
+      title: Close followup bRvr as resolved by this task
+      disposition: dismissed
+      reason: |-
+        Not actionable as a finding: process note, manager handles closing. It asks the manager to
+        close followup bRvr as resolved by phase 11 task 003 (service-account app binding documented);
+        no code or doc change remains. The closure request is carried in flagged_for_manager.
+      date: "2026-10-30"
+    - id: H55V
+      title: No findings filed and no sibling edits needed
+      disposition: dismissed
+      reason: |-
+        Not actionable: a task agent's status note ("No findings filed and no sibling edits needed")
+        that describes no issue and requests no change.
+      date: "2026-10-30"
+    - id: nlxr
+      title: mod-authz operator-fn comments stale
+      disposition: promoted
+      ref: nlxr
+      date: "2026-10-30"
+    - id: lYPb
+      title: Close Q6ZQ, wZYK and O75M (resolved by this t
+      disposition: dismissed
+      reason: |-
+        Not actionable as a finding: process note, manager handles closing. It asks the manager to
+        close Q6ZQ, wZYK and O75M as resolved by phase 11 task 002; no change remains in mod-core.
+        Carried in flagged_for_manager (O75M interacts with phase 5 task 5-003).
+      date: "2026-10-30"
+    - id: fM43
+      title: 'Triage findings nlxr (needs-sibling: mod-auth'
+      disposition: dismissed
+      reason: |-
+        Duplicate of nlxr (and of U1kB): it only asks for triage of those two findings, which this
+        report dispositions (nlxr promoted, U1kB escalated). It adds no further content.
+      date: "2026-10-30"
+    - id: J2V3
+      title: 'Hook note: a Bash call containing git checkou'
+      disposition: dismissed
+      reason: |-
+        Not actionable: a hook note recording that guard G-6 blocked a git checkout and the agent used
+        git restore instead, with no impact. Nothing to change.
+      date: "2026-10-30"
+    - id: H0QP
+      title: Close followups 9A80 and wL0j. 9A80 is resolv
+      disposition: dismissed
+      reason: |-
+        Not actionable as a finding: process note, manager handles closing. It asks the manager to
+        close 9A80 (resolved by commit abd1e37, AGENTS.md line 245) and wL0j (resolved by commit
+        b3152b0, docs/architecture/entity-ownership.md line 27). Carried in flagged_for_manager.
+      date: "2026-10-30"
+    - id: DfcS
+      title: Managed mode cannot apply a row filter
+      disposition: promoted
+      ref: DfcS
+      date: "2026-10-30"
+    - id: JXF7
+      title: 'Findings filed against app-mfmanager: MnLo (t'
+      disposition: dismissed
+      reason: |-
+        Duplicate of MnLo (and of DfcS): a summary note restating the two app-mfmanager findings,
+        both of which are promoted in this report.
+      date: "2026-10-30"
+    - id: ZpGU
+      title: 'Sequencing with task 006: the system-actor ma'
+      disposition: dismissed
+      reason: |-
+        Stale: it recommends mod-users adopt the hook only after phase 11 task 006 lands. Task 006 is
+        done (its Status, plan/phase-11-identity-engine-proof-remediation/006-system-actor-marker-and-authz-contract.md,
+        records the sixth p_system_actor argument), so the sequencing constraint is satisfied; the
+        adoption work itself is carried by 8hQB and FZSa.
+      date: "2026-10-30"
+    - id: EVW9
+      title: No plan/notes edit needed.
+      disposition: dismissed
+      reason: 'Not actionable: a status note ("No plan/notes edit needed") describing no issue.'
+      date: "2026-10-30"
+    - id: XXY6
+      title: 'j75L and qvSR: mod-core parts resolved; both'
+      disposition: dismissed
+      reason: |-
+        Duplicate of FZSa: the item itself says FZSa carries the remaining j75L adoption work; the rest
+        is a process note for the manager about mod-users-store items j75L and qvSR, carried in
+        flagged_for_manager.
+      date: "2026-10-30"
+    - id: sxxR
+      title: 'Plan notes: the row-filter predicate contract'
+      disposition: dismissed
+      reason: |-
+        Stale: checked. No note under mod-core plan/notes or any mod-users plan document describes
+        the row-filter predicate's argument list (grep for p_credential_id and access_row_permitted
+        finds only an unrelated mod-users function), and the authoritative contract in
+        api/authz/setup/row_filter.go lines 70-77 and AGENTS.md (authz/setup row) already lists six
+        arguments including p_system_actor. FZSa carries the six-argument adoption.
+      date: "2026-10-30"
+    - id: m8Wd
+      title: 'WZTj: largely satisfied by core_ensure_system'
+      disposition: dismissed
+      reason: |-
+        Not actionable here: process note, manager handles retargeting. It suggests the manager
+        annotate or retarget WZTj (a mod-users project-store item); the remaining work it names (a
+        declarative seeding mechanism and EXECUTE grant story) already lives in WZTj. Carried in
+        flagged_for_manager.
+      date: "2026-10-30"
+    - id: go3w
+      title: Downstream finding FZSa (type:bug, needs-sibl
+      disposition: dismissed
+      reason: 'Duplicate of FZSa: a note announcing that FZSa was filed, restating its content.'
+      date: "2026-10-30"
+    - id: X03I
+      title: Index confirmed_by_profile_id?
+      disposition: promoted
+      ref: X03I
+      date: "2026-10-30"
+    - id: p7RL
+      title: mod-core parts of FAK8, 0b75 and h0m8 resolve
+      disposition: dismissed
+      reason: |-
+        Not actionable as a finding: process note, manager handles the mod-users-store items FAK8,
+        0b75 and h0m8. Their mod-core parts are done (phase 11 task 007 Status); the mod-users adoption
+        work is carried by T9ZL. Carried in flagged_for_manager.
+      date: "2026-10-30"
+    - id: T9ZL
+      title: 'mod-users adoption: lockProfile uses dblock.N'
+      disposition: promoted
+      ref: T9ZL
+      date: "2026-10-30"
+    - id: pyAX
+      title: mod-repos does not build against current mod-
+      disposition: promoted
+      ref: pyAX
+      date: "2026-10-30"
+    - id: U6SE
+      title: OrganizationServicer (exported interface tha…
+      disposition: promoted
+      ref: U6SE
+      date: "2026-10-30"
+    - id: xHmU
+      title: CreateInTx was added to the exported Organiz…
+      disposition: dismissed
+      reason: |-
+        Duplicate of U6SE: the same CreateInTx-on-OrganizationServicer issue at the same lines,
+        reported by the correctness lens. Its bug claim ("any consumer module that implements or
+        fakes OrganizationServicer stops compiling") was checked and does not hold: no implementer
+        exists outside mod-core (see U6SE). The remaining design point is carried by U6SE, which is
+        promoted.
+      date: "2026-10-30"
+    - id: UlWW
+      title: The three pg_catalog.current_setting(...) ca…
+      disposition: promoted
+      ref: UlWW
+      date: "2026-10-30"
+    - id: sNbh
+      title: Fail-closed behaviour for the unbound case i…
+      disposition: dismissed
+      reason: |-
+        Duplicate of 8FYk: both say mod-core does not enforce that a module predicate fails closed on
+        NULL (unbound) inputs, and both recommend a paritytest conformance helper asserting refusal on
+        all-NULL inputs. sNbh's alternative (a mod-core-owned bound flag) is one way to do the same
+        hardening and is noted for 8FYk's backlog entry.
+      date: "2026-10-30"
+    - id: 7Bb9
+      title: authz.go and AGENTS.md state that an impleme…
+      disposition: promoted
+      ref: 7Bb9
+      date: "2026-10-30"
+    - id: PtOU
+      title: BindAuthInputs costs one extra DB round trip…
+      disposition: promoted
+      ref: PtOU
+      date: "2026-10-30"
+    - id: DPlm
+      title: core_is_operator_profile now adds two NOT EX…
+      disposition: dismissed
+      reason: |-
+        Already satisfied: the item asks to confirm that principals.entity_id and
+        system_actors.entity_id are indexed and that core_is_operator_profile stays STABLE.
+        model/migrations/0001_baseline.sql line 980 (principals.entity_id BIGINT PRIMARY KEY), line
+        1066 (system_actors.entity_id BIGINT PRIMARY KEY) and line 1645 (LANGUAGE sql STABLE) confirm
+        all three. No change remains.
+      date: "2026-10-30"
+    - id: znLa
+      title: Baseline edited in place (core_is_operator_p…
+      disposition: promoted
+      ref: znLa
+      date: "2026-10-30"
+    - id: 0kAh
+      title: Fail-closed behavior is a breaking change fo…
+      disposition: dismissed
+      reason: |-
+        Already fixed. The consumer-facing rule the finding wants is present: AGENTS.md line 130
+        (opctx/ row) says WithSystemActor is the one thing that sets the marker, consumers key the
+        exemption on IsSystemActor, and a context with no session, no credential and no marker is not
+        trusted. api/opctx/opctx.go lines 79-87 and 124-134 say the same, and the authz/ row
+        (line 126) states the assurance exemption applies only to IsSystemActor and anonymous
+        contexts. The repository convention for these docs is current behaviour only, with no
+        migration history (task 006 requirement 8), and the plan is pre-release with no backward
+        compatibility. The only consumer found building such contexts (mod-users) is carried by FZSa.
+      date: "2026-10-30"
+    - id: MnLo
+      title: mfmanager rewriter misses 2 canonicals
+      disposition: promoted
+      ref: MnLo
+      date: "2026-10-30"
+    - id: 8hQB
+      title: 'Ddx9 (mod-users store): mod-core part resolve'
+      disposition: promoted
+      ref: 8hQB
+      date: "2026-10-30"
+    - id: FZSa
+      title: 'needs-sibling: mod-users adopt SystemActor'
+      disposition: promoted
+      ref: FZSa
+      date: "2026-10-30"
+    - id: U1kB
+      title: Group-member trigger re-checks held grants
+      disposition: promoted
+      ref: U1kB
+      date: "2026-10-30"
+    - id: aQow
+      title: BindAuthInputs overwrites the transaction-lo…
+      disposition: promoted
+      ref: aQow
+      date: "2026-10-30"
+    - id: erS4
+      title: AuthContext.SystemActor is an exported field…
+      disposition: promoted
+      ref: erS4
+      date: "2026-10-30"
+    - id: 6nAj
+      title: The settings are ordinary custom GUCs (modul…
+      disposition: promoted
+      ref: 6nAj
+      date: "2026-10-30"
+    - id: 8FYk
+      title: Unbound-call safety depends entirely on each…
+      disposition: promoted
+      ref: 8FYk
+      date: "2026-10-30"
+    - id: OUgZ
+      title: Hardened core_is_operator_profile still retu…
+      disposition: promoted
+      ref: OUgZ
+      date: "2026-10-30"
+    - id: ujE9
+      title: OrganizationServicer.CreateInTx (added to th…
+      disposition: promoted
+      ref: ujE9
+      date: "2026-10-30"
+    - id: Vyst
+      title: SystemActor is an exported field, so any cod…
+      disposition: dismissed
+      reason: Duplicate of erS4, which is promoted to the project backlog.
+      ref: erS4
+      date: "2026-10-30"

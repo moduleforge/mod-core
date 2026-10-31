@@ -10,7 +10,7 @@ grant or a target group at a type.
 
 Not covered here: how a type-level `create` or `list` check is made and answered (see
 [type-level-authorization.md](./type-level-authorization.md)), and the migration file format and
-reset procedure (see [model/README.md](../../model/README.md#resetting-after-an-in-place-migration-edit)).
+reset procedure (see [model/README.md](../../model/README.md#resetting-after-the-baseline-collapse)).
 
 ## The data model
 
@@ -23,13 +23,39 @@ like any other entity.
 | `types.entity_id` | `BIGINT UNIQUE`, foreign key to `entities(id)` with no `ON DELETE` action. Nullable at the DDL level; non-NULL for every committed row (see [the invariants](#the-invariants)). |
 | Sentinel type | Slug `type`, concrete, `parent_id` NULL. It is a second root next to `entity`, not a child of it, so a type entity does not satisfy `type_is_or_descends_from(..., 'entity')`. |
 | Type entity | An `entities` row whose `fundamental_type_id` is the sentinel's id. The sentinel's own entity is of type `type` as well (self-referential). |
-| Ownership | A type entity's `owner_id` stays NULL. The ownership default only fills natural persons and service accounts, so an ownership arm never matches a type entity. |
+| Ownership | A type entity's `owner_id` stays NULL: the creating routine supplies none, and the insert-time self-owner default fills only `user` rows (see [entity-ownership.md](./entity-ownership.md)). A type entity is also outside the owner domain, so it can never own anything, and an ownership arm never matches it. |
 
 The column and the relaxed append-only function are defined in `0001_baseline.sql`, in the `types`
 section. Everything that needs the `entities` table is defined later in the same file, once `entities`
 exists: the foreign key, the sentinel insert, the creation routine and trigger, and the commit-time
-checks. The sentinel is inserted after the five seeded types and takes id 6, so seeded ids 1 to 5 are
-unchanged and `app` (seeded after the sentinel) takes id 7.
+checks. The sentinel is inserted after the nine seeded types listed below, so it takes id 10 and
+`app` (seeded after the sentinel, once `profiles` and `created_by_profile_id` exist) takes id 11.
+Nothing may hardcode a type id; resolve a type by slug.
+
+### The seeded type tree
+
+The baseline seeds this tree. Abstract types are marked; every other type is concrete.
+
+```text
+entity (abstract)
+├── legal_entity (abstract)     natural_person, organization
+├── principal (abstract)        user, service_account, system_actor
+├── profile
+└── app
+type                            second root: the sentinel
+```
+
+| Type | Subtype table | Notes |
+|---|---|---|
+| `natural_person`, `organization` | `natural_persons`, `organizations` | `organization` replaces the former `corporation`; its `legal_form` column records the kind of body. Both are in the owner domain. |
+| `user` | none in mod-core | mod-core seeds the type because its own invariants (owner domain, self-owner default, party-profile holder, ownership subject) name it; mod-users owns the `users` table. |
+| `service_account` | `service_accounts` (keyed by `principals`) | A downstream module may add a subtype below it. |
+| `system_actor` | `system_actors` (keyed by `principals`) | Created only by `core_ensure_system_actor`. |
+| `profile` | `profiles` | The authority subject: grants and authorization act as a profile. |
+| `app` | `apps` | Not a principal, and never an owner. |
+
+Every principal (`principals`) row has an entity of a type below `principal`; every profile belongs to
+a principal as its holder. See [identity-model.md](./identity-model.md) for the model as a whole.
 
 ## How a type entity is created
 
@@ -52,7 +78,8 @@ Two choices in this design are easy to undo by accident:
   invoker-rights trigger would fail with "permission denied". The functions run with a pinned
   `search_path` (`public, pg_temp`), qualify every relation, and have `EXECUTE` revoked from `PUBLIC`.
   They insert into `entities` directly rather than calling `core_create_entity`, because a managed
-  app may shadow that function in its private schema.
+  app may shadow that function in its private schema. `core_ensure_system_actor` follows the same
+  pattern (see [the identity functions](#the-identity-functions)).
 
 A caller may not choose a type's entity: an `INSERT INTO types` that supplies a non-NULL `entity_id`
 is rejected.
@@ -67,30 +94,64 @@ re-resolves against the caller's `search_path` on every call, so without the rul
 could shadow `entities`, `types` or `type_is_or_descends_from` and change what a trigger checks. The
 rule covers:
 
-- `types_reject_mutation`, `entities_check_concrete_type`, `entities_reject_type_entity_archive`
-  and `type_is_or_descends_from`;
+- the guards `types_reject_mutation`, `entities_check_concrete_type`,
+  `entities_reject_type_entity_archive`, `entities_owner_default_self`, `entities_check_owner_domain`
+  and `profiles_check_invariants`;
 - the subtype type-check triggers `legal_entities_check_type`, `natural_persons_check_type`,
-  `corporations_check_type`, `service_accounts_check_type` and `apps_check_type`;
-- `entities_owner_default_self` and `entities_enforce_natural_person_self_owner`, the latter of which
-  calls `public.type_is_or_descends_from`;
+  `organizations_check_type`, `apps_check_type`, `principals_check_type`,
+  `service_accounts_check_type`, `system_actors_check_type` and `profiles_check_type`;
+- the read-only helpers (all `STABLE`) `type_is_or_descends_from`, `is_profile`,
+  `profile_ownership_subject_for`, `profile_ownership_subject`, `profile_own_subject` and
+  `core_is_operator_profile`;
+- `core_claim_operator_party`, the one invoker-rights writer outside the entity-write seam;
 - the `SECURITY DEFINER` creating and deferred-check functions described above.
 
 Only the creating and deferred-check functions are `SECURITY DEFINER`, because they fire as the
-session role, which in managed mode may lack the privileges they need. The guards that only raise
+session role, which in managed mode may lack the privileges they need. They are
+`types_create_entity_for`, `types_create_entity_trigger`, `types_check_entity_id_set`,
+`entities_check_type_entity_referenced`, `principals_check_machine_profile`,
+`profiles_check_machine_holder_on_delete` and `core_ensure_system_actor`. The guards that only raise
 or read stay `SECURITY INVOKER` with the pinned path.
 
 Two groups are deliberately outside the rule:
 
-- **The `core_*` entity-write wrappers** (`core_create_entity`, `core_create_entity_with_owner`,
-  `core_archive_entity`, `core_unarchive_entity`) are the managed-mode name-shadowing seam: a managed
+- **The `core_*` entity-write wrappers** (`core_create_entity`, `core_archive_entity`,
+  `core_unarchive_entity`) are the managed-mode name-shadowing seam: a managed
   app's private schema supplies a same-named function ahead of `public`, and pinning would defeat
   that. A temporary shadow of one only redirects the caller's own write. Callers of the wrappers
   stay unqualified.
 - **Functions with no references to those relations or functions** (`set_updated_at`,
-  `entities_immutable_type`, `entities_immutable_owner`) have nothing to shadow. The
+  `entities_immutable_type`, `entities_immutable_owner`, `entities_immutable_created_by` and
+  `platform_settings_guard`) have nothing to shadow. The
   `accessible_<slug>_ids_for_actor` stubs in the baseline are replaced at runtime by the applied
   access-function generator, which qualifies them itself (see
   [type-level-authorization.md](./type-level-authorization.md#how-the-access-functions-are-hardened)).
+
+### The identity functions
+
+The identity model adds these functions. All read-only helpers are `STABLE`, invoker-rights, and fall
+under the pinned-path rule above.
+
+| Function | Returns | Semantics |
+|---|---|---|
+| `core_create_entity(type, owner, created_by)` | `entities` | The single entity-write seam: every creation stamps a resolved owner and a creator. Not `STRICT`, because the owner and creator are legitimately NULL. Unpinned (the managed-mode shadowing seam). See [entity-ownership.md](./entity-ownership.md#creating-entities-from-go). |
+| `is_profile(entity_id)` | `BOOLEAN` | True iff a `profiles` row exists. The single "actor-capable" definition. |
+| `profile_ownership_subject(profile_id)` | `BIGINT`, nullable | The owner an entity created by the profile receives by default. Raises `MF004` for a non-profile. |
+| `profile_own_subject(profile_id)` | `BIGINT`, nullable | The holder when the profile is a personal profile held by a `user`, else NULL. Feeds the authorization own arm, and is one of the canonical names the access-function generator emits bare. |
+| `core_is_operator_profile(profile_id)` | `BOOLEAN` | True for a profile of the operator party, a system actor's profile, or the profile of a service account owned by the operator party. With no operator party set, only system actors qualify. Never true for a profile whose `status` is `ended` or `suspended` (`invited` and `active` qualify), for a profile whose holder has `principals.disabled_at` set, or for the anonymous system actor's profile. These exclusions are defence in depth; request-time liveness runs in the host's authentication middleware. |
+| `core_claim_operator_party(party_id)` | `BOOLEAN` | Sets `platform_settings.operator_party_id` if it is still NULL and returns true iff this call set it: a race-free arbiter, because two concurrent callers serialize on the singleton row. Raises `MF005` if the id is not a `legal_entity`. |
+| `core_ensure_system_actor(slug, name)` | `BIGINT` | Idempotent. Returns the system actor's principal entity id; creates the entity, the `principals` row, the `system_actors` row and the personal profile on first call. `SECURITY DEFINER`. |
+
+`core_ensure_system_actor` mints an operator-trusted identity, since an available system actor's profile
+satisfies `core_is_operator_profile` (the `anonymous` actor's profile never does). Like the other creation routines, its `EXECUTE` is revoked from `PUBLIC`.
+It is held by the function owner, the migration-running role, which is how the baseline seeds the
+`anonymous` system actor, and by the managed `mod_<module>_owner` roles of modules whose migrations
+seed system actors. The baseline creates no roles, so it cannot name them: app-mfmanager's
+managed-mode setup grants `EXECUTE` to those roles.
+
+`platform_settings` is a singleton row, not an entity. Its `operator_party_id` is set once (NULL to
+non-NULL) and the row can be neither deleted nor truncated; violations raise `MF005`
+(`types.IsPlatformSettingsError`).
 
 ### The `public` precondition
 
@@ -107,7 +168,7 @@ unsupported, and the guard makes it fail early with a clear message.
 
 | Invariant | Enforced by | Why |
 |---|---|---|
-| `entity_id` is set once, never changed. | `types_reject_mutation` allows an `entity_id` change only from NULL to non-NULL, and the new value must reference an entity of the sentinel type. Every other change is rejected. | A grant on a type entity must stay a grant on that type. The rule does not depend on trigger depth, because the `0008` seeding runs at top level. |
+| `entity_id` is set once, never changed. | `types_reject_mutation` allows an `entity_id` change only from NULL to non-NULL, and the new value must reference an entity of the sentinel type. Every other change is rejected. | A grant on a type entity must stay a grant on that type. The rule does not depend on trigger depth, because the baseline seeding in `0001_baseline.sql` runs at top level. |
 | Every `types` row has a non-NULL `entity_id` at commit. | Deferred constraint trigger `types_entity_id_required`. | A type without an entity cannot be granted on. |
 | Every entity of the sentinel type is referenced by exactly one `types.entity_id` at commit. | Deferred constraint trigger `entities_type_entity_referenced`, with the `UNIQUE` column. | A stray sentinel-typed entity would look like a type but represent none. It can never become referenced, because committed types hold an immutable `entity_id`. Direct creation of one is therefore rejected at commit. |
 | A type entity is never archived. | `entities_type_entity_no_archive` rejects setting `archived_at`. | Types are append-only, and deprecation is their only lifecycle. |
@@ -137,7 +198,7 @@ Deprecating a type only sets its `deprecated_at`. Three rules follow from it:
 
 ## The read surface
 
-- `GET /v1/entities/{uuid}` returns a profile of kind `type` for a type entity, carrying the type's
+- `GET /v1/entities/{uuid}` returns an entity view of kind `type` for a type entity, carrying the type's
   slug, name and description. Internal ids are never exposed.
   Like every entity read it follows the route order in
   [type-level-authorization.md](./type-level-authorization.md#request-order-and-the-target-0-call):

@@ -9,7 +9,7 @@ import (
 )
 
 // getEntity handles GET /entities/{uuid} — resolves any entity UUID to its
-// profile, picking the appropriate subtype automatically.
+// EntityView, picking the appropriate subtype automatically.
 func (h *handlers) getEntity(w http.ResponseWriter, r *http.Request) {
 	entityUUID, err := apiresp.ParseUUIDParam("uuid", chi.URLParam(r, "uuid"))
 	if err != nil {
@@ -17,13 +17,13 @@ func (h *handlers) getEntity(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	profile, err := h.d.Services.Entity.ResolveProfile(r.Context(), h.d.Services.Querier(), entityUUID)
+	view, err := h.d.Services.Entity.ResolveView(r.Context(), h.d.Services.Querier(), entityUUID)
 	if err != nil {
 		apiresp.WriteError(w, r, err)
 		return
 	}
 
-	apiresp.WriteJSON(w, http.StatusOK, profileResponse(profile))
+	apiresp.WriteJSON(w, http.StatusOK, entityViewResponse(view))
 }
 
 // archiveEntity handles DELETE /entities/{uuid} (admin only) — soft-deletes

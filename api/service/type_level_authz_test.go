@@ -1,7 +1,7 @@
 package service
 
 // type_level_authz_test.go pins the type-level `create` authorization shape of
-// NaturalPersonService.Create, CorporationService.Create and
+// NaturalPersonService.Create, OrganizationService.Create and
 // ServiceAccountService.Create.
 //
 // Background (security): authz.Authorizer.Authorize's target is always an
@@ -107,19 +107,19 @@ func typeLevelPaths() []typeLevelPath {
 					cipher: testRotatingCipher(t), newQuerier: mockQuerierFactory(q),
 					entityResolver: testEntityResolver(), typeResolver: testTypeResolver(q),
 				}
-				_, _, err := svc.Create(context.Background(), q, CreateNaturalPersonInput{GivenName: "Ada", FamilyName: "Lovelace"})
+				_, _, err := svc.Create(authedCtx(), q, CreateNaturalPersonInput{GivenName: "Ada", FamilyName: "Lovelace"})
 				return err
 			},
 		},
 		{
-			name: "corporation", slug: "corporation",
+			name: "organization", slug: "organization",
 			create: func(t *testing.T, q *mockQuerier, az authz.Authorizer) error {
-				svc := &CorporationService{
+				svc := &OrganizationService{
 					db: newFakeDB(), az: az, obs: observer.NewObserverGroup(),
 					cipher: testRotatingCipher(t), newQuerier: mockQuerierFactory(q),
 					entityResolver: testEntityResolver(), typeResolver: testTypeResolver(q),
 				}
-				_, _, err := svc.Create(context.Background(), q, CreateCorporationInput{LegalName: "Acme Corp"})
+				_, _, err := svc.Create(authedCtx(), q, CreateOrganizationInput{LegalName: "Acme Corp", LegalForm: "corporation"})
 				return err
 			},
 		},
@@ -129,9 +129,9 @@ func typeLevelPaths() []typeLevelPath {
 				svc := &ServiceAccountService{
 					db: newFakeDB(), az: az, obs: observer.NewObserverGroup(),
 					newQuerier:     mockQuerierFactory(q),
-					entityResolver: testEntityResolver(), typeResolver: testTypeResolver(q),
+					entityResolver: testEntityResolver(),
 				}
-				_, _, err := svc.Create(context.Background(), q, CreateServiceAccountInput{Label: "svc-1"})
+				_, err := svc.Create(authedCtx(), q, CreateServiceAccountInput{Label: "svc-1"})
 				return err
 			},
 		},
@@ -158,8 +158,9 @@ func TestTypeLevelCreate_EntitySemanticAuthorizerCannotBeBypassed(t *testing.T) 
 			if !errors.Is(err, apiresp.ErrForbidden) {
 				t.Errorf("Create err = %v; want ErrForbidden (an actor owning/granted entity %d must not create via the type id)", err, typeID)
 			}
-			if q.nextID != 0 || len(q.entitiesByID) != 0 {
-				t.Errorf("a row was created (nextID=%d, entities=%d); want none", q.nextID, len(q.entitiesByID))
+			// The only entity is the acting user fixture seeded by newMockQuerier.
+			if q.nextID != 0 || len(q.entitiesByID) != 1 {
+				t.Errorf("a row was created (nextID=%d, entities=%d); want none beyond the acting user", q.nextID, len(q.entitiesByID))
 			}
 			if got := az.nonNilTargetCalls(); len(got) != 0 {
 				t.Errorf("Authorize saw non-nil target call(s) %+v; a type id must never be passed as an entity target", got)

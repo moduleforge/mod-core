@@ -30,16 +30,17 @@ export class ApiRequestError extends Error {
 // ─── Auth seam ──────────────────────────────────────────────────────────────
 //
 // mod-core/gui is a component library, not an app: hard-coding
-// `localStorage`/`window.location` here would couple every consumer to a
+// `sessionStorage`/`window.location` here would couple every consumer to a
 // specific browser-storage and routing story. Instead `request()` defers
 // "how do I get the current token" and "what happens on 401" to a small
 // injectable seam (`ApiClientAuthHandler`) that a consuming app can override
 // via `configureApiClient()`. The default implementation below is a
-// browser-only convenience (matching mod-users' existing behavior: a
-// `auth_token` key in `localStorage`, hard redirect to `/auth/login` unless
+// browser-only convenience (per-tab token storage: an `auth_token` key in
+// `sessionStorage`, so a token is never shared across tabs or persisted past
+// the tab; hard redirect to `/auth/login` unless
 // the app supplies `unauthenticatedRedirectUrl` via `configureApiClient()`)
 // that is guarded to no-op outside a browser (SSR) so `tsc` and server-side
-// rendering never break on `window`/`localStorage`.
+// rendering never break on `window`/`sessionStorage`.
 
 export interface ApiClientAuthHandler {
   /** Returns the bearer token to attach to a request, or a falsy value if unauthenticated. */
@@ -82,14 +83,40 @@ function isValidRedirectUrl(value: unknown): value is string {
   }
 }
 
+// Legacy purge: earlier versions persisted `auth_token` in localStorage, where
+// it outlives the tab. The default handler never reads that value as a
+// credential; it only removes it, at most once per page load on the default
+// token lookup, and on every 401. Best-effort: storage access can throw
+// (blocked storage, sandboxed iframes) or be absent, and that must never break
+// a request or the 401 redirect.
+let legacyTokenPurged = false;
+
+function purgeLegacyLocalToken(): void {
+  try {
+    window.localStorage?.removeItem('auth_token');
+  } catch {
+    // Best-effort purge; ignore inaccessible storage.
+  }
+}
+
+/** Test-only: re-arms the once-per-page-load legacy purge in `getToken`. */
+export function resetLegacyTokenPurgeForTests(): void {
+  legacyTokenPurged = false;
+}
+
 const defaultAuthHandler: ApiClientAuthHandler = {
   getToken: () => {
     if (typeof window === 'undefined') return null;
-    return window.localStorage.getItem('auth_token');
+    if (!legacyTokenPurged) {
+      legacyTokenPurged = true;
+      purgeLegacyLocalToken();
+    }
+    return window.sessionStorage.getItem('auth_token');
   },
   onUnauthenticated: () => {
     if (typeof window === 'undefined') return;
-    window.localStorage.removeItem('auth_token');
+    window.sessionStorage.removeItem('auth_token');
+    purgeLegacyLocalToken();
     window.location.href = unauthenticatedRedirectUrl;
   },
 };
@@ -241,7 +268,9 @@ export async function request<T>(input: string | URL, options: RequestOptions = 
 
   let response: Response;
   try {
-    response = await fetch(input, { ...fetchOptions, headers });
+    // `credentials: 'omit'` is set last so a caller cannot re-enable ambient
+    // cookies; the token travels only as `Authorization: Bearer`.
+    response = await fetch(input, { ...fetchOptions, headers, credentials: 'omit' });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Network request failed';
     throw new ApiRequestError('network_error', message, 0);

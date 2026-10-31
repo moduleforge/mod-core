@@ -8,53 +8,70 @@ import (
 	"context"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type Querier interface {
 	ArchiveEntity(ctx context.Context, argUuid uuid.UUID) error
-	CreateCorporation(ctx context.Context, arg CreateCorporationParams) (CreateCorporationRow, error)
-	CreateEntity(ctx context.Context, fundamentalTypeID int64) (Entity, error)
-	CreateEntityWithOwner(ctx context.Context, arg CreateEntityWithOwnerParams) (Entity, error)
+	// Returns true iff this call set the operator party (set-once arbiter).
+	ClaimOperatorParty(ctx context.Context, partyID int64) (bool, error)
+	ClearPrincipalDisabled(ctx context.Context, entityID int64) (Principal, error)
+	CreateEntity(ctx context.Context, arg CreateEntityParams) (Entity, error)
 	CreateLegalEntity(ctx context.Context, entityID int64) (int64, error)
 	CreateNaturalPerson(ctx context.Context, arg CreateNaturalPersonParams) (CreateNaturalPersonRow, error)
+	CreateOrganization(ctx context.Context, arg CreateOrganizationParams) (Organization, error)
+	CreatePrincipal(ctx context.Context, entityID int64) (Principal, error)
+	CreateProfile(ctx context.Context, arg CreateProfileParams) (Profile, error)
 	CreateServiceAccount(ctx context.Context, arg CreateServiceAccountParams) (ServiceAccount, error)
+	DeleteProfilePolicyConfirmation(ctx context.Context, arg DeleteProfilePolicyConfirmationParams) error
 	GetAppBySlug(ctx context.Context, slug string) (GetAppBySlugRow, error)
 	GetAppByUUID(ctx context.Context, argUuid uuid.UUID) (GetAppByUUIDRow, error)
-	GetCorporationByEntityID(ctx context.Context, entityID int64) (GetCorporationByEntityIDRow, error)
 	GetEntityByID(ctx context.Context, id int64) (GetEntityByIDRow, error)
 	GetEntityByUUID(ctx context.Context, argUuid uuid.UUID) (GetEntityByUUIDRow, error)
 	GetFieldCryptoKeyByVersion(ctx context.Context, version int32) (GetFieldCryptoKeyByVersionRow, error)
 	GetLegalEntityByEntityID(ctx context.Context, entityID int64) (int64, error)
 	GetNaturalPersonByEntityID(ctx context.Context, entityID int64) (GetNaturalPersonByEntityIDRow, error)
+	GetOrganizationByEntityID(ctx context.Context, entityID int64) (Organization, error)
+	GetPersonalProfileByHolder(ctx context.Context, holderID int64) (Profile, error)
+	GetPlatformSettings(ctx context.Context) (PlatformSetting, error)
+	GetPrincipalByEntityID(ctx context.Context, entityID int64) (Principal, error)
+	GetProfileByEntityID(ctx context.Context, entityID int64) (Profile, error)
+	GetProfileByUUID(ctx context.Context, argUuid uuid.UUID) (Profile, error)
+	GetProfileOwnSubject(ctx context.Context, profileID int64) (pgtype.Int8, error)
+	// The SQL functions return NULL for "no subject". sqlc cannot infer a
+	// function result's nullability, so the subject is re-read through a LEFT JOIN
+	// onto entities (the subject is always an entity id), which makes sqlc type the
+	// column as nullable (pgtype.Int8).
+	GetProfileOwnershipSubject(ctx context.Context, profileID int64) (pgtype.Int8, error)
+	GetProfilePolicyConfirmation(ctx context.Context, arg GetProfilePolicyConfirmationParams) (ProfilePolicyConfirmation, error)
 	GetServiceAccountByEntityID(ctx context.Context, entityID int64) (ServiceAccount, error)
+	// System actor rows are created only by core_ensure_system_actor, so this
+	// file has read queries only.
+	GetSystemActorBySlug(ctx context.Context, slug string) (GetSystemActorBySlugRow, error)
 	GetTypeByID(ctx context.Context, id int64) (Type, error)
 	GetTypeBySlug(ctx context.Context, slug string) (Type, error)
 	InsertActiveFieldCryptoKey(ctx context.Context, keyBytes []byte) (FieldCryptoKey, error)
 	// Entity creation (fundamental_type = 'app') and archival reuse the existing
 	// generic entities.sql queries (GetTypeBySlug + CreateEntity to create,
 	// ArchiveEntity to archive) — the same pattern every other entity subtype
-	// (corporation, natural_person, service_account) already follows. Only the
+	// (organization, natural_person, service_account) already follows. Only the
 	// apps-table-specific operations are defined here.
 	InsertApp(ctx context.Context, arg InsertAppParams) (InsertAppRow, error)
 	InsertInitialFieldCryptoKey(ctx context.Context, keyBytes []byte) (FieldCryptoKey, error)
+	IsProfile(ctx context.Context, entityID int64) (bool, error)
 	ListAllTypes(ctx context.Context) ([]Type, error)
 	ListApps(ctx context.Context) ([]ListAppsRow, error)
 	ListFieldCryptoKeyMetadata(ctx context.Context) ([]ListFieldCryptoKeyMetadataRow, error)
+	ListProfilesByHolder(ctx context.Context, holderID int64) ([]Profile, error)
+	ListProfilesByParty(ctx context.Context, partyID pgtype.Int8) ([]Profile, error)
+	ListSystemActors(ctx context.Context) ([]ListSystemActorsRow, error)
 	ListUsableFieldCryptoKeys(ctx context.Context) ([]FieldCryptoKey, error)
 	MarkFieldCryptoKeyCompromised(ctx context.Context, version int32) (MarkFieldCryptoKeyCompromisedRow, error)
 	RetireActiveFieldCryptoKey(ctx context.Context, arg RetireActiveFieldCryptoKeyParams) (RetireActiveFieldCryptoKeyRow, error)
 	SetFieldCryptoKeyDecryptableUntil(ctx context.Context, arg SetFieldCryptoKeyDecryptableUntilParams) (SetFieldCryptoKeyDecryptableUntilRow, error)
+	SetPrincipalDisabled(ctx context.Context, arg SetPrincipalDisabledParams) (Principal, error)
 	UnarchiveEntity(ctx context.Context, argUuid uuid.UUID) error
 	UpdateApp(ctx context.Context, arg UpdateAppParams) error
-	// NOTE: pass NULL for ein to leave it unchanged; pass an empty bytea
-	// to clear it. A non-empty bytea replaces it.
-	UpdateCorporation(ctx context.Context, arg UpdateCorporationParams) error
-	// Re-encrypt-on-read write-back: replaces the stored ein blob with a
-	// freshly re-encrypted one. The old-ein predicate is a compare-and-swap
-	// guard, not a lookup condition: it ensures the write only lands if the
-	// stored blob is still the one that was read, so a concurrent writer's
-	// change is never clobbered.
-	UpdateCorporationEINBlob(ctx context.Context, arg UpdateCorporationEINBlobParams) (int64, error)
 	// NOTE: pass NULL for ssn to leave it unchanged; pass an empty bytea
 	// ('\x'::bytea / []byte{}) to clear it. A non-empty bytea replaces it.
 	UpdateNaturalPerson(ctx context.Context, arg UpdateNaturalPersonParams) error
@@ -64,8 +81,23 @@ type Querier interface {
 	// stored blob is still the one that was read, so a concurrent writer's
 	// change is never clobbered.
 	UpdateNaturalPersonSSNBlob(ctx context.Context, arg UpdateNaturalPersonSSNBlobParams) (int64, error)
+	// NOTE: pass NULL for tax_id to leave it unchanged; pass an empty bytea
+	// to clear it. A non-empty bytea replaces it.
+	UpdateOrganization(ctx context.Context, arg UpdateOrganizationParams) error
+	// Re-encrypt-on-read write-back: replaces the stored tax_id blob with a
+	// freshly re-encrypted one. The old-tax_id predicate is a compare-and-swap
+	// guard, not a lookup condition: it ensures the write only lands if the
+	// stored blob is still the one that was read, so a concurrent writer's
+	// change is never clobbered.
+	UpdateOrganizationTaxIDBlob(ctx context.Context, arg UpdateOrganizationTaxIDBlobParams) (int64, error)
+	UpdatePlatformFlags(ctx context.Context, arg UpdatePlatformFlagsParams) (PlatformSetting, error)
+	// started_at is stamped the first time the profile becomes active and never
+	// overwritten; ended_at is set exactly when the new status is 'ended' (the
+	// profile invariant trigger enforces the same pairing).
+	UpdateProfileStatus(ctx context.Context, arg UpdateProfileStatusParams) (Profile, error)
 	// updated_at is maintained by the service_accounts_set_updated_at trigger.
 	UpdateServiceAccountLabel(ctx context.Context, arg UpdateServiceAccountLabelParams) (ServiceAccount, error)
+	UpsertProfilePolicyConfirmation(ctx context.Context, arg UpsertProfilePolicyConfirmationParams) (ProfilePolicyConfirmation, error)
 }
 
 var _ Querier = (*Queries)(nil)

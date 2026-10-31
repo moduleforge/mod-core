@@ -32,7 +32,7 @@ The second shape — `display_name: null` — is the graceful-fallback contract,
 occurs only when the entity resolved and the caller is authorized to read it, but no value could
 be rendered: no renderer is registered for that entity's type, or the deployment wires no display
 registry at all. This is an expected steady state, most commonly an entity type owned by a module
-that is absent from the current deployment — for example a natural person, corporation, or
+that is absent from the current deployment — for example a natural person, organization, or
 service-account UUID renders correctly today, but an entity type introduced by a module not yet
 composed into the running application renders `null` until that module's renderer is registered.
 A client receiving `display_name: null` should fall back to rendering the raw UUID.
@@ -49,7 +49,7 @@ Status codes:
 |---|---|
 | `200` | Entity resolved and readable; body carries a rendered name or a graceful `null`. |
 | `400` (`invalid_input`) | `{uuid}` is not a parseable UUID. |
-| `401` (`unauthenticated`) | No effective actor on the request. |
+| `401` (`unauthenticated`) | No authenticated effective actor on the request; the anonymous context counts as unauthenticated. |
 | `403` (`forbidden`) | `{uuid}` names no entity, **or** names one the caller may not read. |
 
 There is no `404`. Existence is deliberately not disclosed: a nonexistent UUID and a UUID the
@@ -72,9 +72,13 @@ precedence rule in
 
 mfgen constructs one shared `*display.Registry` from mod-core's `displayRegistry` manifest entry.
 Its constructor, `coreservice.NewDisplayRegistry`, both builds the registry and registers
-mod-core's own builtin renderers (`natural_person`, `corporation`, `service_account`, and `type`,
+mod-core's own builtin renderers (`natural_person`, `organization`, `service_account`, and `type`,
 which renders a type entity as the name and description of the type it represents) as a side
-effect of construction. That single shared registry instance is then threaded into the
+effect of construction. The other concrete kinds the identity model introduced (`user`,
+`system_actor` and `profile`) register no renderer in mod-core, so their UUIDs answer
+`display_name: null` until a module registers one. The `profile` renderer needs the holder user's
+name, so it belongs to mod-users, which registers it through the pattern in the next section. That
+single shared registry instance is then threaded into the
 `displayService` entry (`coreservice.NewDisplayService`), and the display service in turn becomes
 the third argument to `corehttpapi.NewDepsWithDisplay`, which builds the `Deps` value
 `httpapi.NewRouter` mounts alongside the rest of `/v1/entities/*`.

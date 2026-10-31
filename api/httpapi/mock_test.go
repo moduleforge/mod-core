@@ -18,13 +18,13 @@ import (
 // 0 is never a valid DB entity ID, but FromContext returns (0, false) for
 // missing keys, so we model unauthenticated by omitting the actor entirely).
 func actorCtx(entityID int64) context.Context {
-	return opctx.WithActor(context.Background(), entityID)
+	return opctx.WithAuthContext(context.Background(), opctx.AuthContext{PrincipalID: entityID, ProfileID: entityID})
 }
 
 // --- fake service implementations ---
 
 type fakeEntityService struct {
-	profile service.Profile
+	profile service.EntityView
 	err     error
 }
 
@@ -45,22 +45,18 @@ func (f *fakeEntityService) GetByID(_ context.Context, _ coredb.Querier, _ int64
 	return row, f.err
 }
 
-func (f *fakeEntityService) GetSelf(_ context.Context, _ coredb.Querier) (service.Profile, error) {
-	return f.profile, f.err
-}
-
 func (f *fakeEntityService) Archive(_ context.Context, _ coredb.Querier, _ uuid.UUID) error {
 	return f.err
 }
 
-func (f *fakeEntityService) ResolveProfile(_ context.Context, _ coredb.Querier, _ uuid.UUID) (service.Profile, error) {
+func (f *fakeEntityService) ResolveView(_ context.Context, _ coredb.Querier, _ uuid.UUID) (service.EntityView, error) {
 	return f.profile, f.err
 }
 
 var _ service.EntityServicer = (*fakeEntityService)(nil)
 
 type fakeNaturalPersonService struct {
-	profile    service.Profile
+	profile    service.EntityView
 	createNP   coredb.CreateNaturalPersonRow
 	createUUID uuid.UUID
 	err        error
@@ -74,7 +70,7 @@ func (f *fakeNaturalPersonService) CreateInTx(_ context.Context, _ pgx.Tx, _ ser
 	return f.createNP, f.createUUID, 0, f.err
 }
 
-func (f *fakeNaturalPersonService) GetByEntityUUID(_ context.Context, _ coredb.Querier, _ uuid.UUID) (service.Profile, error) {
+func (f *fakeNaturalPersonService) GetByEntityUUID(_ context.Context, _ coredb.Querier, _ uuid.UUID) (service.EntityView, error) {
 	return f.profile, f.err
 }
 
@@ -84,39 +80,62 @@ func (f *fakeNaturalPersonService) UpdateByEntityUUID(_ context.Context, _ cored
 
 var _ service.NaturalPersonServicer = (*fakeNaturalPersonService)(nil)
 
-type fakeCorporationService struct {
-	profile    service.Profile
-	createCorp coredb.CreateCorporationRow
+type fakeOrganizationService struct {
+	profile    service.EntityView
+	createCorp coredb.Organization
 	createUUID uuid.UUID
 	err        error
 }
 
-func (f *fakeCorporationService) Create(_ context.Context, _ coredb.Querier, _ service.CreateCorporationInput) (coredb.CreateCorporationRow, uuid.UUID, error) {
+func (f *fakeOrganizationService) Create(_ context.Context, _ coredb.Querier, _ service.CreateOrganizationInput) (coredb.Organization, uuid.UUID, error) {
 	return f.createCorp, f.createUUID, f.err
 }
 
-func (f *fakeCorporationService) GetByEntityUUID(_ context.Context, _ coredb.Querier, _ uuid.UUID) (service.Profile, error) {
+func (f *fakeOrganizationService) CreateInTx(_ context.Context, _ pgx.Tx, _ service.CreateOrganizationInput, _ ...service.CreateOption) (coredb.Organization, uuid.UUID, int64, error) {
+	return coredb.Organization{}, uuid.UUID{}, 0, nil
+}
+
+func (f *fakeOrganizationService) GetByEntityUUID(_ context.Context, _ coredb.Querier, _ uuid.UUID) (service.EntityView, error) {
 	return f.profile, f.err
 }
 
-func (f *fakeCorporationService) UpdateByEntityUUID(_ context.Context, _ coredb.Querier, _ uuid.UUID, _ service.UpdateCorporationInput) error {
+func (f *fakeOrganizationService) UpdateByEntityUUID(_ context.Context, _ coredb.Querier, _ uuid.UUID, _ service.UpdateOrganizationInput) error {
 	return f.err
 }
 
-var _ service.CorporationServicer = (*fakeCorporationService)(nil)
+var _ service.OrganizationServicer = (*fakeOrganizationService)(nil)
 
 type fakeServiceAccountService struct {
-	profile    service.Profile
-	createSA   coredb.ServiceAccount
-	createUUID uuid.UUID
-	err        error
+	profile           service.EntityView
+	createSA          coredb.ServiceAccount
+	createUUID        uuid.UUID
+	createProfileUUID uuid.UUID
+	err               error
+
+	// gotCreate records the input of the last Create call.
+	gotCreate service.CreateServiceAccountInput
+	calls     int
 }
 
-func (f *fakeServiceAccountService) Create(_ context.Context, _ coredb.Querier, _ service.CreateServiceAccountInput) (coredb.ServiceAccount, uuid.UUID, error) {
-	return f.createSA, f.createUUID, f.err
+func (f *fakeServiceAccountService) Create(_ context.Context, _ coredb.Querier, in service.CreateServiceAccountInput) (service.CreatedServiceAccount, error) {
+	f.calls++
+	f.gotCreate = in
+	if f.err != nil {
+		return service.CreatedServiceAccount{}, f.err
+	}
+	return service.CreatedServiceAccount{ServiceAccount: f.createSA, UUID: f.createUUID, ProfileUUID: f.createProfileUUID}, nil
 }
 
-func (f *fakeServiceAccountService) GetByEntityUUID(_ context.Context, _ coredb.Querier, _ uuid.UUID) (service.Profile, error) {
+func (f *fakeServiceAccountService) CreateServiceAccountInTx(_ context.Context, _ pgx.Tx, _ string, in service.CreateServiceAccountInput) (service.CreatedServiceAccount, error) {
+	f.calls++
+	f.gotCreate = in
+	if f.err != nil {
+		return service.CreatedServiceAccount{}, f.err
+	}
+	return service.CreatedServiceAccount{ServiceAccount: f.createSA, UUID: f.createUUID, ProfileUUID: f.createProfileUUID}, nil
+}
+
+func (f *fakeServiceAccountService) GetByEntityUUID(_ context.Context, _ coredb.Querier, _ uuid.UUID) (service.EntityView, error) {
 	return f.profile, f.err
 }
 
@@ -146,7 +165,7 @@ var _ service.DisplayServicer = (*fakeDisplayService)(nil)
 func buildTestDeps(
 	entity *fakeEntityService,
 	np *fakeNaturalPersonService,
-	corp *fakeCorporationService,
+	corp *fakeOrganizationService,
 	sa *fakeServiceAccountService,
 ) Deps {
 	svcs := &service.Services{}
@@ -157,7 +176,7 @@ func buildTestDeps(
 		svcs.NaturalPerson = np
 	}
 	if corp != nil {
-		svcs.Corporation = corp
+		svcs.Organization = corp
 	}
 	if sa != nil {
 		svcs.ServiceAccount = sa
@@ -176,7 +195,7 @@ func buildTestDeps(
 func buildTestDepsWithDisplay(
 	entity *fakeEntityService,
 	np *fakeNaturalPersonService,
-	corp *fakeCorporationService,
+	corp *fakeOrganizationService,
 	sa *fakeServiceAccountService,
 	dsp service.DisplayServicer,
 ) Deps {

@@ -11,9 +11,33 @@ import (
 	"github.com/moduleforge/core-api/authz/setup"
 )
 
-// allCanonicalNames returns the relations plus the function.
+// allCanonicalNames returns the relations plus the functions.
 func allCanonicalNames() []string {
-	return append(append([]string{}, setup.CanonicalRelations...), setup.CanonicalFunction)
+	return append(append([]string{}, setup.CanonicalRelations...), setup.CanonicalFunctions...)
+}
+
+// TestCanonicalNames_IdentityModelAdditions pins the names the scope-aware
+// arms added to the canonical lists (the own arm's authz_operations relation
+// and profile_own_subject function). app-mfmanager's managed-mode rewriter
+// must list the same names.
+func TestCanonicalNames_IdentityModelAdditions(t *testing.T) {
+	t.Parallel()
+	has := func(list []string, name string) bool {
+		for _, n := range list {
+			if n == name {
+				return true
+			}
+		}
+		return false
+	}
+	if !has(setup.CanonicalRelations, "authz_operations") {
+		t.Errorf("canonical relations %v missing authz_operations", setup.CanonicalRelations)
+	}
+	for _, fn := range []string{"type_is_or_descends_from", "profile_own_subject"} {
+		if !has(setup.CanonicalFunctions, fn) {
+			t.Errorf("canonical functions %v missing %s", setup.CanonicalFunctions, fn)
+		}
+	}
 }
 
 // publicSchemas maps every canonical name to "public".
@@ -124,6 +148,12 @@ func TestGenerateFuncs_CanonicalNamesAppearBare(t *testing.T) {
 		t.Fatalf("GenerateFuncs: %v", err)
 	}
 	bare := setup.BareCanonicalCounts(out)
+	// The identity model's additions to the canonical lists must appear bare.
+	for _, name := range []string{"authz_operations", "profile_own_subject"} {
+		if bare[name] == 0 {
+			t.Errorf("identity-model canonical name %q does not appear bare in GenerateFuncs output", name)
+		}
+	}
 	for _, name := range allCanonicalNames() {
 		if bare[name] == 0 {
 			t.Errorf("canonical name %q does not appear bare in GenerateFuncs output", name)

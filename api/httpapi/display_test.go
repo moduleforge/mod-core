@@ -227,24 +227,24 @@ func TestGetDisplayName_EndToEnd_RealRegistry(t *testing.T) {
 	q := &stubQuerier{
 		entitiesByUUID: map[uuid.UUID]coredb.GetEntityByUUIDRow{
 			npUUID:         {ID: 1, Uuid: npUUID, FundamentalTypeSlug: "natural_person"},
-			corpUUID:       {ID: 2, Uuid: corpUUID, FundamentalTypeSlug: "corporation"},
+			corpUUID:       {ID: 2, Uuid: corpUUID, FundamentalTypeSlug: "organization"},
 			saUUID:         {ID: 3, Uuid: saUUID, FundamentalTypeSlug: "service_account"},
 			noRendererUUID: {ID: 4, Uuid: noRendererUUID, FundamentalTypeSlug: "widget"},
 		},
 		entitiesByID: map[int64]coredb.GetEntityByIDRow{
 			1: {ID: 1, Uuid: npUUID, FundamentalTypeSlug: "natural_person"},
-			2: {ID: 2, Uuid: corpUUID, FundamentalTypeSlug: "corporation"},
+			2: {ID: 2, Uuid: corpUUID, FundamentalTypeSlug: "organization"},
 			3: {ID: 3, Uuid: saUUID, FundamentalTypeSlug: "service_account"},
 			4: {ID: 4, Uuid: noRendererUUID, FundamentalTypeSlug: "widget"},
 		},
 		naturalPersonsByEntityID: map[int64]coredb.GetNaturalPersonByEntityIDRow{
 			1: {ID: 1, EntityID: 1, GivenName: pgtype.Text{String: "Ada", Valid: true}, FamilyName: pgtype.Text{String: "Lovelace", Valid: true}},
 		},
-		corporationsByEntityID: map[int64]coredb.GetCorporationByEntityIDRow{
-			2: {ID: 2, EntityID: 2, LegalName: "Acme Corp"},
+		organizationsByEntityID: map[int64]coredb.Organization{
+			2: {EntityID: 2, LegalName: "Acme Corp"},
 		},
 		serviceAccountsByEntityID: map[int64]coredb.ServiceAccount{
-			3: {ID: 3, EntityID: 3, Label: "ci-bot"},
+			3: {EntityID: 3, Label: "ci-bot"},
 		},
 	}
 
@@ -277,7 +277,7 @@ func TestGetDisplayName_EndToEnd_RealRegistry(t *testing.T) {
 		}
 	})
 
-	t.Run("corporation renders legal name", func(t *testing.T) {
+	t.Run("organization renders legal name", func(t *testing.T) {
 		rec := getDisplayName(corpUUID)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status: got %d, want %d (body: %s)", rec.Code, http.StatusOK, rec.Body.String())

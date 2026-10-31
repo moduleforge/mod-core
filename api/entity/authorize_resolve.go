@@ -19,8 +19,8 @@ import (
 //
 // Order:
 //  1. authz.RequireAuthenticated(ctx); on error returns 0 and
-//     apiresp.ErrUnauthenticated before any DB read. It is sudo-aware: an
-//     effective sudo actor counts as authenticated.
+//     apiresp.ErrUnauthenticated before any DB read. A missing AuthContext
+//     or an Anonymous one is unauthenticated; any other AuthContext counts.
 //  2. A nil az fails closed with ErrForbidden, before any DB read.
 //  3. q.GetEntityByUUID(ctx, u). On pgx.ErrNoRows the method authorizes op
 //     against a sentinel never-valid target (0) and discards the result, so a

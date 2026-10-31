@@ -30,16 +30,30 @@ import (
 	"github.com/moduleforge/core-api/entity"
 	"github.com/moduleforge/core-api/fieldcrypto"
 	"github.com/moduleforge/core-api/httpapi"
+	"github.com/moduleforge/core-api/internal/authztest"
 	"github.com/moduleforge/core-api/observer"
 	"github.com/moduleforge/core-api/opctx"
 	"github.com/moduleforge/core-api/service"
 	"github.com/moduleforge/core-api/types"
 )
 
-const (
-	updateAllowedActor int64 = 7001
-	updateDeniedActor  int64 = 7002
-)
+// updateAllowedActor is the personal-profile entity id of a seeded user; the
+// create routes resolve the new entity's owner from the acting profile, so the
+// allowed actor must be a real user-held profile. It is set by
+// seedUpdateAllowedActor before the router is driven. updateDeniedActor only
+// has to differ from it.
+var updateAllowedActor int64
+
+const updateDeniedActor int64 = 7002
+
+func seedUpdateAllowedActor(t *testing.T) {
+	t.Helper()
+	id, err := authztest.SeedUserProfile(context.Background(), pool)
+	if err != nil {
+		t.Fatalf("seed allowed actor: %v", err)
+	}
+	updateAllowedActor = id
+}
 
 // updateAuthorizer allows updateAllowedActor on any real target and denies
 // everyone else, and every caller on the target-0 masked-miss probe.
@@ -49,7 +63,7 @@ func (updateAuthorizer) Authorize(ctx context.Context, _ string, target *int64) 
 	if target != nil && *target == 0 {
 		return apiresp.ErrForbidden
 	}
-	if id, ok := opctx.EffectiveActorEntityID(ctx); ok && id == updateAllowedActor {
+	if id, ok := opctx.ProfileID(ctx); ok && id == updateAllowedActor {
 		return nil
 	}
 	return apiresp.ErrForbidden
@@ -101,13 +115,14 @@ func newEntityUpdateRouter(t *testing.T, obs *observer.ObserverGroup) http.Handl
 func updateReq(h http.Handler, method, path, body string, actor int64) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
-	req = req.WithContext(opctx.WithActor(req.Context(), actor))
+	req = req.WithContext(opctx.WithAuthContext(req.Context(), opctx.AuthContext{PrincipalID: actor, ProfileID: actor}))
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 	return rec
 }
 
 func TestEntityUpdateRoutes_Integration_UntrimmedValuesStoredTrimmed(t *testing.T) {
+	seedUpdateAllowedActor(t)
 	uobs := &updateObserver{}
 	h := newEntityUpdateRouter(t, observer.NewObserverGroup(uobs))
 
@@ -126,14 +141,14 @@ func TestEntityUpdateRoutes_Integration_UntrimmedValuesStoredTrimmed(t *testing.
 		return out.UUID
 	}
 	npUUID := create("/entities/natural-persons", `{"given_name":"Ada","family_name":"Lovelace"}`)
-	corpUUID := create("/entities/corporations", `{"legal_name":"Acme","jurisdiction":"DE"}`)
+	corpUUID := create("/entities/organizations", `{"legal_name":"Acme","legal_form":"corporation","jurisdiction":"DE"}`)
 	saUUID := create("/entities/service-accounts", `{"label":"old"}`)
 
 	cases := []struct {
 		name, path, valid, blank, want string
 	}{
 		{"natural person", "/entities/natural-persons/" + npUUID, `{"given_name":"  Grace  "}`, `{"family_name":"   "}`, `"Grace"`},
-		{"corporation", "/entities/corporations/" + corpUUID, `{"legal_name":"  Acme Corp  "}`, `{"legal_name":" "}`, `"Acme Corp"`},
+		{"organization", "/entities/organizations/" + corpUUID, `{"legal_name":"  Acme Corp  "}`, `{"legal_name":" "}`, `"Acme Corp"`},
 		{"service account", "/entities/service-accounts/" + saUUID, `{"label":"  new  "}`, `{"label":"\t"}`, `"new"`},
 	}
 	for _, c := range cases {

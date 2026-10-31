@@ -22,7 +22,6 @@ func newSAService(q *mockQuerier) *ServiceAccountService {
 		obs:            observer.NewObserverGroup(),
 		newQuerier:     mockQuerierFactory(q),
 		entityResolver: testEntityResolver(),
-		typeResolver:   testTypeResolver(q),
 	}
 }
 
@@ -30,7 +29,8 @@ func TestServiceAccountService_GetByEntityUUID_Found(t *testing.T) {
 	q := newMockQuerier()
 	svc := newSAService(q)
 
-	_, entityUUID, err := svc.Create(context.Background(), q, CreateServiceAccountInput{Label: "svc-x"})
+	created, err := svc.Create(authedCtx(), q, CreateServiceAccountInput{Label: "svc-x"})
+	entityUUID := created.UUID
 	if err != nil {
 		t.Fatalf("setup Create: %v", err)
 	}
@@ -69,7 +69,8 @@ func TestServiceAccountService_UpdateByEntityUUID_AuthzDenied(t *testing.T) {
 
 	// Seed a service account to get past the entity lookup.
 	setupSvc := newSAService(q)
-	_, entityUUID, _ := setupSvc.Create(context.Background(), q, CreateServiceAccountInput{Label: "x"})
+	created, _ := setupSvc.Create(authedCtx(), q, CreateServiceAccountInput{Label: "x"})
+	entityUUID := created.UUID
 
 	label := "y"
 	err := svc.UpdateByEntityUUID(authedCtx(), q, entityUUID, UpdateServiceAccountInput{Label: &label})
@@ -82,7 +83,8 @@ func TestServiceAccountService_UpdateByEntityUUID_NilLabel(t *testing.T) {
 	q := newMockQuerier()
 	svc := newSAService(q)
 
-	_, entityUUID, err := svc.Create(context.Background(), q, CreateServiceAccountInput{Label: "x"})
+	created, err := svc.Create(authedCtx(), q, CreateServiceAccountInput{Label: "x"})
+	entityUUID := created.UUID
 	if err != nil {
 		t.Fatalf("setup Create: %v", err)
 	}
@@ -120,7 +122,9 @@ func TestServiceAccountService_UpdateByEntityUUID_UpdatesLabel(t *testing.T) {
 	q := newMockQuerier()
 	svc := newSAService(q)
 
-	sa, entityUUID, err := svc.Create(context.Background(), q, CreateServiceAccountInput{Label: "old"})
+	created, err := svc.Create(authedCtx(), q, CreateServiceAccountInput{Label: "old"})
+	sa := created.ServiceAccount
+	entityUUID := created.UUID
 	if err != nil {
 		t.Fatalf("setup Create: %v", err)
 	}
@@ -142,7 +146,9 @@ func TestServiceAccountService_UpdateByEntityUUID_NilLabelLeavesLabel(t *testing
 	q := newMockQuerier()
 	svc := newSAService(q)
 
-	sa, entityUUID, err := svc.Create(context.Background(), q, CreateServiceAccountInput{Label: "keep"})
+	created, err := svc.Create(authedCtx(), q, CreateServiceAccountInput{Label: "keep"})
+	sa := created.ServiceAccount
+	entityUUID := created.UUID
 	if err != nil {
 		t.Fatalf("setup Create: %v", err)
 	}
@@ -168,7 +174,8 @@ func TestServiceAccountService_UpdateByEntityUUID_RowVanishes(t *testing.T) {
 	q := newMockQuerier()
 	svc := newSAService(q)
 
-	_, entityUUID, err := svc.Create(context.Background(), q, CreateServiceAccountInput{Label: "x"})
+	created, err := svc.Create(authedCtx(), q, CreateServiceAccountInput{Label: "x"})
+	entityUUID := created.UUID
 	if err != nil {
 		t.Fatalf("setup Create: %v", err)
 	}

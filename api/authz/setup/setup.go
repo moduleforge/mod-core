@@ -7,22 +7,56 @@
 //	  RETURNS TABLE(entity_id BIGINT) LANGUAGE sql STABLE
 //
 // These functions are referenced by list/search queries as JOIN targets.
-// The p_op_ids parameter carries the satisfied-by closure for the requested
-// operation (e.g. SatisfiedBy("read")); the access function uses it to look up
-// grants over any of those operation IDs.
+// p_actor_entity_id is the acting profile's entity id. The p_op_ids parameter
+// carries the satisfied-by closure for the requested operation (e.g.
+// SatisfiedBy("read")); the access function uses it to look up grants over any
+// of those operation IDs, and to decide whether ownership confers the
+// operation.
 // Because function bodies vary by Authorizer implementation, they are
 // generated at runtime via CREATE OR REPLACE FUNCTION DDL rather than being
 // baked into migration history.
 //
+// GrantTableGenerator, the production generator, emits a body that admits a
+// row of the requested type through four arms: a wildcard grant (scope
+// 'entity', NULL target); an entity-scope grant on the row, directly, through
+// target groups, or on the row's exact type entity; an owned-scope grant on the
+// row's owner, optionally narrowed to a type and its subtypes; and the own arm,
+// for rows owned by profile_own_subject(p_actor_entity_id) (a user acting
+// through their personal profile) when an operation in p_op_ids confers
+// ownership. See GrantTableGenerator for the exact rules.
+//
+// # Row-filter hook
+//
+// A module whose single-row Authorize refuses a target in its prelude, before
+// the arms (for example under an owning party's authentication policy), must
+// apply the same gate on the list side. NewRowFilterGenerator wraps any
+// generator so every row it admits, from every arm, passes through a
+// module-supplied predicate:
+//
+//	<schema>.<function>(p_actor_entity_id BIGINT, p_entity_id BIGINT,
+//	  p_owner_id BIGINT, p_session_id BIGINT, p_credential_id BIGINT,
+//	  p_system_actor BOOLEAN) RETURNS BOOLEAN
+//
+// NULL and false drop the row. The access-function signature above does not
+// change: BindAuthInputs binds the request's session id, credential id and
+// system-actor marker (opctx.IsSystemActor) to the caller's transaction, and
+// the generated call passes them to the predicate.
+// A list query outside a bound transaction passes NULL for all three, and the
+// predicate must treat that as untrusted (fail closed); the list then silently
+// returns fewer rows. The predicate runs once per candidate row. See
+// RowFilterGenerator for the full contract, and the paritytest package for
+// checking a module's list functions against its Authorizer. Without the hook
+// the generated text is unchanged.
+//
 // # Qualification of canonical references
 //
 // The text GenerateFuncs and GrantTableGenerator.GenerateForResource emit
-// names the canonical relations (entities, types, grants,
-// authz_actor_group_members, authz_target_group_members) and the function
-// type_is_or_descends_from bare, on purpose: app-mfmanager's managed-mode
-// rewriter schema-qualifies that text itself and fails closed if a canonical
-// name stops appearing bare, and downstream text tests depend on the same
-// shape. A bare name re-resolves at call time against the calling session's
+// names the canonical relations (entities, types, grants, authz_operations,
+// authz_actor_group_members, authz_target_group_members) and the functions
+// type_is_or_descends_from and profile_own_subject bare, on purpose:
+// app-mfmanager's managed-mode rewriter schema-qualifies that text itself and
+// fails closed if a canonical name stops appearing bare, and downstream text
+// tests depend on the same shape. A bare name re-resolves at call time against the calling session's
 // search_path, so on the standalone path ApplyFuncs qualifies every canonical
 // reference with its resolved schema before executing the DDL. Callers that
 // bypass ApplyFuncs and execute GenerateFuncs output directly must qualify

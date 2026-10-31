@@ -22,7 +22,8 @@ type ActionBody struct {
 // "action" member wrapping ActionBody. It is the flow-control parallel to
 // Envelope{Error: ErrorBody} — mutually exclusive with it, never both on
 // the same response. WriteActionRequired is the only place that constructs
-// and writes an ActionEnvelope.
+// and writes an ActionEnvelope; WriteError reaches it for an
+// ActionRequiredError.
 type ActionEnvelope struct {
 	Action ActionBody `json:"action"`
 }
@@ -49,7 +50,9 @@ type ActionCode struct {
 // flow-control signal that is neither success nor error — a peer of
 // WriteJSON and WriteError, not a variant of WriteError. Its normal path
 // never calls WriteError and never emits the error envelope; it always
-// emits the action envelope via WriteJSON.
+// emits the action envelope via WriteJSON. It is also reached through
+// WriteError when the error is, or wraps, an ActionRequiredError, and it
+// remains the only place that builds and writes an ActionEnvelope.
 //
 // It writes action.Status verbatim — including 503 for
 // "users.oidc_not_confirmed" — and MUST NOT remap it onto an error status

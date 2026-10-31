@@ -1,7 +1,6 @@
 package service
 
 import (
-	"context"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -34,7 +33,9 @@ func TestServiceAccountService_UpdateByEntityUUID_BlankLabelAfterAuthorization(t
 	for _, blank := range []string{"", "   ", "\t\n"} {
 		q := newMockQuerier()
 		svc := newSAService(q)
-		sa, entityUUID, err := svc.Create(context.Background(), q, CreateServiceAccountInput{Label: "keep"})
+		created, err := svc.Create(authedCtx(), q, CreateServiceAccountInput{Label: "keep"})
+		sa := created.ServiceAccount
+		entityUUID := created.UUID
 		if err != nil {
 			t.Fatalf("setup Create: %v", err)
 		}
@@ -50,7 +51,8 @@ func TestServiceAccountService_UpdateByEntityUUID_BlankLabelAfterAuthorization(t
 	// never the blank-label error.
 	q := newMockQuerier()
 	authzErr := errors.New("denied")
-	_, entityUUID, _ := newSAService(q).Create(context.Background(), q, CreateServiceAccountInput{Label: "x"})
+	created, _ := newSAService(q).Create(authedCtx(), q, CreateServiceAccountInput{Label: "x"})
+	entityUUID := created.UUID
 	denied := newSAService(q)
 	denied.az = denyAllAuthz{err: authzErr}
 	err := denied.UpdateByEntityUUID(authedCtx(), q, entityUUID, UpdateServiceAccountInput{Label: strp(" ")})
@@ -62,7 +64,9 @@ func TestServiceAccountService_UpdateByEntityUUID_BlankLabelAfterAuthorization(t
 func TestServiceAccountService_UpdateByEntityUUID_StoresTrimmedLabel(t *testing.T) {
 	q := newMockQuerier()
 	svc := newSAService(q)
-	sa, entityUUID, err := svc.Create(context.Background(), q, CreateServiceAccountInput{Label: "old"})
+	created, err := svc.Create(authedCtx(), q, CreateServiceAccountInput{Label: "old"})
+	sa := created.ServiceAccount
+	entityUUID := created.UUID
 	if err != nil {
 		t.Fatalf("setup Create: %v", err)
 	}
@@ -78,7 +82,9 @@ func TestServiceAccountService_UpdateByEntityUUID_StoresTrimmedLabel(t *testing.
 func TestServiceAccountService_UpdateByEntityUUID_MissingRowIsNotFound(t *testing.T) {
 	q := newMockQuerier()
 	svc := newSAService(q)
-	sa, entityUUID, err := svc.Create(context.Background(), q, CreateServiceAccountInput{Label: "x"})
+	created, err := svc.Create(authedCtx(), q, CreateServiceAccountInput{Label: "x"})
+	sa := created.ServiceAccount
+	entityUUID := created.UUID
 	if err != nil {
 		t.Fatalf("setup Create: %v", err)
 	}
@@ -99,7 +105,9 @@ func TestServiceAccountService_UpdateByEntityUUID_DispatchesObserversInTransacti
 	svc.db = &fakeDB{tx: tx}
 	svc.obs = observer.NewObserverGroup(rec)
 
-	sa, entityUUID, err := svc.Create(context.Background(), q, CreateServiceAccountInput{Label: "old"})
+	created, err := svc.Create(authedCtx(), q, CreateServiceAccountInput{Label: "old"})
+	sa := created.ServiceAccount
+	entityUUID := created.UUID
 	if err != nil {
 		t.Fatalf("setup Create: %v", err)
 	}
@@ -137,7 +145,8 @@ func TestServiceAccountService_UpdateByEntityUUID_ObserverErrorRollsBack(t *test
 	svc := newSAService(q)
 	svc.db = &fakeDB{tx: tx}
 	svc.obs = observer.NewObserverGroup(rec)
-	_, entityUUID, err := svc.Create(context.Background(), q, CreateServiceAccountInput{Label: "old"})
+	created, err := svc.Create(authedCtx(), q, CreateServiceAccountInput{Label: "old"})
+	entityUUID := created.UUID
 	if err != nil {
 		t.Fatalf("setup Create: %v", err)
 	}
@@ -157,7 +166,7 @@ func TestServiceAccountService_UpdateByEntityUUID_ObserverErrorRollsBack(t *test
 	}
 }
 
-// --- natural person / corporation ---
+// --- natural person / organization ---
 
 func TestNaturalPersonService_Update_BlankNameAfterAuthorization(t *testing.T) {
 	cases := []struct {
@@ -200,14 +209,14 @@ func TestNaturalPersonService_Update_AbsentNamesAreNoOps(t *testing.T) {
 	}
 }
 
-func TestCorporationService_Update_BlankLegalNameAfterAuthorization(t *testing.T) {
+func TestOrganizationService_Update_BlankLegalNameAfterAuthorization(t *testing.T) {
 	for _, blank := range []string{"", "  ", "\n"} {
 		q := newMockQuerier()
 		svc := newCorpService(t, q)
-		entityUUID := q.seedCorporation("Acme", nil)
-		in := UpdateCorporationInput{LegalName: strp(blank)}
+		entityUUID := q.seedOrganization("Acme", nil)
+		in := UpdateOrganizationInput{LegalName: strp(blank)}
 
-		requireInvalidInputCode(t, svc.UpdateByEntityUUID(authedCtx(), q, entityUUID, in), "corporations.legal_name_required")
+		requireInvalidInputCode(t, svc.UpdateByEntityUUID(authedCtx(), q, entityUUID, in), "organizations.legal_name_required")
 
 		authzErr := errors.New("denied")
 		svc.az = denyAllAuthz{err: authzErr}
@@ -217,12 +226,74 @@ func TestCorporationService_Update_BlankLegalNameAfterAuthorization(t *testing.T
 	}
 }
 
-func TestCorporationService_Update_AbsentLegalNameIsNoOp(t *testing.T) {
+func TestOrganizationService_Update_AbsentLegalNameIsNoOp(t *testing.T) {
 	q := newMockQuerier()
 	svc := newCorpService(t, q)
-	entityUUID := q.seedCorporation("Acme", nil)
+	entityUUID := q.seedOrganization("Acme", nil)
 
-	if err := svc.UpdateByEntityUUID(authedCtx(), q, entityUUID, UpdateCorporationInput{Jurisdiction: strp("DE")}); err != nil {
+	if err := svc.UpdateByEntityUUID(authedCtx(), q, entityUUID, UpdateOrganizationInput{Jurisdiction: strp("DE")}); err != nil {
 		t.Fatalf("absent legal_name: %v", err)
+	}
+}
+
+func TestOrganizationService_Update_ClearsJurisdictionAndRegistrationNumber(t *testing.T) {
+	for _, blank := range []string{"", "   ", "\t\n"} {
+		q := newMockQuerier()
+		svc := newCorpService(t, q)
+		entityUUID := q.seedOrganization("Acme", nil)
+		if err := svc.UpdateByEntityUUID(authedCtx(), q, entityUUID, UpdateOrganizationInput{
+			Jurisdiction: strp("DE"), RegistrationNumber: strp("R1"),
+		}); err != nil {
+			t.Fatalf("set: %v", err)
+		}
+		if err := svc.UpdateByEntityUUID(authedCtx(), q, entityUUID, UpdateOrganizationInput{
+			Jurisdiction: strp(blank), RegistrationNumber: strp(blank),
+		}); err != nil {
+			t.Fatalf("clear %q: %v", blank, err)
+		}
+		if len(q.organizations) != 1 {
+			t.Fatalf("blank %q: want exactly 1 organization, got %d", blank, len(q.organizations))
+		}
+		for _, org := range q.organizations {
+			if org.Jurisdiction.Valid || org.RegistrationNumber.Valid {
+				t.Errorf("blank %q: want NULL, got jurisdiction=%+v registration_number=%+v", blank, org.Jurisdiction, org.RegistrationNumber)
+			}
+		}
+	}
+}
+
+func TestOrganizationService_Create_NormalizesBlankAndPaddedFields(t *testing.T) {
+	for _, blank := range []string{"", "   ", "\t\n"} {
+		q := newMockQuerier()
+		svc := newCorpService(t, q)
+		if _, _, err := svc.Create(authedCtx(), q, CreateOrganizationInput{
+			LegalName: "Acme", LegalForm: "corporation", Jurisdiction: blank, RegistrationNumber: blank,
+		}); err != nil {
+			t.Fatalf("create blank %q: %v", blank, err)
+		}
+		if len(q.organizations) != 1 {
+			t.Fatalf("blank %q: want exactly 1 organization, got %d", blank, len(q.organizations))
+		}
+		for _, org := range q.organizations {
+			if org.Jurisdiction.Valid || org.RegistrationNumber.Valid {
+				t.Errorf("blank %q: want NULL, got jurisdiction=%+v registration_number=%+v", blank, org.Jurisdiction, org.RegistrationNumber)
+			}
+		}
+	}
+
+	q := newMockQuerier()
+	svc := newCorpService(t, q)
+	if _, _, err := svc.Create(authedCtx(), q, CreateOrganizationInput{
+		LegalName: "Acme", LegalForm: "corporation", Jurisdiction: "  DE ", RegistrationNumber: "\tR1 ",
+	}); err != nil {
+		t.Fatalf("create padded: %v", err)
+	}
+	if len(q.organizations) != 1 {
+		t.Fatalf("want exactly 1 organization, got %d", len(q.organizations))
+	}
+	for _, org := range q.organizations {
+		if !org.Jurisdiction.Valid || org.Jurisdiction.String != "DE" || !org.RegistrationNumber.Valid || org.RegistrationNumber.String != "R1" {
+			t.Errorf("padded: want trimmed DE/R1, got jurisdiction=%+v registration_number=%+v", org.Jurisdiction, org.RegistrationNumber)
+		}
 	}
 }

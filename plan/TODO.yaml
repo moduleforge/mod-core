@@ -1,0 +1,603 @@
+slug: identity-model-impl
+version: 1
+title: ""
+remediation:
+    rounds: 5
+    tasks_added: 13
+phases:
+    - number: 1
+      slug: auth-context-and-authz-contract
+      title: Auth Context and Authorization Contract
+      diff_base: f1794c19a5475a117dc01f00fd1d10df2cf04b46
+      tasks:
+        - number: 1
+          slug: record-adr-resolved-decisions
+          title: Record ADR Resolved Decisions
+          path: phase-01-auth-context-and-authz-contract/001-record-adr-resolved-decisions.md
+          done: true
+          tier: sonnet-med
+          digest: Rewrote the ADR's open points as resolved decisions (a) to (d) and aligned the cookie, invite_only, liveness, challenge-kind, foreign-key and relay-subject wording to D21 to D26. Documentation-only, one ADR file.
+          git:
+            branch: plan/identity-model-impl-01-001
+            commit:
+                - a183626
+            merge: f82ada9a3957a966d276761f91e888e7b4620fa2
+        - number: 2
+          slug: opctx-auth-context
+          title: Opctx Auth Context
+          path: phase-01-auth-context-and-authz-contract/002-opctx-auth-context.md
+          done: true
+          tier: sonnet-med
+          digest: Replaced the opctx actor and sudo accessors with AuthContext, Auth, ProfileID and WithSystemActor, per section 7.1 of the API surface. Migrated all mod-core call sites, ordertest identities and tests. Rewrote the AGENTS.md opctx/ row. Build, test, lint and the full integration suite pass.
+          git:
+            branch: plan/identity-model-impl-01-002
+            commit:
+                - f6fd20f
+            merge: ff15bee3b283d18b13d84ebb3d003b34ae3c354a
+        - number: 4
+          slug: apiresp-action-required-error
+          title: Apiresp Action Required Error
+          path: phase-01-auth-context-and-authz-contract/004-apiresp-action-required-error.md
+          done: true
+          tier: sonnet-med
+          digest: Added ActionRequiredError and ActionRequired in api/apiresp/action_error.go. WriteError now delegates it to WriteActionRequired before classify, and Unwrap maps 409 to ErrConflict, 403 to ErrForbidden and anything else to nil. Also added the doc comments, a table-driven test file and the AGENTS.md apiresp row (including Conflict, ActionCode and WriteActionRequired).
+          git:
+            branch: plan/identity-model-impl-01-004
+            commit:
+                - "3484994"
+            merge: 8eda17ea93a8fffdd63667c49b0159dbff7bcf7f
+        - number: 3
+          slug: authz-contract
+          title: Authz Contract
+          path: phase-01-auth-context-and-authz-contract/003-authz-contract.md
+          done: true
+          tier: sonnet-high
+          digest: Added AuthorizeTypeIn and OwnerScopedTypeAuthorizer with a typed-nil-safe fail-closed helper, documented the Authorize arms and assurance contract, made RequireAuthenticated and RequireAuth reject the anonymous actor, swept the sudo wording, rewrote the AGENTS.md rows, and added ordertest.AnonymousActor. All gates and integration suites are green.
+          git:
+            branch: plan/identity-model-impl-01-003
+            commit:
+                - 6487fe2
+            merge: da3d805dd02ac48bf1f4c088fc0c731108402925
+    - number: 2
+      slug: identity-schema-and-entity-services
+      title: Identity Schema and Entity Services
+      diff_base: e013ad1ad1fbc448abf78d5e2d24ca8f1de3ce61
+      tasks:
+        - number: 1
+          slug: rewrite-baseline-schema
+          title: Rewrite Baseline Schema
+          path: phase-02-identity-schema-and-entity-services/001-rewrite-baseline-schema.md
+          done: true
+          tier: opus-high
+          digest: 'Rewrote 0001_baseline.sql in place to the identity model: type tree, tables, MF003/MF004/MF005 guards, new SQL functions, access stubs, anonymous seed. Owner-domain trigger renamed entities_owner_within_domain (flagged). App seed moved below ALTER TABLE entities. Migration applies; smoke checks pass; findings CTiR (security) and QC3E (bug) filed by agent.'
+          git:
+            branch: plan/identity-model-impl-02-001
+            commit:
+                - ddb4d6a
+            merge: 5b3e5c9
+        - number: 2
+          slug: regenerate-queries-and-sqlstate-helpers
+          title: Regenerate Queries and SQLSTATE Helpers
+          path: phase-02-identity-schema-and-entity-services/002-regenerate-queries-and-sqlstate-helpers.md
+          done: true
+          tier: sonnet-med
+          digest: 'Regenerated model/queries and model/db for the identity model: principals, system_actors, profiles, platform_settings, profile_policy_confirmations, organizations added; corporations removed; entities three-arg CreateEntity; service_accounts keyed by entity_id. SQLSTATE helpers MF003/MF004/MF005 added and MF002 helpers removed. Stub Queriers updated. Validation passes except a grep that remains only in task 003/007 owned test files.'
+          git:
+            branch: plan/identity-model-impl-02-002
+            commit:
+                - 854c24f
+            merge: 1f1a1fd
+        - number: 3
+          slug: entity-types-and-service-core
+          title: Entity Types and Service Core
+          path: phase-02-identity-schema-and-entity-services/003-entity-types-and-service-core.md
+          done: true
+          tier: sonnet-high
+          digest: Added api/entity types, service.EntityView, service.CreateEntity helper family, organization renames and TODO markers for organization-service-and-http and principal-services-and-apps. Whole api module compiles; unit tests pass; integration suites compile but were not run. Expected behavioral failures in integration tests are owned by tasks 004, 005, 008 and 007.
+          git:
+            branch: plan/identity-model-impl-02-003
+            commit:
+                - b6a1697
+            merge: "0228014"
+        - number: 4
+          slug: organization-service-and-http
+          title: Organization Service and HTTP
+          path: phase-02-identity-schema-and-entity-services/004-organization-service-and-http.md
+          done: true
+          tier: sonnet-med
+          digest: Organization rename completed across service, HTTP and OpenAPI with legal_form required on create, registration_number, tax_id (TIN), owner-aware creation. Unit validation green; integration cases blocked by shared authztest fixture owned by task 008.
+          git:
+            branch: plan/identity-model-impl-02-004
+            commit:
+                - 3d46c49
+            merge: 6400ef8
+        - number: 5
+          slug: principal-services-and-apps
+          title: Principal Services and Apps
+          path: phase-02-identity-schema-and-entity-services/005-principal-services-and-apps.md
+          done: true
+          tier: sonnet-high
+          digest: Service-account and natural-person creation ownership-aware; CreateServiceAccountInTx, SystemActorProfileID, apps.invite_only wired through service and HTTP with OpenAPI and docs. Unit tests and new principalit integration suite pass; pre-existing integration suites in service, httpapi, types and authz/setup still fail on the schema rewrite.
+          git:
+            branch: plan/identity-model-impl-02-005
+            commit:
+                - dfb5e21
+            merge: 2c3238e
+        - number: 6
+          slug: manifest-and-gui
+          title: Manifest and GUI
+          path: phase-02-identity-schema-and-entity-services/006-manifest-and-gui.md
+          done: true
+          tier: sonnet-med
+          digest: Renamed the GUI components (OrganizationForm, AccountEditor) with the new fields, moved api-client token storage to per-tab sessionStorage with credentials omit, and updated the gui README. Routine work following established patterns; gui validation green.
+          git:
+            branch: plan/identity-model-impl-02-006
+            commit:
+                - bd78723
+            merge: c06877f
+        - number: 7
+          slug: schema-invariant-integration-tests
+          title: Schema Invariant Integration Tests
+          path: phase-02-identity-schema-and-entity-services/007-schema-invariant-integration-tests.md
+          done: true
+          tier: sonnet-high
+          digest: Added integration coverage for owner domain, immutability, profiles, deferred machine-profile check, ensure/claim functions, platform settings, organization legal_form and file-level test rewrites; all pass against throwaway Postgres; 20 mutation breaks each caught.
+          git:
+            branch: plan/identity-model-impl-02-007
+            commit:
+                - 3d6e6c3
+            merge: a20b956
+        - number: 8
+          slug: adapt-authorization-tests-to-new-schema
+          title: Adapt Authorization Tests to New Schema
+          path: phase-02-identity-schema-and-entity-services/008-adapt-authorization-tests-to-new-schema.md
+          done: true
+          tier: sonnet-med
+          digest: Adapted authorization generator and type-level tests to the new schema; natural persons self-owned, service accounts seeded with owner and personal profile, user-held profiles as Create-path actors, corporation fixtures renamed. Full integration suite green with no skips.
+          git:
+            branch: plan/identity-model-impl-02-008
+            commit:
+                - f94a653
+            merge: 617c0bf
+        - number: 9
+          slug: service-layer-invariant-tests
+          title: Service-Layer Invariant Tests
+          path: phase-02-identity-schema-and-entity-services/009-service-layer-invariant-tests.md
+          done: true
+          tier: sonnet-high
+          digest: Added identity invariant integration tests in api/service and api/httpapi covering ownership defaulting, explicit owner authorization, service-account creator rules and atomicity, natural-person ownership, error mapping and organization validation. Full integration suite passes; no service defects found.
+          git:
+            branch: plan/identity-model-impl-02-009
+            commit:
+                - e8f17f9
+            merge: 35dd538
+    - number: 3
+      slug: access-function-generator
+      title: Access Function Generator
+      diff_base: aec660472e213171e9c0f874aa40e30492ed41ea
+      tasks:
+        - number: 1
+          slug: extend-authz-stand-ins
+          title: Extend Authz Stand-Ins
+          path: phase-03-access-function-generator/001-extend-authz-stand-ins.md
+          done: true
+          tier: sonnet-high
+          digest: 'Extended authztest stand-ins: grant scope/target_type_id/include_subtypes, authz_operations table with impersonate, four Authorize arms, AuthorizeTypeIn, seed helpers; callers updated; integration tests added.'
+          git:
+            branch: plan/identity-model-impl-03-001
+            commit:
+                - c233377
+            merge: 1cdb481f586fa17299574dca0da7a32f4fe5482e
+        - number: 2
+          slug: generator-scope-aware-arms
+          title: Generator Scope-Aware Arms
+          path: phase-03-access-function-generator/002-generator-scope-aware-arms.md
+          done: true
+          tier: opus-med
+          digest: GrantTableGenerator now emits four scope-aware arms (wildcard and entity-grant limited to scope entity, owned-scope with exact-type and include_subtypes, own arm via profile_own_subject plus ownership_confers); canonical lists updated with authz_operations and profile_own_subject; integration fixtures aligned to authztest.SetupSchema.
+          git:
+            branch: plan/identity-model-impl-03-002
+            commit:
+                - feb6002
+            merge: 754403561a6db8baab2be89fed689a1e1ffd5183
+        - number: 3
+          slug: owned-scope-and-own-arm-tests
+          title: Owned-Scope and Own-Arm Tests
+          path: phase-03-access-function-generator/003-owned-scope-and-own-arm-tests.md
+          done: true
+          tier: sonnet-high
+          digest: Added owned-scope exact/subtype/scope-filter tests, own-arm personal-profile tests, impersonate-never-conferred test, list vs EntitySemantic.Authorize parity and AuthorizeTypeIn creation parity; fixed the EntitySemantic.Authorize stand-in to model the type-entity arm. All gates and full integration suite green.
+          git:
+            branch: plan/identity-model-impl-03-003
+            commit:
+                - 2edbca8
+            merge: 18b40bc0fc0854333d1ffb4d35c32b646706660d
+    - number: 4
+      slug: doc-updates
+      title: Documentation Updates
+      diff_base: f13878f99b4498715d5f689e607b6f33fadbd1c1
+      tasks:
+        - number: 1
+          slug: update-architecture-docs
+          title: Update Architecture Docs
+          path: phase-04-doc-updates/001-update-architecture-docs.md
+          done: true
+          tier: sonnet-high
+          digest: 'Architecture docs updated: entity-ownership, type-entities, type-level-authorization, display-name-http, ADR D5 wording. observer-registration unchanged. Validation greps and link checks passed; ADR data-model sketch divergences deferred to final coordination phase.'
+          git:
+            branch: plan/identity-model-impl-04-001
+            commit:
+                - 67305b8
+            merge: 112ef044909b98cf894447d33ebcb40b550a8021
+        - number: 2
+          slug: review-repository-docs
+          title: Review Repository Docs
+          path: phase-04-doc-updates/002-review-repository-docs.md
+          done: true
+          tier: sonnet-low
+          digest: 'Repository docs reviewed: AGENTS.md (owner-domain, SQLSTATE allocation, authz/setup and gui rows), README.md entity list, next-steps.md OrganizationForm rename, api/openapi.fragment.yaml sudo wording removed. model/README.md and gui/README.md unchanged.'
+          git:
+            branch: plan/identity-model-impl-04-002
+            commit:
+                - "9572791"
+            merge: d6f49758b55aee745e60c88fdce17b8c219ec4e3
+    - number: 5
+      slug: identity-final-coordination
+      title: Identity Final Coordination
+      diff_base: 55987627a462557e42a15fa629cef08f1a3c7516
+      tasks:
+        - number: 1
+          slug: mod-core-drift-scan
+          title: Mod-Core Documentation Drift Scan
+          path: phase-05-identity-final-coordination/001-mod-core-drift-scan.md
+          done: true
+          tier: sonnet-low
+          git:
+            branch: plan/identity-model-impl-05-001
+            commit:
+                - abd1e37
+            merge: 256d123bcb3a5d83f96b767dbb411ee166fbd806
+        - number: 2
+          slug: cross-project-coordinating-scan
+          title: Cross-Project Coordinating Scan and ADR Status
+          path: phase-05-identity-final-coordination/002-cross-project-coordinating-scan.md
+          done: false
+          tier: sonnet-med
+          git:
+            branch: plan/identity-model-impl-05-002
+            commit: []
+            merge: null
+        - number: 3
+          slug: close-superseded-followups
+          title: Close Superseded Followups ygkL and rHzV
+          path: phase-05-identity-final-coordination/003-close-superseded-followups.md
+          done: false
+          tier: haiku-med
+          git:
+            branch: null
+            commit: []
+            merge: null
+    - number: 6
+      slug: remediation-01
+      title: Remediation Round 1
+      diff_base: eb0604f15a9a24c9bda9da171e3ae084fb4ced44
+      kind: remediation
+      security_review: required
+      tasks_added: 1
+      remediates_phase: 1
+      tasks:
+        - number: 1
+          slug: harden-authz-auth-context-gates
+          title: Fail Closed On Zero Profile And Impersonation Assurance Exemption
+          path: phase-06-remediation-01/001-harden-authz-auth-context-gates.md
+          done: true
+          tier: sonnet-med
+          digest: Made the authentication gate fail closed on a non-positive ProfileID and documented the impersonation-assurance invariant. Added a table test and a RequireAuth zero-value 401 test.
+          findings:
+            - OK6P
+            - 4GCM
+          git:
+            branch: plan/identity-model-impl-06-001
+            commit:
+                - f7a57cb
+            merge: 8455439dbd1f4d3fb9514e67c5882070e4d6ebc7
+    - number: 7
+      slug: remediation-02
+      title: Remediation Round 2
+      diff_base: 46e452e7640b50ad4b409e85410d38d5ab4baca5
+      kind: remediation
+      security_review: required
+      tasks_added: 1
+      remediates_phase: 1
+      tasks:
+        - number: 1
+          slug: conform-impersonating-fixtures-to-session-invariant
+          title: Give Impersonating Test Fixtures A Non-Zero SessionID
+          path: phase-07-remediation-02/001-conform-impersonating-fixtures-to-session-invariant.md
+          done: true
+          tier: sonnet-low
+          digest: Impersonating fixtures now carry SessionID 1 (ordertest.Impersonating, TestRequireAuthImpersonating, and an opctx test literal). The Impersonating doc comment notes the opctx invariant, and the test asserts a non-zero SessionID.
+          findings:
+            - tajV
+          git:
+            branch: plan/identity-model-impl-07-001
+            commit:
+                - ad2a1c3
+            merge: 4e9c874e6668631e3eae6b64a7922cfdddb319fe
+    - number: 8
+      slug: remediation-03
+      title: Remediation Round 3
+      diff_base: 37bae578606dae52fbfcdda593edf22ce4aa5bb9
+      kind: remediation
+      security_review: required
+      tasks_added: 7
+      remediates_phase: 2
+      tasks:
+        - number: 1
+          slug: guard-profile-deletion-and-ended-freeze
+          title: Guard Machine Personal Profile Deletion And Freeze Ended Profiles
+          path: phase-08-remediation-03/001-guard-profile-deletion-and-ended-freeze.md
+          done: true
+          tier: sonnet-med
+          digest: Added a deferred AFTER DELETE constraint trigger on profiles that re-checks the machine-principal profile invariant, and froze ended_at/end_reason once a profile is ended. Both covered by new integration tests; model lint, verify, and full integration suite (against live Postgres) pass.
+          findings:
+            - xgZR
+            - QC3E
+            - 8QwY
+          git:
+            branch: plan/identity-model-impl-08-001
+            commit:
+                - 2041d892d818a643ddf4a34da4d033160781d721
+            merge: 8f30f728798553493d91b03ec0bbc31447b94f72
+        - number: 2
+          slug: purge-legacy-localstorage-token
+          title: Purge Legacy LocalStorage Auth Token In GUI API Client
+          path: phase-08-remediation-03/002-purge-legacy-localstorage-token.md
+          done: true
+          tier: haiku-med
+          digest: 'Finding g1hZ: the default api-client auth handler now removes any legacy localStorage auth_token on each default token lookup and on 401, without reading it. Two tests added; all gui tests, typecheck and build are green.'
+          findings:
+            - g1hZ
+          git:
+            branch: plan/identity-model-impl-08-002
+            commit:
+                - c1438c23d7aa0c688ace5a4038e8a96187944aef
+            merge: f89b1eac26bd33895cb4af1fd98647896b152f3c
+        - number: 3
+          slug: openapi-entity-view-kinds
+          title: Describe All Entity View Kinds And Fields In OpenAPI
+          path: phase-08-remediation-03/003-openapi-entity-view-kinds.md
+          done: true
+          tier: sonnet-low
+          digest: Extended api/openapi.fragment.yaml so GET /entities/{uuid} documents the system_actor and profile kinds and every optional per-kind property that response.go emits. Lint and tests pass.
+          findings:
+            - G6pN
+          git:
+            branch: plan/identity-model-impl-08-003
+            commit:
+                - 3cca6e7474a59342f9e98d46437612f0d2818755
+            merge: 274a87d002b03b9b1380e092874e94136024fa89
+        - number: 4
+          slug: propagate-owner-within-domain-trigger-name
+          title: Propagate Entities Owner Within Domain Trigger Name
+          path: phase-08-remediation-03/004-propagate-owner-within-domain-trigger-name.md
+          done: true
+          tier: haiku-med
+          digest: Renamed the domain owner trigger to entities_owner_within_domain across AGENTS.md, the API surface note, and the OwnerDomainSQLState doc comment, with the ordering reason recorded. Lint passes. The stale-name grep still matches two historical task-doc lines, which were left as history.
+          findings:
+            - kmsX
+            - j6Jn
+          git:
+            branch: plan/identity-model-impl-08-004
+            commit:
+                - 91c7cfb06c5fb022cbc7b4f8f1fcba6e82ad67d4
+            merge: 996b06edf089b1a851b83caf4d017ac5abab2c10
+        - number: 5
+          slug: platform-settings-truncate-guard
+          title: Reject TRUNCATE On Platform Settings
+          path: phase-08-remediation-03/005-platform-settings-truncate-guard.md
+          done: true
+          tier: sonnet-low
+          digest: Added a BEFORE TRUNCATE statement trigger that reuses platform_settings_guard to raise MF005, plus a regression subtest. Lint, verify and the integration suite are green.
+          findings:
+            - FLv3
+          git:
+            branch: plan/identity-model-impl-08-005
+            commit:
+                - 58971f26c3e9c3080710f53b1b5f0de03bff3140
+            merge: b64f665ba2c7a1e6d2bec17df5aeb16af9ff3abc
+        - number: 6
+          slug: organization-empty-field-normalization
+          title: Normalize Organization Empty Fields And Tax ID Echo
+          path: phase-08-remediation-03/006-organization-empty-field-normalization.md
+          done: true
+          tier: sonnet-low
+          digest: Update now stores NULL for blank jurisdiction and registration_number, and the organization create response reports a trimmed tax_id only when non-blank. Unit and HTTP tests cover both. Integration tests were not run because no database was available.
+          findings:
+            - 9BWP
+            - FRPy
+          git:
+            branch: plan/identity-model-impl-08-006
+            commit:
+                - 8f49ca47ce3e907525a85b9122eb6d483670b58b
+            merge: b9babc6881b2d0fbae56db02e091354f4f1fa517
+        - number: 7
+          slug: revoke-public-execute-on-ensure-system-actor
+          title: Revoke Public Execute On Ensure System Actor
+          path: phase-08-remediation-03/007-revoke-public-execute-on-ensure-system-actor.md
+          done: true
+          tier: sonnet-high
+          digest: Revoked PUBLIC EXECUTE on core_ensure_system_actor in the baseline, rewrote the comments to name the grant holders, added a privilege integration test, and updated the notes and architecture docs. All validation is green; no downstream references were found.
+          findings:
+            - CTiR
+            - RSc6
+          git:
+            branch: plan/identity-model-impl-08-007
+            commit:
+                - 44cfe33984a14dee69f514a3010e1bc200ca96bd
+            merge: 0f346fc99bfb577766948b3dd6d06837fff310ac
+    - number: 9
+      slug: remediation-04
+      title: Remediation Round 4
+      diff_base: 6fda85f07acb1a5bcac67fb3b02be2a9a2285fb2
+      kind: remediation
+      security_review: required
+      tasks_added: 3
+      remediates_phase: 2
+      tasks:
+        - number: 1
+          slug: harden-legacy-token-purge
+          title: Make Legacy Token Purge Best-Effort And Run Once
+          path: phase-09-remediation-04/001-harden-legacy-token-purge.md
+          done: true
+          tier: sonnet-med
+          digest: Legacy purge is now best-effort (try/catch, null-safe) and runs at most once per page load on the default getToken path. onUnauthenticated clears sessionStorage first, then purges, then redirects, and the 401 path still purges every time. Added tests for a throwing localStorage getter, a null localStorage, and removeItem being called once.
+          findings:
+            - XFM6
+            - koge
+          git:
+            branch: plan/identity-model-impl-09-001
+            commit:
+                - 4cfa80b
+            merge: a4a227c
+        - number: 2
+          slug: openapi-entity-view-disabled-at
+          title: Correct Entity View disabled_at And deprecated_at In OpenAPI
+          path: phase-09-remediation-04/002-openapi-entity-view-disabled-at.md
+          done: true
+          tier: haiku-med
+          digest: Profile schema in api/openapi.fragment.yaml now has a type-only deprecated_at description and a new disabled_at property for service_account. Both pass the narrowed cross-check. Lint and tests pass.
+          findings:
+            - pYf0
+          git:
+            branch: plan/identity-model-impl-09-002
+            commit:
+                - 5befc2b
+            merge: eb923edd
+        - number: 3
+          slug: organization-create-blank-normalization
+          title: Normalize Organization Create Blank Fields And Harden Clear Test
+          path: phase-09-remediation-04/003-organization-create-blank-normalization.md
+          done: true
+          tier: sonnet-low
+          digest: Create now normalizes jurisdiction and registration_number the same way Update does. The clear test has a one-organization guard, and a new create-side test covers blank and padded input. Unit tests and lint pass, and the integration suites that phase 8 skipped ran against a throwaway Postgres with no skips and passed.
+          findings:
+            - 3dAZ
+            - RAKi
+          git:
+            branch: plan/identity-model-impl-09-003
+            commit:
+                - 8afdc9f
+            merge: 1119acc8
+    - number: 10
+      slug: remediation-05
+      title: Remediation Round 5
+      diff_base: a8068d4e8e9bfbde907db7e90d355f43207b9258
+      kind: remediation
+      security_review: required
+      tasks_added: 1
+      remediates_phase: 3
+      tasks:
+        - number: 1
+          slug: exclude-owner-row-from-owned-scope-arm
+          title: Exclude the Owner's Own Record From the Owned-Scope Arm
+          path: phase-10-remediation-05/001-exclude-owner-row-from-owned-scope-arm.md
+          done: true
+          tier: sonnet-med
+          findings:
+            - KUfk
+            - oigF
+          git:
+            branch: plan/identity-model-impl-10-001
+            commit:
+                - 58e5622
+            merge: 5470088d72e2ca46379b6789c96b3638b658b264
+    - number: 11
+      slug: identity-engine-proof-remediation
+      title: 'mod-core remediation: identity engine proof'
+      diff_base: 8666f318b4bf54d413a91ab620a7336da11caea2
+      tasks:
+        - number: 1
+          slug: enforce-impersonation-session-invariant
+          title: Enforce The Impersonation Session Invariant
+          path: phase-11-identity-engine-proof-remediation/001-enforce-impersonation-session-invariant.md
+          done: true
+          tier: sonnet-high
+          digest: Upstream audit found mod-users' authenticator the only production producer. It reads impersonator and session id from the same session_liveness row, so the invariant holds by construction. Documented in opctx field comments, WithAuthContext, the Authorizer doc, AGENTS.md and the type-level-authorization doc, with no behavioural change.
+          git:
+            branch: plan/identity-model-impl-11-001
+            commit:
+                - 3e7d211
+            merge: 72afe959ea3a2d4911182b126b0c465593d58f8e
+        - number: 2
+          slug: harden-core-is-operator-profile
+          title: Harden Core Is Operator Profile
+          path: phase-11-identity-engine-proof-remediation/002-harden-core-is-operator-profile.md
+          done: true
+          tier: sonnet-high
+          digest: 'Hardened core_is_operator_profile in the baseline to exclude ended and suspended profiles, disabled holders and the anonymous system actor, with one integration case per exclusion verified to fail before and pass after. Docs updated. Two mod-authz findings filed: stale comments, and a fail-closed behaviour change in the group-member trigger.'
+          git:
+            branch: plan/identity-model-impl-11-002
+            commit:
+                - e327171
+            merge: 5becb37846294ed82386370005faf6b0b37317e0
+        - number: 3
+          slug: document-service-account-app-binding
+          title: Document Service Account App Binding
+          path: phase-11-identity-engine-proof-remediation/003-document-service-account-app-binding.md
+          done: true
+          tier: sonnet-low
+          digest: Documented the accepted app-binding contract (descriptive metadata, no authority over the app, no authority conferred, uniform post-authorization 422, accepted disclosure) in comments, OpenAPI and docs. No behavioural change, and the code already matched the accepted behaviour.
+          git:
+            branch: plan/identity-model-impl-11-003
+            commit:
+                - b2b3953
+            merge: e28258504bd2b716aa15350d9f53d59fa382d05b
+        - number: 4
+          slug: fix-sqlstate-and-invariants-doc-wording
+          title: Fix SQLSTATE Allocation And Invariants Table Wording
+          path: phase-11-identity-engine-proof-remediation/004-fix-sqlstate-and-invariants-doc-wording.md
+          done: true
+          tier: haiku-med
+          digest: 'Reworded the profile-owner invariant row in docs/architecture/entity-ownership.md to name the INSERT branch of profiles_check_invariants and the post-insert immutability guarantee. AGENTS.md needed no edit: the bullet already reads as allocation (commit abd1e37).'
+          git:
+            branch: plan/identity-model-impl-11-004
+            commit:
+                - b3152b0
+            merge: 21d94a28fdbbd14bac03e1cedc60c3586152c012
+        - number: 5
+          slug: list-side-row-filter-hook
+          title: Module-Supplied Row Filter Hook For Generated Access Functions
+          path: phase-11-identity-engine-proof-remediation/005-list-side-row-filter-hook.md
+          done: true
+          tier: opus-high
+          digest: 'Added a module-agnostic list-side row-filter hook to mod-core: setup.NewRowFilterGenerator wraps any access-function generator so every row from every arm passes a module-supplied predicate (actor, entity id, owner id, session id, credential id) returning BOOLEAN, NULL treated as false. Request authentication reaches the predicate through setup.BindAuthInputs (transaction-local settings), so the accessible_<slug>_ids_for_actor signature and call sites are unchanged. Without the hook the generated text is byte-identical to before (golden test recorded before any change). Single-row stand-in gained a matching RowFilter gate; new exported test-support package paritytest.Compare drives a hooked parity test. Mutation checks confirm the tests fail without the filter. mod-users builds unchanged; mod-users must still adopt the hook.'
+          git:
+            branch: plan/identity-model-impl-11-005
+            commit:
+                - c674a30
+            merge: d73d16415d68a105608908631d0c5cc1dc537e85
+        - number: 6
+          slug: system-actor-marker-and-authz-contract
+          title: System Actor Marker And Authorizer Contract Text
+          path: phase-11-identity-engine-proof-remediation/006-system-actor-marker-and-authz-contract.md
+          done: true
+          tier: sonnet-high
+          digest: 'Added AuthContext.SystemActor and opctx.IsSystemActor, set only by WithSystemActor and failing closed on impersonating, anonymous or non-positive-profile contexts. Rewrote the Authorizer and OwnerScopedTypeAuthorizer contract text and updated AGENTS.md and architecture docs. Row-filter binding extended: predicate now takes a sixth argument p_system_actor BOOLEAN (NULL when unbound), since the five-argument form could not distinguish a trusted system context from a missing binding. Validation passed, including integration suite and mod-users build and vet.'
+          git:
+            branch: plan/identity-model-impl-11-006
+            commit:
+                - 85a3df7
+            merge: b430cb61154f58138611773ecdbf68568b6621a1
+        - number: 7
+          slug: profile-lock-org-create-in-tx-policy-index
+          title: Profile Row Lock Query, Trusted Organization CreateInTx And Policy Confirmation Index
+          path: phase-11-identity-engine-proof-remediation/007-profile-lock-org-create-in-tx-policy-index.md
+          done: true
+          tier: sonnet-med
+          digest: Added OrganizationService.CreateInTx, a trusted non-authorizing variant sharing one in-tx helper with Create. Added the party_id index to the baseline. The row-lock query is generated into a separate dblock package, not coredb.Querier, because adding it to the interface broke mod-authz's full fake. mod-users and mod-authz build and vet cleanly against the change.
+          git:
+            branch: plan/identity-model-impl-11-007
+            commit:
+                - 69ccb37
+            merge: 114dbb6dccd54ed813353ac7aa3963a5dd5fbd41

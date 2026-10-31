@@ -1,31 +1,34 @@
 // Package opctx provides typed accessors for the operation-context values
 // that travel on context.Context through the service layer.
 //
-// Three values are defined:
+// Two kinds of value are defined:
 //
-//   - ActorEntityID: the internal entity ID of the authenticated user.
-//   - SudoActorEntityID: the internal entity ID of a user being impersonated
-//     by an admin ("assume identity" feature). Absent when no assumption is active.
+//   - AuthContext: the authority subject of the operation. The acting
+//     profile (AuthContext.ProfileID) is the effective actor; the principal,
+//     session, credential and assurance fields describe how that authority
+//     was established. Impersonation is represented by
+//     AuthContext.ImpersonatorPrincipalID on the one AuthContext, not by a
+//     second actor. AuthContext.SystemActor explicitly marks a trusted
+//     system-actor context (see IsSystemActor). The ids are internal and
+//     never leave the process.
 //   - RequestID: an opaque correlation string set by HTTP middleware, used for
 //     logging and distributed tracing.
 //
-// These values are set by HTTP middleware before any service method is called.
-// Service methods read them by passing the incoming ctx to the accessor functions.
-// They are not method parameters because they are constant for the duration of a
-// request and need not be threaded through every call site individually.
+// These values are set by HTTP middleware before any service method is called
+// (or by trusted code via WithSystemActor). Service methods read them by
+// passing the incoming ctx to the accessor functions. They are not method
+// parameters because they are constant for the duration of a request and need
+// not be threaded through every call site individually.
 //
 // Action and target are NOT context values; they are explicit parameters on
 // Authorize and Observe because they differ per service call and context values
 // survive call boundaries poorly when they are method-specific.
-//
-// EffectiveActorEntityID is a derived accessor over ActorEntityID and
-// SudoActorEntityID, not a fourth context value: it stores nothing and adds
-// no context key. It resolves the sudo-first-then-actor policy — when an
-// admin has assumed another user's identity, the assumed identity is the
-// one relevant to callers deciding who is currently acting.
 package opctx
 
-import "context"
+import (
+	"context"
+	"time"
+)
 
 // contextKey is a package-private type for context keys. Using an unexported
 // struct type prevents collisions with keys from other packages, including
@@ -33,53 +36,111 @@ import "context"
 type contextKey struct{ name string }
 
 var (
-	actorEntityIDKey     = contextKey{"actorEntityID"}
-	sudoActorEntityIDKey = contextKey{"sudoActorEntityID"}
-	requestIDKey         = contextKey{"requestID"}
+	authContextKey = contextKey{"authContext"}
+	requestIDKey   = contextKey{"requestID"}
 )
 
-// WithActor returns a new context carrying the given actor entity ID.
-// It replaces any previously set actor entity ID.
-func WithActor(ctx context.Context, entityID int64) context.Context {
-	return context.WithValue(ctx, actorEntityIDKey, entityID)
+// AuthContext is the authority subject of an operation. All ids are internal
+// (entities.id and similar) and never leave the process.
+type AuthContext struct {
+	// PrincipalID is the entities.id of the authenticated principal. Under
+	// impersonation it is the target profile's holder.
+	PrincipalID int64
+	// ProfileID is the entities.id of the acting profile: the effective actor.
+	ProfileID int64
+	// ImpersonatorPrincipalID is 0 unless impersonating; otherwise the
+	// administrator's own principal. A non-zero value implies SessionID is
+	// also set: an impersonating context always carries a session and is never
+	// exempt from the operation-level assurance gate; only contexts carrying
+	// the explicit SystemActor marker and the anonymous context skip it. The
+	// host's authentication
+	// middleware derives impersonation from the session row it loads, and the
+	// same row supplies SessionID, so the invariant holds by construction:
+	// this package does not validate it.
+	ImpersonatorPrincipalID int64
+	// SessionID is the sessions.id; 0 for non-interactive, system and
+	// anonymous contexts. Always non-zero when ImpersonatorPrincipalID is,
+	// because the host's authentication middleware reads both from the same
+	// session row. A context with neither a SessionID nor a CredentialID is
+	// not thereby a trusted context: only the explicit SystemActor marker (or
+	// Anonymous) says so.
+	SessionID int64
+	// CredentialID is the credentials.id for non-interactive calls (API key,
+	// SSH); 0 otherwise.
+	CredentialID int64
+	// ACR is the session assurance (NIST AAL 1..3); 0 when none.
+	ACR int16
+	// AuthTime is when the session was last authenticated; zero when none.
+	AuthTime time.Time
+	// Anonymous is true only for the anonymous system actor's context.
+	Anonymous bool
+	// SystemActor marks a trusted system-actor context. It is set by
+	// WithSystemActor and by nothing else in this module, and read through
+	// IsSystemActor, which also requires Anonymous false, no impersonator and
+	// a positive ProfileID. The marker asserts authority without
+	// authentication: trusted code uses it for platform-internal work, and a
+	// consumer that exempts system actors from a session or credential
+	// requirement keys the exemption on IsSystemActor. A context with no
+	// session, no credential and no marker is not a trusted context.
+	SystemActor bool
 }
 
-// WithSudoActor returns a new context carrying the given sudo-actor
-// entity ID (the user an admin is currently impersonating).
-// It replaces any previously set sudo-actor entity ID.
-func WithSudoActor(ctx context.Context, entityID int64) context.Context {
-	return context.WithValue(ctx, sudoActorEntityIDKey, entityID)
+// WithAuthContext returns a new context carrying ac. It replaces any
+// previously set AuthContext.
+//
+// It does not validate ac, and in particular does not check that a non-zero
+// ImpersonatorPrincipalID comes with a non-zero SessionID. The host's
+// authentication middleware derives the impersonator and the session id from
+// the same session row, so a context built from an authenticated request holds
+// the invariant by construction; trusted code that builds an AuthContext by
+// hand must uphold it itself.
+func WithAuthContext(ctx context.Context, ac AuthContext) context.Context {
+	return context.WithValue(ctx, authContextKey, ac)
+}
+
+// Auth returns the AuthContext from ctx. Returns the zero value, false if not set.
+func Auth(ctx context.Context) (AuthContext, bool) {
+	ac, ok := ctx.Value(authContextKey).(AuthContext)
+	return ac, ok
+}
+
+// ProfileID returns the effective actor's profile entity ID from ctx.
+// Returns 0, false if ctx carries no AuthContext.
+func ProfileID(ctx context.Context) (int64, bool) {
+	ac, ok := Auth(ctx)
+	if !ok {
+		return 0, false
+	}
+	return ac.ProfileID, true
+}
+
+// WithSystemActor returns a new context carrying an AuthContext for a system
+// actor with the given principal and profile ids: SystemActor is set,
+// Anonymous is false and every other field is zero. For trusted code only: it
+// asserts authority without authentication.
+func WithSystemActor(ctx context.Context, principalID, profileID int64) context.Context {
+	return WithAuthContext(ctx, AuthContext{PrincipalID: principalID, ProfileID: profileID, SystemActor: true})
+}
+
+// IsSystemActor reports whether ctx carries a trusted system-actor context:
+// an AuthContext with SystemActor set, Anonymous false, no impersonator and a
+// positive ProfileID. It is false for a missing AuthContext, the zero
+// AuthContext, the anonymous context, an impersonating context and a marked
+// context with a non-positive ProfileID (it fails closed). A system actor is
+// never anonymous and never impersonating; a context that sets the marker
+// together with either is not a system actor.
+//
+// A context that merely lacks a session and a credential is not a system
+// actor. Only WithSystemActor sets the marker in this module.
+func IsSystemActor(ctx context.Context) bool {
+	ac, ok := Auth(ctx)
+	return ok && ac.SystemActor && !ac.Anonymous && ac.ImpersonatorPrincipalID == 0 && ac.ProfileID > 0
 }
 
 // WithRequestID returns a new context carrying the given request correlation ID.
 // It replaces any previously set request ID.
 func WithRequestID(ctx context.Context, id string) context.Context {
 	return context.WithValue(ctx, requestIDKey, id)
-}
-
-// ActorEntityID returns the authenticated user's entity ID from ctx.
-// Returns 0, false if not set.
-func ActorEntityID(ctx context.Context) (int64, bool) {
-	id, ok := ctx.Value(actorEntityIDKey).(int64)
-	return id, ok
-}
-
-// SudoActorEntityID returns the entity ID being impersonated by an admin,
-// or 0, false if no impersonation is active.
-func SudoActorEntityID(ctx context.Context) (int64, bool) {
-	id, ok := ctx.Value(sudoActorEntityIDKey).(int64)
-	return id, ok
-}
-
-// EffectiveActorEntityID returns the entity ID that should be used for policy
-// checks: the sudo-actor's entity ID when an admin is impersonating another
-// user, since the admin is acting as that user, otherwise the authenticated
-// actor's entity ID. Returns 0, false if neither is set.
-func EffectiveActorEntityID(ctx context.Context) (int64, bool) {
-	if id, ok := SudoActorEntityID(ctx); ok {
-		return id, true
-	}
-	return ActorEntityID(ctx)
 }
 
 // RequestID returns the request correlation ID from ctx, or "" if not set.

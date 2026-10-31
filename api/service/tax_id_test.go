@@ -28,7 +28,7 @@ func TestNaturalPersonService_Create_EncryptsSSN(t *testing.T) {
 		typeResolver:   testTypeResolver(q),
 	}
 	in := CreateNaturalPersonInput{GivenName: "Alice", FamilyName: "Smith", SSN: "123-45-6789"}
-	np, _, err := svc.Create(context.Background(), q, in)
+	np, _, err := svc.Create(authedCtx(), q, in)
 	if err != nil {
 		t.Fatalf("Create: unexpected error: %v", err)
 	}
@@ -69,7 +69,7 @@ func TestNaturalPersonService_Create_NoSSN(t *testing.T) {
 		typeResolver:   testTypeResolver(q),
 	}
 	in := CreateNaturalPersonInput{GivenName: "Bob", FamilyName: "Jones", SSN: ""}
-	np, _, err := svc.Create(context.Background(), q, in)
+	np, _, err := svc.Create(authedCtx(), q, in)
 	if err != nil {
 		t.Fatalf("Create: unexpected error: %v", err)
 	}
@@ -99,7 +99,7 @@ func TestNaturalPersonService_GetDecryptedSSN_RoundTrip(t *testing.T) {
 		typeResolver:   testTypeResolver(q),
 	}
 	in := CreateNaturalPersonInput{GivenName: "Carol", FamilyName: "White", SSN: "987-65-4321"}
-	_, _, err := svc.Create(context.Background(), q, in)
+	_, _, err := svc.Create(authedCtx(), q, in)
 	if err != nil {
 		t.Fatalf("Create: %v", err)
 	}
@@ -270,12 +270,12 @@ func TestNaturalPersonService_Update_NilSSN(t *testing.T) {
 	}
 }
 
-// TestCorporationService_Create_EncryptsEIN mirrors the NP encrypt-on-create
-// test for corporations.
-func TestCorporationService_Create_EncryptsEIN(t *testing.T) {
+// TestOrganizationService_Create_EncryptsTaxID mirrors the NP encrypt-on-create
+// test for organizations.
+func TestOrganizationService_Create_EncryptsTaxID(t *testing.T) {
 	q := newMockQuerier()
 	rec := &recordingObserver{}
-	svc := &CorporationService{
+	svc := &OrganizationService{
 		db:             newFakeDB(),
 		az:             allowAllAuthz{},
 		obs:            observer.NewObserverGroup(rec),
@@ -284,31 +284,31 @@ func TestCorporationService_Create_EncryptsEIN(t *testing.T) {
 		entityResolver: testEntityResolver(),
 		typeResolver:   testTypeResolver(q),
 	}
-	in := CreateCorporationInput{LegalName: "Acme Inc", EIN: "12-3456789"}
-	corp, _, err := svc.Create(context.Background(), q, in)
+	in := CreateOrganizationInput{LegalName: "Acme Inc", LegalForm: "corporation", TaxID: "12-3456789"}
+	corp, _, err := svc.Create(authedCtx(), q, in)
 	if err != nil {
 		t.Fatalf("Create: %v", err)
 	}
 
-	if len(corp.Ein) == 0 {
-		t.Error("expected non-empty ein blob")
+	if len(corp.TaxID) == 0 {
+		t.Error("expected non-empty tax_id blob")
 	}
-	if string(corp.Ein) == "12-3456789" {
-		t.Error("ein blob must not equal plaintext")
+	if string(corp.TaxID) == "12-3456789" {
+		t.Error("tax_id blob must not equal plaintext")
 	}
 
 	after := rec.observeCalls[0].after.(map[string]any)
-	if after["ein"] != "set" {
-		t.Errorf("observe ein: got %q, want %q", after["ein"], "set")
+	if after["tax_id"] != "set" {
+		t.Errorf("observe tax_id: got %q, want %q", after["tax_id"], "set")
 	}
 }
 
-// TestCorporationService_GetDecryptedEIN_RoundTrip verifies encrypt-on-create
+// TestOrganizationService_GetDecryptedTaxID_RoundTrip verifies encrypt-on-create
 // then decrypt returns the original EIN.
-func TestCorporationService_GetDecryptedEIN_RoundTrip(t *testing.T) {
+func TestOrganizationService_GetDecryptedTaxID_RoundTrip(t *testing.T) {
 	q := newMockQuerier()
 	cipher := testRotatingCipher(t)
-	svc := &CorporationService{
+	svc := &OrganizationService{
 		db:             newFakeDB(),
 		az:             allowAllAuthz{},
 		obs:            observer.NewObserverGroup(),
@@ -317,36 +317,36 @@ func TestCorporationService_GetDecryptedEIN_RoundTrip(t *testing.T) {
 		entityResolver: testEntityResolver(),
 		typeResolver:   testTypeResolver(q),
 	}
-	_, _, err := svc.Create(context.Background(), q, CreateCorporationInput{LegalName: "Beta Corp", EIN: "98-7654321"})
+	_, _, err := svc.Create(authedCtx(), q, CreateOrganizationInput{LegalName: "Beta Corp", LegalForm: "corporation", TaxID: "98-7654321"})
 	if err != nil {
 		t.Fatalf("Create: %v", err)
 	}
 
 	var entityID int64
-	for id := range q.corporations {
+	for id := range q.organizations {
 		entityID = id
 		break
 	}
 
-	plaintext, err := svc.GetDecryptedEIN(context.Background(), q, entityID)
+	plaintext, err := svc.GetDecryptedTaxID(context.Background(), q, entityID)
 	if err != nil {
-		t.Fatalf("GetDecryptedEIN: %v", err)
+		t.Fatalf("GetDecryptedTaxID: %v", err)
 	}
 	if plaintext != "98-7654321" {
-		t.Errorf("GetDecryptedEIN: got %q, want %q", plaintext, "98-7654321")
+		t.Errorf("GetDecryptedTaxID: got %q, want %q", plaintext, "98-7654321")
 	}
 }
 
-// TestCorporationService_GetDecryptedEIN_RotatesRetiredKey is the corporation
+// TestOrganizationService_GetDecryptedTaxID_RotatesRetiredKey is the organization
 // equivalent of TestNaturalPersonService_GetDecryptedSSN_RotatesRetiredKey.
-func TestCorporationService_GetDecryptedEIN_RotatesRetiredKey(t *testing.T) {
+func TestOrganizationService_GetDecryptedTaxID_RotatesRetiredKey(t *testing.T) {
 	q := newMockQuerier()
 	retiredAt := time.Now().Add(-time.Hour)
 	cipher := newRotationTestCipher(t,
 		fieldcrypto.KeyRecord{Version: 1, KeyBytes: rotationTestKey(0x11), RetiredAt: &retiredAt},
 		fieldcrypto.KeyRecord{Version: 2, KeyBytes: rotationTestKey(0x22)},
 	)
-	svc := &CorporationService{
+	svc := &OrganizationService{
 		db:             newFakeDB(),
 		az:             allowAllAuthz{},
 		obs:            observer.NewObserverGroup(),
@@ -356,21 +356,21 @@ func TestCorporationService_GetDecryptedEIN_RotatesRetiredKey(t *testing.T) {
 		typeResolver:   testTypeResolver(q),
 	}
 
-	entityUUID := q.seedCorporation("Rotated Corp", nil)
+	entityUUID := q.seedOrganization("Rotated Corp", nil)
 	entity, _ := q.GetEntityByUUID(context.Background(), entityUUID)
 
 	v1 := newRotationTestCipher(t, fieldcrypto.KeyRecord{Version: 1, KeyBytes: rotationTestKey(0x11)})
 	blob := rotationEncrypt(t, v1, "55-6667777")
-	corp := q.corporations[entity.ID]
-	corp.Ein = blob
-	q.corporations[entity.ID] = corp
+	corp := q.organizations[entity.ID]
+	corp.TaxID = blob
+	q.organizations[entity.ID] = corp
 
-	plaintext, err := svc.GetDecryptedEIN(context.Background(), q, entity.ID)
+	plaintext, err := svc.GetDecryptedTaxID(context.Background(), q, entity.ID)
 	if err != nil {
-		t.Fatalf("GetDecryptedEIN: %v", err)
+		t.Fatalf("GetDecryptedTaxID: %v", err)
 	}
 	if plaintext != "55-6667777" {
-		t.Errorf("GetDecryptedEIN: got %q, want %q", plaintext, "55-6667777")
+		t.Errorf("GetDecryptedTaxID: got %q, want %q", plaintext, "55-6667777")
 	}
 }
 
@@ -389,7 +389,7 @@ func TestLegalEntityService_GetTaxID_NaturalPerson(t *testing.T) {
 		typeResolver:   testTypeResolver(q),
 	}
 	leSvc := &LegalEntityService{cipher: cipher}
-	_, _, err := npSvc.Create(context.Background(), q, CreateNaturalPersonInput{
+	_, _, err := npSvc.Create(authedCtx(), q, CreateNaturalPersonInput{
 		GivenName: "Hannah", FamilyName: "Ives", SSN: "555-44-3333",
 	})
 	if err != nil {
@@ -414,12 +414,12 @@ func TestLegalEntityService_GetTaxID_NaturalPerson(t *testing.T) {
 	}
 }
 
-// TestLegalEntityService_GetTaxID_Corporation verifies GetTaxID returns
-// Type="EIN" for a corporation entity.
-func TestLegalEntityService_GetTaxID_Corporation(t *testing.T) {
+// TestLegalEntityService_GetTaxID_Organization verifies GetTaxID returns
+// Type="TIN" for an organization entity.
+func TestLegalEntityService_GetTaxID_Organization(t *testing.T) {
 	q := newMockQuerier()
 	cipher := testRotatingCipher(t)
-	corpSvc := &CorporationService{
+	orgSvc := &OrganizationService{
 		db:             newFakeDB(),
 		az:             allowAllAuthz{},
 		obs:            observer.NewObserverGroup(),
@@ -429,15 +429,15 @@ func TestLegalEntityService_GetTaxID_Corporation(t *testing.T) {
 		typeResolver:   testTypeResolver(q),
 	}
 	leSvc := &LegalEntityService{cipher: cipher}
-	_, _, err := corpSvc.Create(context.Background(), q, CreateCorporationInput{
-		LegalName: "Gamma LLC", EIN: "77-8889999",
+	_, _, err := orgSvc.Create(authedCtx(), q, CreateOrganizationInput{
+		LegalName: "Gamma LLC", LegalForm: "llc", TaxID: "77-8889999",
 	})
 	if err != nil {
 		t.Fatalf("Create: %v", err)
 	}
 
 	var entityID int64
-	for id := range q.corporations {
+	for id := range q.organizations {
 		entityID = id
 		break
 	}
@@ -446,8 +446,8 @@ func TestLegalEntityService_GetTaxID_Corporation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetTaxID: %v", err)
 	}
-	if taxID.Type != "EIN" {
-		t.Errorf("Type: got %q, want EIN", taxID.Type)
+	if taxID.Type != "TIN" {
+		t.Errorf("Type: got %q, want TIN", taxID.Type)
 	}
 	if taxID.Value != "77-8889999" {
 		t.Errorf("Value: got %q, want 77-8889999", taxID.Value)
@@ -465,10 +465,10 @@ func TestLegalEntityService_GetTaxID_ServiceAccount(t *testing.T) {
 		obs:            observer.NewObserverGroup(),
 		newQuerier:     mockQuerierFactory(q),
 		entityResolver: testEntityResolver(),
-		typeResolver:   testTypeResolver(q),
 	}
 	leSvc := &LegalEntityService{cipher: cipher}
-	_, entityUUID, err := saSvc.Create(context.Background(), q, CreateServiceAccountInput{Label: "svc"})
+	created, err := saSvc.Create(authedCtx(), q, CreateServiceAccountInput{Label: "svc"})
+	entityUUID := created.UUID
 	if err != nil {
 		t.Fatalf("Create: %v", err)
 	}
@@ -483,7 +483,7 @@ func TestLegalEntityService_GetTaxID_ServiceAccount(t *testing.T) {
 	}
 }
 
-// TestProfile_TaxIDPopulated verifies that ResolveProfileByEntityID populates
+// TestProfile_TaxIDPopulated verifies that ResolveEntityView populates
 // TaxID/TaxIDType when a cipher is supplied.
 func TestProfile_TaxIDPopulated(t *testing.T) {
 	q := newMockQuerier()
@@ -501,9 +501,9 @@ func TestProfile_TaxIDPopulated(t *testing.T) {
 	np.Ssn = blob
 	q.naturalPersons[entity.ID] = np
 
-	profile, err := ResolveProfileByEntityID(context.Background(), q, entity.ID, cipher)
+	profile, err := ResolveEntityView(context.Background(), q, entity.ID, cipher)
 	if err != nil {
-		t.Fatalf("ResolveProfileByEntityID: %v", err)
+		t.Fatalf("ResolveEntityView: %v", err)
 	}
 	if profile.TaxIDType != "SSN" {
 		t.Errorf("TaxIDType: got %q, want SSN", profile.TaxIDType)
@@ -514,16 +514,16 @@ func TestProfile_TaxIDPopulated(t *testing.T) {
 }
 
 // TestProfile_TaxIDNotPopulatedWithoutCipher verifies TaxID fields are empty
-// when no cipher is passed to ResolveProfileByEntityID.
+// when no cipher is passed to ResolveEntityView.
 func TestProfile_TaxIDNotPopulatedWithoutCipher(t *testing.T) {
 	q := newMockQuerier()
 
 	entityUUID := q.seedNaturalPerson("Jane", "Kim")
 	entity, _ := q.GetEntityByUUID(context.Background(), entityUUID)
 
-	profile, err := ResolveProfileByEntityID(context.Background(), q, entity.ID)
+	profile, err := ResolveEntityView(context.Background(), q, entity.ID)
 	if err != nil {
-		t.Fatalf("ResolveProfileByEntityID: %v", err)
+		t.Fatalf("ResolveEntityView: %v", err)
 	}
 	if profile.TaxID != "" || profile.TaxIDType != "" {
 		t.Errorf("expected empty TaxID/TaxIDType without cipher, got TaxID=%q TaxIDType=%q", profile.TaxID, profile.TaxIDType)
@@ -547,7 +547,7 @@ func TestAuditRedaction_NoPlaintext(t *testing.T) {
 	const plainSSN = "999-88-7777"
 
 	in := CreateNaturalPersonInput{GivenName: "Karl", FamilyName: "Lang", SSN: plainSSN}
-	_, _, err := svc.Create(context.Background(), q, in)
+	_, _, err := svc.Create(authedCtx(), q, in)
 	if err != nil {
 		t.Fatalf("Create: %v", err)
 	}

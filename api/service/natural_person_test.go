@@ -34,7 +34,7 @@ func TestNaturalPersonService_Create_WritesObserver(t *testing.T) {
 		typeResolver:   testTypeResolver(q),
 	}
 	in := CreateNaturalPersonInput{GivenName: "Alice", FamilyName: "Smith"}
-	np, entityUUID, err := svc.Create(context.Background(), q, in)
+	np, entityUUID, err := svc.Create(authedCtx(), q, in)
 	if err != nil {
 		t.Fatalf("Create: unexpected error: %v", err)
 	}
@@ -80,7 +80,7 @@ func TestNaturalPersonService_Create_AuthzDenied(t *testing.T) {
 		typeResolver:   testTypeResolver(q),
 	}
 
-	_, _, err := svc.Create(context.Background(), q, CreateNaturalPersonInput{
+	_, _, err := svc.Create(authedCtx(), q, CreateNaturalPersonInput{
 		GivenName: "Bob", FamilyName: "Jones",
 	})
 	if !errors.Is(err, authzErr) {
@@ -103,7 +103,7 @@ func TestNaturalPersonService_Create_ValidationErrors(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			_, _, err := svc.Create(context.Background(), q, tc.in)
+			_, _, err := svc.Create(authedCtx(), q, tc.in)
 			if !errors.Is(err, ErrInvalidInput) {
 				t.Errorf("expected ErrInvalidInput, got %v", err)
 			}
@@ -125,7 +125,7 @@ func TestNaturalPersonService_Create_ObserverError_RollsBack(t *testing.T) {
 		typeResolver:   testTypeResolver(q),
 	}
 
-	_, _, err := svc.Create(context.Background(), q, CreateNaturalPersonInput{
+	_, _, err := svc.Create(authedCtx(), q, CreateNaturalPersonInput{
 		GivenName: "Dave", FamilyName: "Test",
 	})
 	if err == nil {

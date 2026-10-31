@@ -77,11 +77,11 @@ func grantActors(t *testing.T, targets []int64) map[string]int64 {
 	t.Helper()
 	ctx := context.Background()
 
-	ugrant, err := authztest.SeedNaturalPerson(ctx, pool, "Direct", "Grantee")
+	ugrant, err := authztest.SeedUserProfile(ctx, pool)
 	if err != nil {
 		t.Fatalf("seed Ugrant: %v", err)
 	}
-	ugroup, err := authztest.SeedNaturalPerson(ctx, pool, "Group", "Grantee")
+	ugroup, err := authztest.SeedUserProfile(ctx, pool)
 	if err != nil {
 		t.Fatalf("seed Ugroup: %v", err)
 	}
@@ -127,7 +127,7 @@ func typeLevelActors(t *testing.T) map[string]int64 {
 func wildcardHolder(t *testing.T, opID int32) int64 {
 	t.Helper()
 	ctx := context.Background()
-	id, err := authztest.SeedNaturalPerson(ctx, pool, "Wildcard", "Holder")
+	id, err := authztest.SeedUserProfile(ctx, pool)
 	if err != nil {
 		t.Fatalf("seed wildcard holder: %v", err)
 	}
@@ -152,7 +152,7 @@ func postAppAs(t *testing.T, az authz.Authorizer, actor int64, marker string) *h
 	body, _ := json.Marshal(map[string]string{"slug": marker, "name": "Type Level " + marker})
 	req := httptest.NewRequest(http.MethodPost, "/apps", bytes.NewBuffer(body))
 	req.Header.Set("Content-Type", "application/json")
-	req = req.WithContext(opctx.WithActor(req.Context(), actor))
+	req = req.WithContext(opctx.WithAuthContext(req.Context(), opctx.AuthContext{PrincipalID: actor, ProfileID: actor}))
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
 	return rec
@@ -205,7 +205,7 @@ func TestAppsTypeLevelAuthz_EntitySemanticAuthorizerAdmitsTypeIDAsEntityTarget(t
 	az := &authztest.EntitySemantic{Pool: pool}
 	asEntityID := typeLevelFx.TypeIDs["app"]
 	for arm, actor := range actors {
-		ctx := opctx.WithActor(context.Background(), actor)
+		ctx := opctx.WithAuthContext(context.Background(), opctx.AuthContext{PrincipalID: actor, ProfileID: actor})
 		if err := az.Authorize(ctx, "create", &asEntityID); err != nil {
 			t.Errorf("%s: Authorize(create, &%d) = %v; want nil (entity-semantic authorizer matches the type id against entity %d)",
 				arm, asEntityID, err, asEntityID)
@@ -263,11 +263,11 @@ func TestAppsTypeLevelAuthz_TypeAwareWiring_ExactTypeEntityGrantAllowed(t *testi
 	}
 }
 
-// An actor granted create on a DIFFERENT type's entity (corporation's) is denied.
+// An actor granted create on a DIFFERENT type's entity (organization's) is denied.
 func TestAppsTypeLevelAuthz_TypeAwareWiring_OtherTypeEntityGrantDenied(t *testing.T) {
-	other, err := coreQ.GetTypeBySlug(context.Background(), "corporation")
+	other, err := coreQ.GetTypeBySlug(context.Background(), "organization")
 	if err != nil {
-		t.Fatalf("resolve corporation: %v", err)
+		t.Fatalf("resolve organization: %v", err)
 	}
 	actors := grantActors(t, []int64{other.EntityID.Int64})
 	for arm, actor := range actors {
@@ -295,7 +295,7 @@ func TestAppsTypeLevelAuthz_TypeAwareWiring_InstanceAtTypeIDDenied(t *testing.T)
 	es := &authztest.EntitySemantic{Pool: pool}
 	for arm, actor := range actors {
 		t.Run(arm, func(t *testing.T) {
-			ctx := opctx.WithActor(context.Background(), actor)
+			ctx := opctx.WithAuthContext(context.Background(), opctx.AuthContext{PrincipalID: actor, ProfileID: actor})
 			target := inst.TypeID
 			if err := es.Authorize(ctx, "create", &target); err != nil {
 				t.Errorf("Authorize(create, &%d) = %v; want nil (instance entity %d has that id)", target, err, inst.InstanceID)
@@ -328,6 +328,105 @@ func TestAppsTypeLevelAuthz_WildcardHoldersAllowed(t *testing.T) {
 			if got := az.TypeCalls(); got != 1 {
 				t.Errorf("AuthorizeType invoked %d time(s); want 1", got)
 			}
+		})
+	}
+}
+
+// ownedScopeAppActor seeds an actor (a party profile of a fresh user) holding an
+// untyped owned-scope create grant over a party's content, and returns the
+// actor and the party.
+func ownedScopeAppActor(t *testing.T) (actor, party int64) {
+	t.Helper()
+	ctx := context.Background()
+	party, err := authztest.SeedOrganization(ctx, pool, "Apps Owned Scope Party")
+	if err != nil {
+		t.Fatalf("seed party: %v", err)
+	}
+	user, _, err := authztest.SeedUser(ctx, pool)
+	if err != nil {
+		t.Fatalf("seed user: %v", err)
+	}
+	actor, err = authztest.SeedPartyProfile(ctx, pool, user, party)
+	if err != nil {
+		t.Fatalf("seed party profile: %v", err)
+	}
+	if err := authztest.GrantOwned(ctx, pool, actor, authztest.OpCreate, party, nil, false); err != nil {
+		t.Fatal(err)
+	}
+	return actor, party
+}
+
+// typeOnlyAppAuthorizer answers Authorize and AuthorizeType but hides the
+// owner-scoped capability, so authz.AuthorizeTypeIn falls back to AuthorizeType.
+type typeOnlyAppAuthorizer struct{ inner *authztest.TypeAware }
+
+func (a typeOnlyAppAuthorizer) Authorize(ctx context.Context, operation string, target *int64) error {
+	return a.inner.Authorize(ctx, operation, target)
+}
+
+func (a typeOnlyAppAuthorizer) AuthorizeType(ctx context.Context, operation string, typeID int64) error {
+	return a.inner.AuthorizeType(ctx, operation, typeID)
+}
+
+// POST /apps creates platform content (no owner), so it needs a type-level
+// grant. An owned-scope grant on an owner is not one: AuthorizeType denies it
+// and the request is a 403 with no row, while AuthorizeTypeIn with that owner is
+// allowed for the same actor and type.
+func TestAppsTypeLevelAuthz_OwnedScopeGrantDoesNotSatisfyAuthorizeType(t *testing.T) {
+	ctx := context.Background()
+	actor, party := ownedScopeAppActor(t)
+	az := authztest.NewTypeAware(pool)
+	appType := typeLevelFx.TypeIDs["app"]
+	actx := opctx.WithAuthContext(ctx, opctx.AuthContext{PrincipalID: actor, ProfileID: actor})
+
+	if err := authz.AuthorizeType(actx, az, "create", appType); !errors.Is(err, apiresp.ErrForbidden) {
+		t.Errorf("AuthorizeType(create, app) = %v; want ErrForbidden", err)
+	}
+	if err := authz.AuthorizeTypeIn(actx, az, "create", appType, &party); err != nil {
+		t.Errorf("AuthorizeTypeIn(create, app, owner %d) = %v; want nil", party, err)
+	}
+	if err := authz.AuthorizeTypeIn(actx, az, "create", appType, nil); !errors.Is(err, apiresp.ErrForbidden) {
+		t.Errorf("AuthorizeTypeIn(create, app, nil owner) = %v; want ErrForbidden", err)
+	}
+
+	before := az.TypeCalls()
+	assertAppDenied(t, az, actor)
+	if got := az.TypeCalls() - before; got != 1 {
+		t.Errorf("AuthorizeType invoked %d time(s) by POST /apps; want 1", got)
+	}
+}
+
+// Without the owner-scoped capability the owned-scope holder is denied through
+// the AuthorizeType fallback, and an authorizer with no type-level capability
+// at all falls back to the nil-target Authorize, which only a wildcard
+// satisfies: both fail closed. A holder of a grant on the exact app type entity
+// is still admitted through the type-only fallback.
+func TestAppsTypeLevelAuthz_OwnedScopeGrant_FailClosedWithoutCapability(t *testing.T) {
+	ctx := context.Background()
+	actor, party := ownedScopeAppActor(t)
+	appType := typeLevelFx.TypeIDs["app"]
+	actx := opctx.WithAuthContext(ctx, opctx.AuthContext{PrincipalID: actor, ProfileID: actor})
+
+	typeOnly := typeOnlyAppAuthorizer{inner: authztest.NewTypeAware(pool)}
+	var asAuthorizer authz.Authorizer = typeOnly
+	if _, ok := asAuthorizer.(authz.OwnerScopedTypeAuthorizer); ok {
+		t.Fatal("test setup: the wrapper must not implement OwnerScopedTypeAuthorizer")
+	}
+	if err := authz.AuthorizeTypeIn(actx, typeOnly, "create", appType, &party); !errors.Is(err, apiresp.ErrForbidden) {
+		t.Errorf("type-only AuthorizeTypeIn = %v; want ErrForbidden (falls back to AuthorizeType)", err)
+	}
+	assertAppDenied(t, typeOnly, actor)
+
+	entityOnly := &authztest.EntitySemantic{Pool: pool}
+	if err := authz.AuthorizeTypeIn(actx, entityOnly, "create", appType, &party); !errors.Is(err, apiresp.ErrForbidden) {
+		t.Errorf("entity-semantic AuthorizeTypeIn = %v; want ErrForbidden", err)
+	}
+	assertAppDenied(t, entityOnly, actor)
+
+	typed := grantActors(t, []int64{typeLevelFx.TypeEntityIDs["app"]})
+	for arm, holder := range typed {
+		t.Run("exact type entity grant via fallback/"+arm, func(t *testing.T) {
+			assertAppAllowed(t, typeOnly, holder)
 		})
 	}
 }

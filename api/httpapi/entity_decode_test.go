@@ -26,11 +26,11 @@ func TestEntityHandlers_StatelessShape400(t *testing.T) {
 		{"np update unknown field", http.MethodPut, "/entities/natural-persons/" + good, `{"bogus":1}`, ""},
 		{"np update bad uuid", http.MethodPut, "/entities/natural-persons/not-a-uuid", `{}`, "invalid_uuid"},
 		{"np get bad uuid", http.MethodGet, "/entities/natural-persons/not-a-uuid", "", "invalid_uuid"},
-		{"corp create malformed", http.MethodPost, "/entities/corporations", "{bad", "invalid_json_body"},
-		{"corp create unknown field", http.MethodPost, "/entities/corporations", `{"legal_name":"a","bogus":1}`, ""},
-		{"corp update malformed", http.MethodPut, "/entities/corporations/" + good, "{bad", "invalid_json_body"},
-		{"corp update bad uuid", http.MethodPut, "/entities/corporations/not-a-uuid", `{}`, "invalid_uuid"},
-		{"corp get bad uuid", http.MethodGet, "/entities/corporations/not-a-uuid", "", "invalid_uuid"},
+		{"org create malformed", http.MethodPost, "/entities/organizations", "{bad", "invalid_json_body"},
+		{"org create unknown field", http.MethodPost, "/entities/organizations", `{"legal_name":"a","bogus":1}`, ""},
+		{"org update malformed", http.MethodPut, "/entities/organizations/" + good, "{bad", "invalid_json_body"},
+		{"org update bad uuid", http.MethodPut, "/entities/organizations/not-a-uuid", `{}`, "invalid_uuid"},
+		{"org get bad uuid", http.MethodGet, "/entities/organizations/not-a-uuid", "", "invalid_uuid"},
 		{"sa create malformed", http.MethodPost, "/entities/service-accounts", "{bad", "invalid_json_body"},
 		{"sa create unknown field", http.MethodPost, "/entities/service-accounts", `{"label":"a","bogus":1}`, ""},
 		{"sa update malformed", http.MethodPut, "/entities/service-accounts/" + good, "{bad", "invalid_json_body"},
@@ -41,7 +41,7 @@ func TestEntityHandlers_StatelessShape400(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			router := NewRouter(buildTestDeps(&fakeEntityService{}, &fakeNaturalPersonService{}, &fakeCorporationService{}, &fakeServiceAccountService{}))
+			router := NewRouter(buildTestDeps(&fakeEntityService{}, &fakeNaturalPersonService{}, &fakeOrganizationService{}, &fakeServiceAccountService{}))
 			var body *bytes.Buffer
 			if tc.body != "" || tc.method != http.MethodGet && tc.method != http.MethodDelete {
 				body = bytes.NewBufferString(tc.body)

@@ -31,13 +31,7 @@ func (s *resolverStubQuerier) GetEntityByUUID(_ context.Context, _ uuid.UUID) (c
 }
 
 func (s *resolverStubQuerier) ArchiveEntity(_ context.Context, _ uuid.UUID) error { return nil }
-func (s *resolverStubQuerier) CreateCorporation(_ context.Context, _ coredb.CreateCorporationParams) (coredb.CreateCorporationRow, error) {
-	return coredb.CreateCorporationRow{}, nil
-}
-func (s *resolverStubQuerier) CreateEntity(_ context.Context, _ int64) (coredb.Entity, error) {
-	return coredb.Entity{}, nil
-}
-func (s *resolverStubQuerier) CreateEntityWithOwner(_ context.Context, _ coredb.CreateEntityWithOwnerParams) (coredb.Entity, error) {
+func (s *resolverStubQuerier) CreateEntity(_ context.Context, _ coredb.CreateEntityParams) (coredb.Entity, error) {
 	return coredb.Entity{}, nil
 }
 func (s *resolverStubQuerier) CreateLegalEntity(_ context.Context, _ int64) (int64, error) {
@@ -54,9 +48,6 @@ func (s *resolverStubQuerier) GetAppBySlug(_ context.Context, _ string) (coredb.
 }
 func (s *resolverStubQuerier) GetAppByUUID(_ context.Context, _ uuid.UUID) (coredb.GetAppByUUIDRow, error) {
 	return coredb.GetAppByUUIDRow{}, nil
-}
-func (s *resolverStubQuerier) GetCorporationByEntityID(_ context.Context, _ int64) (coredb.GetCorporationByEntityIDRow, error) {
-	return coredb.GetCorporationByEntityIDRow{}, nil
 }
 func (s *resolverStubQuerier) GetEntityByID(_ context.Context, _ int64) (coredb.GetEntityByIDRow, error) {
 	return coredb.GetEntityByIDRow{}, nil
@@ -110,12 +101,6 @@ func (s *resolverStubQuerier) UnarchiveEntity(_ context.Context, _ uuid.UUID) er
 func (s *resolverStubQuerier) UpdateApp(_ context.Context, _ coredb.UpdateAppParams) error {
 	return nil
 }
-func (s *resolverStubQuerier) UpdateCorporation(_ context.Context, _ coredb.UpdateCorporationParams) error {
-	return nil
-}
-func (s *resolverStubQuerier) UpdateCorporationEINBlob(_ context.Context, _ coredb.UpdateCorporationEINBlobParams) (int64, error) {
-	return 0, nil
-}
 func (s *resolverStubQuerier) UpdateNaturalPerson(_ context.Context, _ coredb.UpdateNaturalPersonParams) error {
 	return nil
 }
@@ -125,6 +110,85 @@ func (s *resolverStubQuerier) UpdateNaturalPersonSSNBlob(_ context.Context, _ co
 
 func (s *resolverStubQuerier) UpdateServiceAccountLabel(_ context.Context, _ coredb.UpdateServiceAccountLabelParams) (coredb.ServiceAccount, error) {
 	return coredb.ServiceAccount{}, nil
+}
+
+func (s *resolverStubQuerier) ClaimOperatorParty(_ context.Context, _ int64) (bool, error) {
+	return false, nil
+}
+func (s *resolverStubQuerier) ClearPrincipalDisabled(_ context.Context, _ int64) (coredb.Principal, error) {
+	return coredb.Principal{}, nil
+}
+func (s *resolverStubQuerier) CreateOrganization(_ context.Context, _ coredb.CreateOrganizationParams) (coredb.Organization, error) {
+	return coredb.Organization{}, nil
+}
+func (s *resolverStubQuerier) CreatePrincipal(_ context.Context, _ int64) (coredb.Principal, error) {
+	return coredb.Principal{}, nil
+}
+func (s *resolverStubQuerier) CreateProfile(_ context.Context, _ coredb.CreateProfileParams) (coredb.Profile, error) {
+	return coredb.Profile{}, nil
+}
+func (s *resolverStubQuerier) DeleteProfilePolicyConfirmation(_ context.Context, _ coredb.DeleteProfilePolicyConfirmationParams) error {
+	return nil
+}
+func (s *resolverStubQuerier) GetOrganizationByEntityID(_ context.Context, _ int64) (coredb.Organization, error) {
+	return coredb.Organization{}, nil
+}
+func (s *resolverStubQuerier) GetPersonalProfileByHolder(_ context.Context, _ int64) (coredb.Profile, error) {
+	return coredb.Profile{}, nil
+}
+func (s *resolverStubQuerier) GetPlatformSettings(_ context.Context) (coredb.PlatformSetting, error) {
+	return coredb.PlatformSetting{}, nil
+}
+func (s *resolverStubQuerier) GetPrincipalByEntityID(_ context.Context, _ int64) (coredb.Principal, error) {
+	return coredb.Principal{}, nil
+}
+func (s *resolverStubQuerier) GetProfileByEntityID(_ context.Context, _ int64) (coredb.Profile, error) {
+	return coredb.Profile{}, nil
+}
+func (s *resolverStubQuerier) GetProfileByUUID(_ context.Context, _ uuid.UUID) (coredb.Profile, error) {
+	return coredb.Profile{}, nil
+}
+func (s *resolverStubQuerier) GetProfileOwnSubject(_ context.Context, _ int64) (pgtype.Int8, error) {
+	return pgtype.Int8{}, nil
+}
+func (s *resolverStubQuerier) GetProfileOwnershipSubject(_ context.Context, _ int64) (pgtype.Int8, error) {
+	return pgtype.Int8{}, nil
+}
+func (s *resolverStubQuerier) GetProfilePolicyConfirmation(_ context.Context, _ coredb.GetProfilePolicyConfirmationParams) (coredb.ProfilePolicyConfirmation, error) {
+	return coredb.ProfilePolicyConfirmation{}, nil
+}
+func (s *resolverStubQuerier) GetSystemActorBySlug(_ context.Context, _ string) (coredb.GetSystemActorBySlugRow, error) {
+	return coredb.GetSystemActorBySlugRow{}, nil
+}
+func (s *resolverStubQuerier) IsProfile(_ context.Context, _ int64) (bool, error) {
+	return false, nil
+}
+func (s *resolverStubQuerier) ListProfilesByHolder(_ context.Context, _ int64) ([]coredb.Profile, error) {
+	return nil, nil
+}
+func (s *resolverStubQuerier) ListProfilesByParty(_ context.Context, _ pgtype.Int8) ([]coredb.Profile, error) {
+	return nil, nil
+}
+func (s *resolverStubQuerier) ListSystemActors(_ context.Context) ([]coredb.ListSystemActorsRow, error) {
+	return nil, nil
+}
+func (s *resolverStubQuerier) SetPrincipalDisabled(_ context.Context, _ coredb.SetPrincipalDisabledParams) (coredb.Principal, error) {
+	return coredb.Principal{}, nil
+}
+func (s *resolverStubQuerier) UpdateOrganization(_ context.Context, _ coredb.UpdateOrganizationParams) error {
+	return nil
+}
+func (s *resolverStubQuerier) UpdateOrganizationTaxIDBlob(_ context.Context, _ coredb.UpdateOrganizationTaxIDBlobParams) (int64, error) {
+	return 0, nil
+}
+func (s *resolverStubQuerier) UpdatePlatformFlags(_ context.Context, _ coredb.UpdatePlatformFlagsParams) (coredb.PlatformSetting, error) {
+	return coredb.PlatformSetting{}, nil
+}
+func (s *resolverStubQuerier) UpdateProfileStatus(_ context.Context, _ coredb.UpdateProfileStatusParams) (coredb.Profile, error) {
+	return coredb.Profile{}, nil
+}
+func (s *resolverStubQuerier) UpsertProfilePolicyConfirmation(_ context.Context, _ coredb.UpsertProfilePolicyConfirmationParams) (coredb.ProfilePolicyConfirmation, error) {
+	return coredb.ProfilePolicyConfirmation{}, nil
 }
 
 var _ coredb.Querier = (*resolverStubQuerier)(nil)
@@ -193,12 +257,12 @@ func TestResolver_Resolve_NotFound_OptedIn404(t *testing.T) {
 }
 
 func TestResolver_Resolve_NotFound_OtherResourceStillForbidden(t *testing.T) {
-	// Opting "natural_person" in to 404 should not affect "corporation".
+	// Opting "natural_person" in to 404 should not affect "organization".
 	t.Parallel()
 	q := &resolverStubQuerier{err: pgx.ErrNoRows}
 	r := entity.NewResolver().AllowNotFound("natural_person")
 
-	_, err := r.Resolve(context.Background(), q, uuid.New(), "corporation")
+	_, err := r.Resolve(context.Background(), q, uuid.New(), "organization")
 	if err == nil {
 		t.Fatal("expected error, got nil")
 	}
@@ -233,7 +297,7 @@ func TestResolver_AllowNotFound_Chaining(t *testing.T) {
 	// AllowNotFound should return the same Resolver for chaining.
 	t.Parallel()
 	r := entity.NewResolver()
-	r2 := r.AllowNotFound("natural_person").AllowNotFound("corporation")
+	r2 := r.AllowNotFound("natural_person").AllowNotFound("organization")
 	if r2 == nil {
 		t.Fatal("AllowNotFound returned nil")
 	}

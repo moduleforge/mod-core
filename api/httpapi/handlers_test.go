@@ -18,17 +18,17 @@ import (
 
 // withActor attaches the given entity ID to the request context.
 func withActor(r *http.Request, entityID int64) *http.Request {
-	return r.WithContext(opctx.WithActor(r.Context(), entityID))
+	return r.WithContext(opctx.WithAuthContext(r.Context(), opctx.AuthContext{PrincipalID: entityID, ProfileID: entityID}))
 }
 
 // buildNaturalPersonProfile returns a Profile for testing GET responses.
-func buildNaturalPersonProfile(givenName, familyName string) service.Profile {
+func buildNaturalPersonProfile(givenName, familyName string) service.EntityView {
 	entityUUID := uuid.New()
 	np := &coredb.GetNaturalPersonByEntityIDRow{
 		GivenName:  pgtype.Text{String: givenName, Valid: true},
 		FamilyName: pgtype.Text{String: familyName, Valid: true},
 	}
-	return service.Profile{
+	return service.EntityView{
 		Entity:        coredb.GetEntityByUUIDRow{Uuid: entityUUID, FundamentalTypeSlug: "natural_person"},
 		Kind:          "natural_person",
 		NaturalPerson: np,

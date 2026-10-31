@@ -16,23 +16,23 @@ import (
 	coredb "github.com/moduleforge/core-model/db"
 )
 
-func buildCorpProfile() service.Profile {
+func buildCorpProfile() service.EntityView {
 	entityUUID := uuid.New()
-	corp := &coredb.GetCorporationByEntityIDRow{
+	corp := &coredb.Organization{
 		LegalName:    "Acme Corp",
 		Jurisdiction: pgtype.Text{String: "DE", Valid: true},
 	}
-	return service.Profile{
-		Entity:      coredb.GetEntityByUUIDRow{Uuid: entityUUID, FundamentalTypeSlug: "corporation"},
-		Kind:        "corporation",
-		Corporation: corp,
+	return service.EntityView{
+		Entity:       coredb.GetEntityByUUIDRow{Uuid: entityUUID, FundamentalTypeSlug: "organization"},
+		Kind:         "organization",
+		Organization: corp,
 	}
 }
 
-func buildSAProfile() service.Profile {
+func buildSAProfile() service.EntityView {
 	entityUUID := uuid.New()
-	sa := &coredb.ServiceAccount{Label: "my-svc"}
-	return service.Profile{
+	sa := &service.ServiceAccountView{Label: "my-svc"}
+	return service.EntityView{
 		Entity:         coredb.GetEntityByUUIDRow{Uuid: entityUUID, FundamentalTypeSlug: "service_account"},
 		Kind:           "service_account",
 		ServiceAccount: sa,
@@ -149,13 +149,13 @@ func TestUpdateNaturalPerson_400_BadJSON(t *testing.T) {
 	}
 }
 
-// --- GET /entities/corporations/{uuid} ---
+// --- GET /entities/organizations/{uuid} ---
 
-func TestGetCorporation_401(t *testing.T) {
-	d := buildTestDeps(nil, nil, &fakeCorporationService{}, nil)
+func TestGetOrganization_401(t *testing.T) {
+	d := buildTestDeps(nil, nil, &fakeOrganizationService{}, nil)
 	router := NewRouter(d)
 
-	req := httptest.NewRequest(http.MethodGet, "/entities/corporations/"+uuid.New().String(), nil)
+	req := httptest.NewRequest(http.MethodGet, "/entities/organizations/"+uuid.New().String(), nil)
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, req)
 
@@ -164,13 +164,13 @@ func TestGetCorporation_401(t *testing.T) {
 	}
 }
 
-func TestGetCorporation_200(t *testing.T) {
+func TestGetOrganization_200(t *testing.T) {
 	profile := buildCorpProfile()
-	corpSvc := &fakeCorporationService{profile: profile}
+	corpSvc := &fakeOrganizationService{profile: profile}
 	d := buildTestDeps(nil, nil, corpSvc, nil)
 	router := NewRouter(d)
 
-	req := httptest.NewRequest(http.MethodGet, "/entities/corporations/"+profile.Entity.Uuid.String(), nil)
+	req := httptest.NewRequest(http.MethodGet, "/entities/organizations/"+profile.Entity.Uuid.String(), nil)
 	req = withActor(req, 1)
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, req)
@@ -180,14 +180,14 @@ func TestGetCorporation_200(t *testing.T) {
 	}
 }
 
-// --- PUT /entities/corporations/{uuid} ---
+// --- PUT /entities/organizations/{uuid} ---
 
-func TestUpdateCorporation_401(t *testing.T) {
-	d := buildTestDeps(nil, nil, &fakeCorporationService{}, nil)
+func TestUpdateOrganization_401(t *testing.T) {
+	d := buildTestDeps(nil, nil, &fakeOrganizationService{}, nil)
 	router := NewRouter(d)
 
 	body, _ := json.Marshal(map[string]string{"legal_name": "X"})
-	req := httptest.NewRequest(http.MethodPut, "/entities/corporations/"+uuid.New().String(), bytes.NewBuffer(body))
+	req := httptest.NewRequest(http.MethodPut, "/entities/organizations/"+uuid.New().String(), bytes.NewBuffer(body))
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, req)
 
@@ -196,13 +196,13 @@ func TestUpdateCorporation_401(t *testing.T) {
 	}
 }
 
-func TestUpdateCorporation_403_NonAdmin(t *testing.T) {
-	corpSvc := &fakeCorporationService{err: service.ErrForbidden}
+func TestUpdateOrganization_403_NonAdmin(t *testing.T) {
+	corpSvc := &fakeOrganizationService{err: service.ErrForbidden}
 	d := buildTestDeps(nil, nil, corpSvc, nil)
 	router := NewRouter(d)
 
 	body, _ := json.Marshal(map[string]string{"legal_name": "X"})
-	req := httptest.NewRequest(http.MethodPut, "/entities/corporations/"+uuid.New().String(), bytes.NewBuffer(body))
+	req := httptest.NewRequest(http.MethodPut, "/entities/organizations/"+uuid.New().String(), bytes.NewBuffer(body))
 	req = withActor(req, 2) // non-admin; authz denies via service
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, req)
@@ -212,14 +212,14 @@ func TestUpdateCorporation_403_NonAdmin(t *testing.T) {
 	}
 }
 
-func TestUpdateCorporation_200(t *testing.T) {
+func TestUpdateOrganization_200(t *testing.T) {
 	profile := buildCorpProfile()
-	corpSvc := &fakeCorporationService{profile: profile}
+	corpSvc := &fakeOrganizationService{profile: profile}
 	d := buildTestDeps(nil, nil, corpSvc, nil)
 	router := NewRouter(d)
 
 	body, _ := json.Marshal(map[string]string{"legal_name": "New Name"})
-	req := httptest.NewRequest(http.MethodPut, "/entities/corporations/"+profile.Entity.Uuid.String(), bytes.NewBuffer(body))
+	req := httptest.NewRequest(http.MethodPut, "/entities/organizations/"+profile.Entity.Uuid.String(), bytes.NewBuffer(body))
 	req = withActor(req, 1)
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, req)
@@ -275,11 +275,11 @@ func TestGetServiceAccount_200(t *testing.T) {
 	}
 }
 
-// --- profileResponse SA branch ---
+// --- entityViewResponse SA branch ---
 
 func TestProfileResponse_ServiceAccount(t *testing.T) {
 	profile := buildSAProfile()
-	resp := profileResponse(profile)
+	resp := entityViewResponse(profile)
 	if resp["kind"] != "service_account" {
 		t.Errorf("kind: got %v", resp["kind"])
 	}
@@ -288,19 +288,19 @@ func TestProfileResponse_ServiceAccount(t *testing.T) {
 	}
 }
 
-// --- profileResponse type branch ---
+// --- entityViewResponse type branch ---
 
 func TestProfileResponse_Type(t *testing.T) {
 	dep := time.Date(2026, 3, 4, 5, 6, 7, 0, time.UTC)
 	parent := int64(3)
-	profile := service.Profile{
+	profile := service.EntityView{
 		Kind: "type",
 		Type: &types.TypeInfo{
 			ID: 7, Slug: "widget", Name: "Widget", Description: "a widget",
 			ParentID: &parent, Concrete: true, DeprecatedAt: &dep, EntityID: 99,
 		},
 	}
-	resp := profileResponse(profile)
+	resp := entityViewResponse(profile)
 	want := map[string]any{
 		"kind": "type", "type_slug": "widget", "type_name": "Widget",
 		"type_description": "a widget", "concrete": true, "deprecated_at": "2026-03-04T05:06:07Z",
@@ -320,7 +320,7 @@ func TestProfileResponse_Type(t *testing.T) {
 	}
 
 	profile.Type.DeprecatedAt = nil
-	if _, ok := profileResponse(profile)["deprecated_at"]; ok {
+	if _, ok := entityViewResponse(profile)["deprecated_at"]; ok {
 		t.Error("deprecated_at must be omitted when NULL")
 	}
 }

@@ -20,8 +20,8 @@
 //	        MissingPath:  "/things/" + missingID,
 //	        GoodBody:     []byte(`{"name":"ok"}`),
 //	        BadBody:      []byte(`{"name":`),
-//	        Authorized:   ordertest.Actor(1),
-//	        Unauthorized: ordertest.Actor(2),
+//	        Authorized:   ordertest.Profile(1),
+//	        Unauthorized: ordertest.Profile(2),
 //	        Late: []ordertest.Late{
 //	            {Name: "duplicate", Path: existingPath, Body: dupBody, WantStatus: 409},
 //	        },
@@ -61,30 +61,40 @@ import (
 	"github.com/moduleforge/core-api/opctx"
 )
 
-// Identity installs (or omits) an actor on the request context.
+// Identity installs (or omits) an AuthContext on the request context.
 type Identity func(ctx context.Context) context.Context
 
-// Anonymous returns the context unchanged: no actor.
+// Anonymous returns the context unchanged: no AuthContext.
 var Anonymous Identity = func(ctx context.Context) context.Context { return ctx }
 
-// Actor installs entityID as the regular actor (opctx.WithActor).
-func Actor(entityID int64) Identity {
+// AnonymousActor installs the anonymous system actor's AuthContext
+// (opctx.AuthContext with Anonymous set). Unlike [Anonymous], which installs
+// nothing, the context has an effective actor but is not authenticated: the
+// 401 gate (authz.RequireAuthenticated) rejects it.
+var AnonymousActor Identity = func(ctx context.Context) context.Context {
+	return opctx.WithAuthContext(ctx, opctx.AuthContext{PrincipalID: 1, ProfileID: 1, Anonymous: true})
+}
+
+// Profile installs an AuthContext whose ProfileID (the effective actor) and
+// PrincipalID are both profileID.
+func Profile(profileID int64) Identity {
 	return func(ctx context.Context) context.Context {
-		return opctx.WithActor(ctx, entityID)
+		return opctx.WithAuthContext(ctx, opctx.AuthContext{PrincipalID: profileID, ProfileID: profileID})
 	}
 }
 
-// Sudo installs actorID as the regular actor and sudoID as the sudo actor.
-func Sudo(actorID, sudoID int64) Identity {
+// Impersonating installs an AuthContext acting as profileID on behalf of the
+// administrator whose principal is impersonatorPrincipalID. The context carries
+// a non-zero SessionID, per the opctx invariant that an AuthContext carries a
+// session.
+func Impersonating(profileID, impersonatorPrincipalID int64) Identity {
 	return func(ctx context.Context) context.Context {
-		return opctx.WithSudoActor(opctx.WithActor(ctx, actorID), sudoID)
-	}
-}
-
-// SudoOnly installs only a sudo actor, with no regular actor.
-func SudoOnly(sudoID int64) Identity {
-	return func(ctx context.Context) context.Context {
-		return opctx.WithSudoActor(ctx, sudoID)
+		return opctx.WithAuthContext(ctx, opctx.AuthContext{
+			PrincipalID:             profileID,
+			ProfileID:               profileID,
+			ImpersonatorPrincipalID: impersonatorPrincipalID,
+			SessionID:               1,
+		})
 	}
 }
 
@@ -213,10 +223,10 @@ func assertions(r Route) []assertion {
 		return r.expect("anonymous + good body on missing path", "anonymous", Anonymous, r.MissingPath, r.GoodBody, http.StatusUnauthorized)
 	})
 	if r.Authorized != nil {
-		add("sudo-only-not-401", func() []string {
-			got := r.do(SudoOnly(1<<40), r.ExistingPath, r.GoodBody)
+		add("auth-context-not-401", func() []string {
+			got := r.do(Profile(1<<40), r.ExistingPath, r.GoodBody)
 			if got.status == http.StatusUnauthorized {
-				return []string{r.fail("sudo-only actor is authenticated", "sudo-only", got, "anything but 401")}
+				return []string{r.fail("an AuthContext is authenticated", "auth-context", got, "anything but 401")}
 			}
 			return nil
 		})

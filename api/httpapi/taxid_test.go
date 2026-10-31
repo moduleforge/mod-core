@@ -15,14 +15,14 @@ import (
 )
 
 // buildNPProfileWithSSN builds a Profile that already has TaxID/TaxIDType
-// populated (as if ResolveProfileByEntityID was called with a cipher).
-func buildNPProfileWithSSN(entityID int64, givenName, familyName, ssn string) service.Profile {
+// populated (as if ResolveEntityView was called with a cipher).
+func buildNPProfileWithSSN(entityID int64, givenName, familyName, ssn string) service.EntityView {
 	entityUUID := uuid.New()
 	np := &coredb.GetNaturalPersonByEntityIDRow{
 		GivenName:  pgtype.Text{String: givenName, Valid: true},
 		FamilyName: pgtype.Text{String: familyName, Valid: true},
 	}
-	return service.Profile{
+	return service.EntityView{
 		Entity: coredb.GetEntityByUUIDRow{
 			ID:                  entityID,
 			Uuid:                entityUUID,
@@ -35,21 +35,22 @@ func buildNPProfileWithSSN(entityID int64, givenName, familyName, ssn string) se
 	}
 }
 
-func buildCorpProfileWithEIN(entityID int64, legalName, ein string) service.Profile {
+func buildOrgProfileWithTIN(entityID int64, legalName, tin string) service.EntityView {
 	entityUUID := uuid.New()
-	corp := &coredb.GetCorporationByEntityIDRow{
+	corp := &coredb.Organization{
 		LegalName: legalName,
+		LegalForm: "corporation",
 	}
-	return service.Profile{
+	return service.EntityView{
 		Entity: coredb.GetEntityByUUIDRow{
 			ID:                  entityID,
 			Uuid:                entityUUID,
-			FundamentalTypeSlug: "corporation",
+			FundamentalTypeSlug: "organization",
 		},
-		Kind:        "corporation",
-		Corporation: corp,
-		TaxID:       ein,
-		TaxIDType:   "EIN",
+		Kind:         "organization",
+		Organization: corp,
+		TaxID:        tin,
+		TaxIDType:    "TIN",
 	}
 }
 
@@ -127,7 +128,7 @@ func TestGetNaturalPerson_SeesTaxID(t *testing.T) {
 func TestUpdateNaturalPerson_ClearSSN_TaxIDAbsent(t *testing.T) {
 	const entityID = int64(42)
 	// After the update the service returns a profile with TaxID="" (cleared).
-	clearedProfile := service.Profile{
+	clearedProfile := service.EntityView{
 		Entity: coredb.GetEntityByUUIDRow{
 			ID:                  entityID,
 			Uuid:                uuid.New(),
@@ -201,20 +202,21 @@ func TestUpdateNaturalPerson_OmitSSN_ExistingTaxIDPreserved(t *testing.T) {
 	}
 }
 
-// --- Test 5: Admin POST Corporation with EIN → 201 contains tax_id/tax_id_type ---
+// --- Test 5: Admin POST Organization with tax_id → 201 contains tax_id/tax_id_type ---
 
-func TestCreateCorporation_WithEIN_AdminSeesTaxID(t *testing.T) {
+func TestCreateOrganization_WithTaxID_AdminSeesTaxID(t *testing.T) {
 	entityUUID := uuid.New()
-	corpResult := coredb.CreateCorporationRow{LegalName: "Acme Corp"}
-	corpSvc := &fakeCorporationService{createCorp: corpResult, createUUID: entityUUID}
+	corpResult := coredb.Organization{LegalName: "Acme Corp", LegalForm: "corporation"}
+	corpSvc := &fakeOrganizationService{createCorp: corpResult, createUUID: entityUUID}
 	d := buildTestDeps(nil, nil, corpSvc, nil)
 	router := NewRouter(d)
 
-	body, _ := json.Marshal(createCorporationRequest{
+	body, _ := json.Marshal(createOrganizationRequest{
 		LegalName: "Acme Corp",
-		EIN:       "12-3456789",
+		LegalForm: "corporation",
+		TaxID:     "12-3456789",
 	})
-	req := adminReq(http.MethodPost, "/entities/corporations", bytes.NewBuffer(body))
+	req := adminReq(http.MethodPost, "/entities/organizations", bytes.NewBuffer(body))
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, req)
@@ -230,18 +232,18 @@ func TestCreateCorporation_WithEIN_AdminSeesTaxID(t *testing.T) {
 	if resp["tax_id"] != "12-3456789" {
 		t.Errorf("tax_id: got %v, want %q", resp["tax_id"], "12-3456789")
 	}
-	if resp["tax_id_type"] != "EIN" {
-		t.Errorf("tax_id_type: got %v, want %q", resp["tax_id_type"], "EIN")
+	if resp["tax_id_type"] != "TIN" {
+		t.Errorf("tax_id_type: got %v, want %q", resp["tax_id_type"], "TIN")
 	}
 }
 
-// --- profileResponse gate unit tests ---
+// --- entityViewResponse gate unit tests ---
 
 func TestProfileResponse_IncludesTaxIDWhenNonEmpty(t *testing.T) {
 	const entityID = int64(10)
 	profile := buildNPProfileWithSSN(entityID, "Joe", "Doe", "999-88-7777")
 
-	resp := profileResponse(profile)
+	resp := entityViewResponse(profile)
 
 	if resp["tax_id"] != "999-88-7777" {
 		t.Errorf("expected tax_id in response, got %v", resp["tax_id"])
@@ -254,7 +256,7 @@ func TestProfileResponse_IncludesTaxIDWhenNonEmpty(t *testing.T) {
 func TestProfileResponse_OmitsTaxIDWhenEmpty(t *testing.T) {
 	// Even when non-admin, if TaxID is "" (no SSN stored) the keys are omitted.
 	const entityID = int64(10)
-	profile := service.Profile{
+	profile := service.EntityView{
 		Entity: coredb.GetEntityByUUIDRow{
 			ID:                  entityID,
 			Uuid:                uuid.New(),
@@ -269,9 +271,59 @@ func TestProfileResponse_OmitsTaxIDWhenEmpty(t *testing.T) {
 		TaxIDType: "SSN",
 	}
 
-	resp := profileResponse(profile)
+	resp := entityViewResponse(profile)
 
 	if _, present := resp["tax_id"]; present {
 		t.Errorf("empty tax_id should be omitted, got %v", resp["tax_id"])
+	}
+}
+
+func TestCreateOrganization_WhitespaceTaxID_OmittedFromResponse(t *testing.T) {
+	corpSvc := &fakeOrganizationService{
+		createCorp: coredb.Organization{LegalName: "Acme Corp", LegalForm: "corporation"},
+		createUUID: uuid.New(),
+	}
+	router := NewRouter(buildTestDeps(nil, nil, corpSvc, nil))
+
+	body, _ := json.Marshal(createOrganizationRequest{LegalName: "Acme Corp", LegalForm: "corporation", TaxID: "   "})
+	req := adminReq(http.MethodPost, "/entities/organizations", bytes.NewBuffer(body))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("status: got %d — body: %s", rec.Code, rec.Body.String())
+	}
+	var resp map[string]any
+	if err := json.NewDecoder(rec.Body).Decode(&resp); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if _, ok := resp["tax_id"]; ok {
+		t.Errorf("tax_id should be absent, got %v", resp["tax_id"])
+	}
+	if _, ok := resp["tax_id_type"]; ok {
+		t.Errorf("tax_id_type should be absent, got %v", resp["tax_id_type"])
+	}
+}
+
+func TestCreateOrganization_PaddedTaxID_EchoesTrimmed(t *testing.T) {
+	corpSvc := &fakeOrganizationService{
+		createCorp: coredb.Organization{LegalName: "Acme Corp", LegalForm: "corporation"},
+		createUUID: uuid.New(),
+	}
+	router := NewRouter(buildTestDeps(nil, nil, corpSvc, nil))
+
+	body, _ := json.Marshal(createOrganizationRequest{LegalName: "Acme Corp", LegalForm: "corporation", TaxID: "  12-3456789 "})
+	req := adminReq(http.MethodPost, "/entities/organizations", bytes.NewBuffer(body))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+
+	var resp map[string]any
+	if err := json.NewDecoder(rec.Body).Decode(&resp); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if resp["tax_id"] != "12-3456789" || resp["tax_id_type"] != "TIN" {
+		t.Errorf("got tax_id=%v type=%v", resp["tax_id"], resp["tax_id_type"])
 	}
 }

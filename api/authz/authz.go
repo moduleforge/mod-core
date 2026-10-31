@@ -12,10 +12,13 @@
 // question from entity-level ones and must not be expressed through Authorize's
 // target. They go through AuthorizeType, which uses the optional TypeAuthorizer
 // capability when the Authorizer provides it and otherwise fails closed to a
-// nil-target Authorize call.
+// nil-target Authorize call. Type-level checks within an owner (create or list
+// resources of a type owned by a given entity) go through AuthorizeTypeIn,
+// which uses the optional OwnerScopedTypeAuthorizer capability and otherwise
+// falls back to AuthorizeType.
 //
 // The acting user's identity is resolved from ctx by the implementation using
-// the opctx package (ActorEntityID, SudoActorEntityID). operation and target
+// the opctx package (opctx.ProfileID, opctx.Auth). operation and target
 // are explicit parameters because they differ per service call and context
 // values survive call boundaries poorly when they are method-specific.
 //
@@ -26,6 +29,7 @@ package authz
 
 import (
 	"context"
+	"reflect"
 
 	"github.com/moduleforge/core-api/apiresp"
 	"github.com/moduleforge/core-api/opctx"
@@ -41,7 +45,7 @@ import (
 //
 // "search" is not a separate operation — searches authorize as "list" (same
 // security question: may this actor discover this resource?). Domain-specific
-// verbs (e.g. "assume", "login", "grant", "revoke") are permitted where the
+// verbs (e.g. "impersonate", "login", "grant", "revoke") are permitted where the
 // standard set is insufficient.
 //
 // target is always an entities.id: the internal entity ID of the object being
@@ -75,9 +79,52 @@ import (
 // warning.
 //
 // The Authorizer resolves the effective actor from ctx via the opctx accessors.
-// When SudoActorEntityID is set on ctx, the Authorizer must treat that ID as
-// the effective actor for all policy checks (the admin's own identity is not the
-// subject of the request for the duration of an assume session).
+// The effective actor is opctx.ProfileID; under impersonation it is the
+// impersonated profile, and the administrator is carried separately in
+// AuthContext.ImpersonatorPrincipalID.
+//
+// Evaluation order. A conforming implementation evaluates, in order:
+//
+//  1. the wildcard arm (operator actors only);
+//  2. entity grants and type-entity grants (grant scope "entity");
+//  3. owned-scope grants (grant scope "owned");
+//  4. the own arm: the target's owner_id equals profile_own_subject(actor)
+//     and the operation's ownership_confers is set.
+//
+// The "impersonate" operation is never conferred by ownership.
+//
+// Trust and assurance. A conforming implementation trusts the installed
+// AuthContext: liveness and profile availability are checked once per request
+// by the host's authentication middleware, not by Authorize. The
+// operation-level assurance gate (the operation's minimum
+// authentication-context class and maximum authentication age) applies to
+// contexts that carry a session or credential. The only exemptions are a
+// context carrying the explicit system-actor marker (opctx.IsSystemActor) and
+// the anonymous context; a context with neither a session nor a credential
+// that does not carry the marker is not exempt, and an implementation fails
+// closed for it. A context with a non-zero ImpersonatorPrincipalID always
+// carries a session, is never a system actor and is never exempt from the
+// gate. The host's authentication middleware derives impersonation from the
+// session row, which also supplies SessionID, so this invariant holds by
+// construction and neither opctx.WithAuthContext nor Authorize validates it.
+//
+// Implementation-level gates. Beyond the operation-level gate, a conforming
+// implementation may apply further gates in a prelude that runs before the
+// arms above, for example refusing (apiresp.ErrForbidden) an actor outside the
+// target's owning party whose session or credential does not meet that
+// party's authentication policy, even when a wildcard, grant or ownership arm
+// would otherwise allow the operation. Such a refusal is not a contract
+// violation. The same exemptions apply: system-actor and anonymous contexts
+// skip it. An implementation that adds such a gate must apply the same
+// predicate on the list side, through the row-filter hook of the generated
+// access functions (setup.NewRowFilterGenerator, with the request's
+// authentication inputs bound by setup.BindAuthInputs), or list and
+// single-row checks disagree.
+//
+// An assurance refusal is returned as the shared action-required error built
+// with apiresp.ActionRequired (for example
+// fmt.Errorf("...: %w", ErrStepUpRequired)), so apiresp.WriteError renders it
+// as an action wherever it surfaces rather than as a plain 403.
 type Authorizer interface {
 	Authorize(ctx context.Context, operation string, target *int64) error
 }
@@ -131,6 +178,73 @@ func AuthorizeType(ctx context.Context, az Authorizer, operation string, typeID 
 	return az.Authorize(ctx, operation, nil)
 }
 
+// OwnerScopedTypeAuthorizer is an optional capability of an Authorizer: it
+// answers "may the effective actor perform operation on resources of type
+// typeID owned by ownerID?" (creation and listing within an owner). typeID is a
+// types.id and ownerID is an entities.id, never the reverse. Callers should not
+// invoke it directly; use AuthorizeTypeIn.
+//
+// A conforming implementation allows the call when any of these holds for the
+// effective actor (opctx.ProfileID) and its actor chain:
+//
+//   - a wildcard grant (operator actors only);
+//   - a type-entity grant on the exact type (types.entity_id for typeID);
+//   - an owned-scope grant with target_id = ownerID whose target_type_id is
+//     NULL, equals typeID, or, when include_subtypes is set, is an ancestor of
+//     typeID;
+//   - the own arm: ownerID = profile_own_subject(actor) and the operation's
+//     ownership_confers is set ("impersonate" is never conferred by
+//     ownership).
+//
+// These four arms are evaluated subject to the same implementation-level
+// prelude gates as Authorize (see Authorizer, "Implementation-level gates"):
+// an implementation may refuse before the arms, so a wildcard or grant holder
+// can still be refused.
+type OwnerScopedTypeAuthorizer interface {
+	AuthorizeTypeIn(ctx context.Context, operation string, typeID int64, ownerID int64) error
+}
+
+// AuthorizeTypeIn answers "may the actor perform operation on resources of type
+// typeID owned by ownerID?" (creation and listing within an owner). It is the
+// one call every module should use for owner-scoped type-level checks.
+//
+// ownerID == nil delegates to AuthorizeType. Otherwise it fails closed with
+// apiresp.ErrForbidden, without calling az, when az is nil (including a
+// typed-nil pointer, map, slice, func or chan held in the interface), typeID
+// <= 0, or *ownerID <= 0. If az implements OwnerScopedTypeAuthorizer, it is
+// called with *ownerID and its result is returned unchanged and is final. An az
+// without the capability falls back to AuthorizeType: it never falls back to
+// Authorize with a non-nil target, because typeID is a types.id and ownerID is
+// not the target of an entity-level check, so doing so would match an unrelated
+// entity. The fallback therefore denies owned-scope and own-arm holders: those
+// take effect only through an implementation that provides
+// OwnerScopedTypeAuthorizer.
+func AuthorizeTypeIn(ctx context.Context, az Authorizer, operation string, typeID int64, ownerID *int64) error {
+	if ownerID == nil {
+		return AuthorizeType(ctx, az, operation, typeID)
+	}
+	if isNilAuthorizer(az) || typeID <= 0 || *ownerID <= 0 {
+		return apiresp.ErrForbidden
+	}
+	if oa, ok := az.(OwnerScopedTypeAuthorizer); ok {
+		return oa.AuthorizeTypeIn(ctx, operation, typeID, *ownerID)
+	}
+	return AuthorizeType(ctx, az, operation, typeID)
+}
+
+// isNilAuthorizer reports whether az is an untyped nil or an interface holding
+// a nil pointer, map, slice, func or chan.
+func isNilAuthorizer(az Authorizer) bool {
+	if az == nil {
+		return true
+	}
+	switch v := reflect.ValueOf(az); v.Kind() {
+	case reflect.Pointer, reflect.Map, reflect.Slice, reflect.Func, reflect.Chan:
+		return v.IsNil()
+	}
+	return false
+}
+
 // OpResolver resolves an operation slug to the set of operation IDs that
 // satisfy it (the reverse-implies / satisfied-by closure). Peer modules that
 // issue list queries against access functions use this to compute the op_ids
@@ -147,16 +261,23 @@ type OpResolver interface {
 }
 
 // RequireAuthenticated is an authentication-only check — it answers "is there
-// an effective actor on this context at all?", not "may this actor perform
-// this operation?"; the latter question stays with Authorizer.Authorize. It
-// resolves the effective actor via opctx.EffectiveActorEntityID, so a
-// sudo-assumed identity counts as authenticated. It returns
-// apiresp.ErrUnauthenticated — which HTTP handlers map to 401 — when no
-// effective actor is present, and nil otherwise. It is a free function rather
-// than an Authorizer method so callers need no Authorizer instance and no
-// existing implementation needs to change.
+// a non-anonymous effective actor on this context?", not "may this actor
+// perform this operation?"; the latter question stays with Authorizer.Authorize.
+// It returns apiresp.ErrUnauthenticated — which HTTP handlers map to 401 — when
+// ctx carries no opctx.AuthContext, the AuthContext has Anonymous set, or its
+// ProfileID is not positive (a zero-value or malformed AuthContext fails
+// closed), and nil otherwise. Impersonating and system-actor contexts with a
+// positive ProfileID pass.
+//
+// Behavior change: the anonymous actor no longer passes this 401 gate. An
+// anonymous AuthContext is installed so that unauthenticated callers still have
+// an effective actor for authorization; it does not make the caller
+// authenticated. It is a free function rather than an Authorizer method so
+// callers need no Authorizer instance and no existing implementation needs to
+// change.
 func RequireAuthenticated(ctx context.Context) error {
-	if _, ok := opctx.EffectiveActorEntityID(ctx); !ok {
+	ac, ok := opctx.Auth(ctx)
+	if !ok || ac.Anonymous || ac.ProfileID <= 0 {
 		return apiresp.ErrUnauthenticated
 	}
 	return nil

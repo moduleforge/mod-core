@@ -27,7 +27,7 @@ info:
     ## Error precedence
 
     Every route returns the first rejection that applies, in this order:
-    `401` (no valid credential; sudo-only identities count as authenticated),
+    `401` (no valid credential; the anonymous actor is not authenticated),
     `400` (stateless request shape), `403` (authorization, including masked
     entity resolution), `404` (post-authorization lookup). Only after
     authorization can `409` and `422` occur.
@@ -36,27 +36,26 @@ info:
 
     - An anonymous request with a malformed body or path UUID gets `401`, not
       `400`. An anonymous request to an unknown path under the core `/v1`
-      catch-all gets `401`, not `404`. A sudo-only identity now reaches the
-      authorization step on routes that previously answered it `401`.
+      catch-all gets `401`, not `404`.
     - A missing target is indistinguishable from an unauthorized one: a
       nonexistent id answers `403` for every caller, administrators included.
       This applies to `GET`/`PUT`/`DELETE /apps/{uuid}`, to
-      `PUT /entities/natural-persons/{uuid}`, `PUT /entities/corporations/{uuid}`,
+      `PUT /entities/natural-persons/{uuid}`, `PUT /entities/organizations/{uuid}`,
       `PUT /entities/service-accounts/{uuid}`, and to `DELETE /entities/{uuid}`
       (previously `404`). In-process callers of the same service methods (for
       example mod-users `self.go`) see `ErrForbidden` instead of `ErrNotFound`
       and must supply an authenticated actor in the context.
-    - Request bodies for the apps and natural-person, corporation, and
+    - Request bodies for the apps and natural-person, organization, and
       service-account create/update routes are limited to 1 MiB, must be
       valid JSON with no trailing data, reject unknown members, and must not
       be empty (an empty body is `400`). Detail codes: `invalid_json_body`,
       `invalid_uuid`, `body_too_large`.
     - On the update routes, a present but blank (empty or whitespace-only)
       `given_name`, `family_name` (`PUT /entities/natural-persons/{uuid}`),
-      `legal_name` (`PUT /entities/corporations/{uuid}`) or `label`
+      `legal_name` (`PUT /entities/organizations/{uuid}`) or `label`
       (`PUT /entities/service-accounts/{uuid}`) is a stateless `400`
       (`natural_persons.given_name_required`, `natural_persons.family_name_required`,
-      `corporations.legal_name_required`, `service_accounts.label_required`)
+      `organizations.legal_name_required`, `service_accounts.label_required`)
       checked before authorization, like the create routes; an absent or null
       field is left unchanged. Accepted values are trimmed before storage.
       `PUT /entities/service-accounts/{uuid}` updates the label.
@@ -96,7 +95,7 @@ paths:
   # /self is NOT defined here — mod-core has no users/auth concept and
   # cannot compose a meaningful identity response on its own. Consumers
   # that own a users layer (e.g. mod-users) define their own /self and
-  # use core's EntityService.GetSelf helper for the entity portion.
+  # compose it from their user row and core's EntityService.ResolveView.
 
   # --------------------------------------------------------------------------
   # /entities/natural-persons — natural person sub-collection
@@ -108,8 +107,11 @@ paths:
       summary: Create a natural-person entity (admin)
       description: |
         Creates a new Entity of kind `natural_person`, a LegalEntity record,
-        and the associated NaturalPerson subtype record. Requires admin
-        privileges.
+        and the associated NaturalPerson subtype record. The person is owned
+        by the creating profile's ownership subject (a user, or the party of a
+        party profile), never by itself; the request takes no explicit owner.
+        The caller must be authorized to create natural persons within that
+        owner (a type-level check scoped to the owner).
       requestBody:
         required: true
         content:
@@ -194,25 +196,31 @@ paths:
                 $ref: "#/components/schemas/Error"
 
   # --------------------------------------------------------------------------
-  # /entities/corporations — corporation sub-collection
+  # /entities/organizations — organization sub-collection
   # --------------------------------------------------------------------------
-  /entities/corporations:
+  /entities/organizations:
     post:
       tags: [Entities]
-      operationId: createCorporation
-      summary: Create a corporation entity (admin)
+      operationId: createOrganization
+      summary: Create an organization entity
       description: |
-        Creates a new Entity of kind `corporation`, a LegalEntity record, and
-        the associated Corporation subtype record. Requires admin privileges.
+        Creates a new Entity of kind `organization`, a LegalEntity record, and
+        the associated Organization subtype record. `legal_form` is required.
+        The new organization is owned by the acting profile's ownership
+        subject; there is no explicit-owner input. Creation is authorized
+        against that owner. A missing or unrecognized `legal_form` is a
+        stateless `400` (`organizations.legal_form_invalid`) and a blank
+        `legal_name` is a stateless `400` (`organizations.legal_name_required`),
+        both checked before authorization.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/CreateCorporationRequest"
+              $ref: "#/components/schemas/CreateOrganizationRequest"
       responses:
         "201":
-          description: Corporation entity created.
+          description: Organization entity created.
           content:
             application/json:
               schema:
@@ -224,19 +232,19 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
 
-  /entities/corporations/{uuid}:
+  /entities/organizations/{uuid}:
     get:
       tags: [Entities]
-      operationId: getCorporation
-      summary: Read a corporation entity
+      operationId: getOrganization
+      summary: Read an organization entity
       description: |
-        Returns the full profile for a corporation entity. Available to any
+        Returns the full profile for an organization entity. Available to any
         authenticated caller.
       parameters:
         - $ref: "#/components/parameters/EntityUUID"
       responses:
         "200":
-          description: Corporation profile.
+          description: Organization profile.
           content:
             application/json:
               schema:
@@ -248,11 +256,11 @@ paths:
 
     put:
       tags: [Entities]
-      operationId: updateCorporation
-      summary: Update a corporation entity (admin)
+      operationId: updateOrganization
+      summary: Update an organization entity
       description: |
-        Updates the mutable Corporation fields (legal_name, jurisdiction) and
-        the LegalEntity display_name. Requires admin privileges.
+        Updates the mutable Organization fields (legal_name, legal_form,
+        jurisdiction, registration_number, tax_id).
         A nonexistent id answers 403 (not 404) for every caller, administrators
         included, so existence is not disclosed. An unknown JSON member, trailing
         data, or a body over 1 MiB is a 400 (checked before authorization).
@@ -263,10 +271,10 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/UpdateCorporationRequest"
+              $ref: "#/components/schemas/UpdateOrganizationRequest"
       responses:
         "200":
-          description: Updated corporation profile.
+          description: Updated organization profile.
           content:
             application/json:
               schema:
@@ -291,10 +299,29 @@ paths:
     post:
       tags: [Entities]
       operationId: createServiceAccount
-      summary: Create a service-account entity (admin)
+      summary: Create a service-account entity
       description: |
-        Creates a new Entity of kind `service_account` and the associated
-        ServiceAccount subtype record. Requires admin privileges.
+        Creates a new Entity of kind `service_account`, its principal, the
+        ServiceAccount subtype record and the account's personal profile, in
+        one transaction.
+
+        The acting profile must be held by a user; any other caller (a
+        service account, a system actor) is refused with 403. The owner is
+        `owner_uuid` when given, otherwise the acting profile's ownership
+        subject, which must exist (a NULL subject is a 400). The caller must
+        be authorized to create service accounts within that owner. `app_uuid`
+        optionally binds the account to an app. The binding is descriptive
+        metadata: it requires only the authority to create the service account
+        within its owner and no authority over the app, and consumers must not
+        treat the account's app as conferring authority or as proof that the
+        account is the app's backend. An `app_uuid` that names an unknown or an
+        archived app is the same 422 (`service_accounts.app_not_found`),
+        returned only after authorization; a caller allowed to create service
+        accounts can therefore learn whether an app UUID names a live app,
+        which is accepted. An `owner_uuid`
+        that names nothing is reported as 403, like an owner the caller may not
+        use, and an owner outside the owner domain (not a user or legal
+        entity) is a 400.
       requestBody:
         required: true
         content:
@@ -303,17 +330,28 @@ paths:
               $ref: "#/components/schemas/CreateServiceAccountRequest"
       responses:
         "201":
-          description: Service-account entity created.
+          description: Service-account entity and its personal profile created.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Profile"
+                $ref: "#/components/schemas/CreateServiceAccountResponse"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "422":
+          description: |
+            `app_uuid` is well formed and the caller is authorized, but names no
+            live app, unknown or archived alike
+            (`service_accounts.app_not_found`). Only returned after
+            authorization, so it discloses to an authorized caller whether an
+            app UUID names a live app (accepted).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /entities/service-accounts/{uuid}:
     get:
@@ -497,6 +535,140 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+
+  # --------------------------------------------------------------------------
+  # /apps — application registry (admin)
+  #
+  # Apps are entities of kind `app`: platform content with no owner. An app
+  # never owns anything and is not a principal. Mounted at the host's /v1.
+  # --------------------------------------------------------------------------
+  /apps:
+    get:
+      tags: [Apps]
+      operationId: listApps
+      summary: List apps (admin)
+      description: Lists non-archived apps, ordered by name.
+      responses:
+        "200":
+          description: The apps.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [apps]
+                properties:
+                  apps:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/App"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+    post:
+      tags: [Apps]
+      operationId: createApp
+      summary: Create an app (admin)
+      description: |
+        Creates an app entity (unowned) and its apps row. `invite_only`
+        defaults to false. A duplicate slug is a 409 (`apps.slug_taken`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAppRequest"
+      responses:
+        "201":
+          description: App created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/App"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /apps/{uuid}:
+    get:
+      tags: [Apps]
+      operationId: getApp
+      summary: Read an app (admin)
+      parameters:
+        - $ref: "#/components/parameters/EntityUUID"
+      responses:
+        "200":
+          description: The app.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/App"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+    put:
+      tags: [Apps]
+      operationId: updateApp
+      summary: Update an app (admin)
+      description: |
+        A blank or absent `slug` or `name`, and an absent or null
+        `invite_only`, leave the stored value unchanged. A duplicate slug is a
+        409 (`apps.slug_taken`).
+      parameters:
+        - $ref: "#/components/parameters/EntityUUID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAppRequest"
+      responses:
+        "200":
+          description: The updated app.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/App"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+    delete:
+      tags: [Apps]
+      operationId: archiveApp
+      summary: Archive an app (admin)
+      parameters:
+        - $ref: "#/components/parameters/EntityUUID"
+      responses:
+        "204":
+          description: App archived.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   # --------------------------------------------------------------------------
   # /field-crypto-keys — admin field-encryption-key rotation
@@ -749,11 +921,14 @@ components:
           description: Stable external identifier.
         kind:
           type: string
-          enum: [natural_person, corporation, service_account, type]
+          enum: [natural_person, organization, service_account, system_actor, profile, type]
           description: |
             Discriminator indicating the concrete subtype. `type` is the
             sentinel kind of a type entity (the entity that represents one row
-            of the types table).
+            of the types table). `system_actor` and `profile` have their own
+            views. An entity of any other kind resolves to a minimal view
+            carrying only `kind` and `uuid`, so clients should tolerate kind
+            values outside this list.
         created_at:
           type: string
           format: date-time
@@ -769,13 +944,13 @@ components:
     LegalEntity:
       type: object
       description: |
-        Common fields shared by NaturalPerson and Corporation. A LegalEntity
+        Common fields shared by NaturalPerson and Organization. A LegalEntity
         always corresponds to exactly one Entity.
       required: [kind, display_name]
       properties:
         kind:
           type: string
-          enum: [natural_person, corporation]
+          enum: [natural_person, organization]
           description: Legal-entity subtype discriminator.
         display_name:
           type: string
@@ -794,20 +969,28 @@ components:
           nullable: true
           description: Family (last) name.
 
-    Corporation:
+    Organization:
       type: object
-      description: Subtype record for a corporate or organisational entity.
-      required: [legal_name]
+      description: Subtype record for a legally independent organization.
+      required: [legal_name, legal_form]
       properties:
         legal_name:
           type: string
-          description: Official registered legal name of the organisation.
+          description: Official registered legal name of the organization.
+        legal_form:
+          type: string
+          enum: [corporation, llc, partnership, nonprofit, public_body, trust]
+          description: Legal form of the organization.
         jurisdiction:
           type: string
           nullable: true
           description: |
-            Jurisdiction of incorporation or registration (e.g. "US-DE",
+            Jurisdiction of formation or registration (e.g. "US-DE",
             "GB", "CA-ON").
+        registration_number:
+          type: string
+          nullable: true
+          description: Registration number issued in the jurisdiction.
 
     ServiceAccount:
       type: object
@@ -819,6 +1002,14 @@ components:
         label:
           type: string
           description: Short human-readable identifier for the service account.
+        app_uuid:
+          type: string
+          format: uuid
+          description: UUID of the app the account is bound to. Absent when unbound.
+        disabled_at:
+          type: string
+          format: date-time
+          description: When the account was disabled. Absent while enabled.
 
     # -- Composite profile response ------------------------------------------
 
@@ -828,7 +1019,7 @@ components:
         Composite response that always includes the Entity base fields plus the
         resolved subtype. The `kind` field on the Entity acts as a discriminator:
         when kind is `natural_person` the `natural_person` key is populated;
-        when kind is `corporation` the `corporation` key is populated; when kind
+        when kind is `organization` the `organization` key is populated; when kind
         is `service_account` the `service_account` key is populated. When kind
         is `type` the response is the flat type-entity form: `type_slug`,
         `type_name`, `type_description`, `concrete` and (when deprecated)
@@ -840,16 +1031,16 @@ components:
         legal_entity:
           $ref: "#/components/schemas/LegalEntity"
           description: |
-            Present when kind is `natural_person` or `corporation`; absent for
+            Present when kind is `natural_person` or `organization`; absent for
             `service_account`.
           nullable: true
         natural_person:
           $ref: "#/components/schemas/NaturalPerson"
           description: Present only when kind is `natural_person`.
           nullable: true
-        corporation:
-          $ref: "#/components/schemas/Corporation"
-          description: Present only when kind is `corporation`.
+        organization:
+          $ref: "#/components/schemas/Organization"
+          description: Present only when kind is `organization`.
           nullable: true
         service_account:
           $ref: "#/components/schemas/ServiceAccount"
@@ -871,15 +1062,49 @@ components:
           type: string
           format: date-time
           description: Present only when kind is `type` and the type is deprecated.
+        disabled_at:
+          type: string
+          format: date-time
+          description: Present only when kind is `service_account` and the account is disabled.
+        app_uuid:
+          type: string
+          format: uuid
+          description: Present only when kind is `service_account` and the account is bound to an app.
+        legal_form:
+          type: string
+          description: Present only when kind is `organization`.
+        registration_number:
+          type: string
+          description: Present only when kind is `organization`.
+        slug:
+          type: string
+          description: Present only when kind is `system_actor`.
+        name:
+          type: string
+          description: Present only when kind is `system_actor`.
+        holder_uuid:
+          type: string
+          format: uuid
+          description: Present only when kind is `profile`. UUID of the profile holder.
+        party_uuid:
+          type: string
+          format: uuid
+          description: Present only when kind is `profile` and the profile is not personal.
+        status:
+          type: string
+          description: Present only when kind is `profile`.
+        source:
+          type: string
+          description: Present only when kind is `profile`.
         tax_id:
           type: string
           description: |
-            Plaintext tax id (SSN for natural persons, EIN for corporations).
+            Plaintext tax id (SSN for natural persons, TIN for organizations).
             Present only when the caller is an admin or the subject of the
             profile. Absent otherwise.
         tax_id_type:
           type: string
-          enum: [SSN, EIN]
+          enum: [SSN, TIN]
           description: |
             Kind of tax id held. Present only when tax_id is present.
 
@@ -891,7 +1116,7 @@ components:
         Generic self-update request. Callers submit only the fields applicable
         to their entity kind. Unknown fields are ignored.
         NaturalPerson callers may set given_name and/or family_name.
-        Corporation callers may set legal_name and/or jurisdiction.
+        Organization callers may set legal_name and/or jurisdiction.
       properties:
         given_name:
           type: string
@@ -949,57 +1174,96 @@ components:
             supply a non-empty string to set a new value. Stored encrypted at
             rest. Returned on read only to admins or to the subject themselves.
 
-    CreateCorporationRequest:
+    CreateOrganizationRequest:
       type: object
-      required: [display_name, legal_name]
-      description: Request body for admin creation of a corporation entity.
+      required: [legal_name, legal_form]
+      description: Request body for creation of an organization entity.
       properties:
-        display_name:
-          type: string
-          description: Display name stored on the LegalEntity record.
         legal_name:
           type: string
           description: Official registered legal name.
+        legal_form:
+          type: string
+          enum: [corporation, llc, partnership, nonprofit, public_body, trust]
+          description: Legal form of the organization.
         jurisdiction:
           type: string
           nullable: true
-        ein:
+        registration_number:
+          type: string
+          nullable: true
+        tax_id:
           type: string
           description: |
-            Optional plaintext Employer Identification Number. Stored encrypted
-            at rest. Returned on read only to admins or to the subject
-            themselves.
+            Optional plaintext tax identification number. Stored encrypted at
+            rest; returned on read with `tax_id_type` `TIN`.
 
-    UpdateCorporationRequest:
+    UpdateOrganizationRequest:
       type: object
       description: |
-        Mutable fields for a corporation entity. At least one field must be
-        present. Omitted fields are left unchanged.
+        Mutable fields for an organization entity. Omitted fields are left
+        unchanged.
       properties:
-        display_name:
-          type: string
         legal_name:
           type: string
+        legal_form:
+          type: string
+          enum: [corporation, llc, partnership, nonprofit, public_body, trust]
         jurisdiction:
           type: string
           nullable: true
-        ein:
+        registration_number:
+          type: string
+          nullable: true
+        tax_id:
           type: string
           description: |
-            Optional plaintext Employer Identification Number. Three-state
+            Optional plaintext tax identification number. Three-state
             semantics: omit the field entirely to leave the stored value
             unchanged; supply an empty string ("") to clear the stored value;
             supply a non-empty string to set a new value. Stored encrypted at
-            rest. Returned on read only to admins or to the subject themselves.
+            rest.
 
     CreateServiceAccountRequest:
       type: object
       required: [label]
-      description: Request body for admin creation of a service-account entity.
+      description: Request body for creation of a service-account entity.
       properties:
         label:
           type: string
           description: Short human-readable identifier for the service account.
+        app_uuid:
+          type: string
+          format: uuid
+          nullable: true
+          description: |
+            Optional app to bind the account to. Omit or null for an unbound
+            account. A malformed value is a 400.
+        owner_uuid:
+          type: string
+          format: uuid
+          nullable: true
+          description: |
+            Optional owner (a user or legal entity). Omit or null to use the
+            acting profile's ownership subject. A malformed value is a 400.
+
+    CreateServiceAccountResponse:
+      type: object
+      required: [uuid, label, profile_uuid]
+      description: |
+        A newly created service account. Internal ids are never exposed.
+      properties:
+        uuid:
+          type: string
+          format: uuid
+          description: Public UUID of the service-account entity.
+        label:
+          type: string
+          description: The stored (trimmed) label.
+        profile_uuid:
+          type: string
+          format: uuid
+          description: Public UUID of the account's personal profile.
 
     UpdateServiceAccountRequest:
       type: object
@@ -1010,6 +1274,57 @@ components:
         label:
           type: string
           description: Replacement label for the service account.
+
+    # -- Apps ------------------------------------------------------------------
+
+    App:
+      type: object
+      required: [uuid, slug, name, invite_only, created_at]
+      description: An application in the registry. Internal ids are never exposed.
+      properties:
+        uuid:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        name:
+          type: string
+        invite_only:
+          type: boolean
+          description: |
+            When true, starting a session for the app requires a `login` grant
+            on the app entity (enforced by mod-users). There is no party-level
+            equivalent.
+        created_at:
+          type: string
+          format: date-time
+
+    CreateAppRequest:
+      type: object
+      required: [slug, name]
+      properties:
+        slug:
+          type: string
+          description: Unique slug; blank is a 400 (`apps.slug_required`).
+        name:
+          type: string
+          description: Display name; blank is a 400 (`apps.name_required`).
+        invite_only:
+          type: boolean
+          default: false
+
+    UpdateAppRequest:
+      type: object
+      description: Every member is optional; an omitted member is left unchanged.
+      properties:
+        slug:
+          type: string
+        name:
+          type: string
+        invite_only:
+          type: boolean
+          nullable: true
+          description: Absent or null leaves the flag unchanged.
 
     # -- Field-crypto-key rotation admin API -----------------------------------
 
