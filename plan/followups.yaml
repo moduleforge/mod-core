@@ -255,3 +255,700 @@ items:
         - priority:medium
         - effort:medium
       text: 'Follows from ygkL. Decision: owners SHOULD be able to install SSH keys on service accounts / service identities (e.g. app_service_identity). But mod-users Authorizer.checkGrantOrOwn is op-agnostic: the ownership arm grants every op on an owned target. Harden it to be explicit: add a per-target-type (or per-op) allowlist of ops the ownership arm covers, so owning an entity does not implicitly authorize every current and future op. Include the SSH-key registration op for service_account descendants as an explicitly allowed case, with tests for allowed and denied ops. Also confirm user_accounts is documented as ''a user of the system'' (may be a service account, not necessarily a natural person).'
+    - title: 'apiresp: action-required error for step-up'
+      id: Uure
+      date: "2026-10-18"
+      tags:
+        - type:enhancement
+        - priority:medium
+        - effort:small
+      text: 'Identity-model plan finding (mod-authz risk 4): mod-core''s apiresp has no error value that WriteError renders as an action-required envelope. Step-up refusals raised by the Authorizer (impersonate and credentials ops carry max_auth_age; operators may set min_acr on any operation) inside other modules'' services reach clients as a plain 409/403/500. mod-authz renders its own ErrStepUpRequired as action users.step_up_required. Add a shared action-required error type to apiresp that WriteError renders uniformly, then have mod-authz/mod-users use it. See docs/architecture/identity-model.md (assurance / step-up).'
+    - title: 'core_is_operator_profile: exclude anonymous'
+      id: O75M
+      date: "2026-10-18"
+      tags:
+        - type:bug
+        - priority:low
+        - effort:small
+        - resolution/task:phase-11-identity-engine-proof-remediation/002-harden-core-is-operator-profile.md
+        - resolution/plan:identity-model-impl
+        - resolution/commit:e3271710ae01175b7b776a3cf565db9f96086bf8
+      text: 'Identity-model plan finding (mod-authz decision A11): core_is_operator_profile returns true for the anonymous system actor''s profile. mod-authz''s triggers exclude it explicitly; mod-core should exclude it inside the function too so every consumer gets the same answer. Check against the mod-core api surface note and the owner-domain/operator triggers added in the identity-model plan.'
+    - title: 'Requirement 7: file a followup for docs-mf-st'
+      id: S25w
+      date: "2026-10-20"
+      tags:
+        - type:documentation
+        - priority:medium
+        - effort:small
+        - plan/phase:auth-context-and-authz-contract
+        - plan/slug:identity-model-impl
+      text: 'Requirement 7: file a followup for docs-mf-standards. Target project: docs-mf-standards. Title: ''WriteError delegates ActionRequiredError''. Tags: type:documentation. Text: ''api-response-design.md, section Go-layer ownership, describes WriteActionRequired as the only action-required path and says WriteError never emits the action envelope. mod-core apiresp now has ActionRequired(...) / *ActionRequiredError, and WriteError delegates it to WriteActionRequired (wrapped errors included, outermost wins; 403 and 409 actions unwrap to ErrForbidden and ErrConflict). Update the standard so it records that WriteError renders an ActionRequiredError as the action envelope and that WriteActionRequired remains the only place that builds an ActionEnvelope.'''
+    - title: The invariant (ImpersonatorPrincipalID != 0…
+      id: bRvr
+      date: "2026-10-20"
+      tags:
+        - type:security
+        - priority:low
+        - effort:medium
+        - plan/phase:remediation-01
+        - plan/slug:identity-model-impl
+        - resolution/task:phase-11-identity-engine-proof-remediation/001-enforce-impersonation-session-invariant.md
+        - resolution/plan:identity-model-impl
+        - resolution/commit:3e7d21127ee7be73f74aab94433995d06eeefa2f
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: api/opctx/opctx.go
+        lines: 47-58, 88-90
+        severity: suggestion
+        confidence: medium
+        concerns: security
+        description:
+          The invariant (ImpersonatorPrincipalID != 0 implies SessionID != 0) is documentation only. AuthContext is a plain struct and WithAuthContext does not validate, so any host code can build an impersonating context without a session that a session-gated assurance check would skip. Authorize here is interface-only, so no in-repo implementation was found to be exploitable; reachability depends on host implementations.
+        recommendation:
+          Consider enforcing the invariant: have WithAuthContext or a constructor reject or normalize impersonating contexts lacking SessionID, and/or have Authorizer implementations key assurance exemption on explicit system/anonymous markers rather than on absence of a session.
+        open question (evaluator, quoted data): Should mod-core enforce the AuthContext invariant in code, and if so, how? Options: (1) keep documentation-only (status quo; recommended); (2) panic in WithAuthContext on a violating context; (3) add a validating constructor returning an error; (4) amend D23 so Authorizers exempt only explicit system-actor/anonymous markers. Option 4 changes the Authorize contract that mod-users, mod-workflows, mod-repos and mod-tasks rely on. Not resolved autonomously because internal_escalation.certainty could not be resolved (stale flow-mcp binary).
+    - title: resolveSystemActorView calls ListSystemActor…
+      id: 0xlP
+      date: "2026-10-20"
+      tags:
+        - type:optimization
+        - priority:low
+        - effort:small
+        - plan/phase:identity-schema-and-entity-services
+        - plan/slug:identity-model-impl
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: api/service/entity_view.go
+        lines: 183-194
+        severity: minor
+        confidence: medium
+        concerns: efficiency
+        description:
+          resolveSystemActorView calls ListSystemActors (a join over all system actors) then linearly scans for the entity id. O(n) rows fetched per view where a keyed lookup returns one. System actors are few, so the constant is small, but cost grows with the number of actors and the query runs per entity view of a system actor.
+        recommendation:
+          Add GetSystemActorByEntityID (system_actors primary key lookup) and use it instead of list plus scan.
+    - title: typeDescendsFrom walks parent_id with one Ge…
+      id: fulG
+      date: "2026-10-20"
+      tags:
+        - type:optimization
+        - priority:low
+        - effort:small
+        - plan/phase:identity-schema-and-entity-services
+        - plan/slug:identity-model-impl
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: api/service/service_account.go
+        lines: 94-115
+        severity: suggestion
+        confidence: medium
+        concerns: efficiency
+        description:
+          typeDescendsFrom walks parent_id with one GetTypeByID round trip per level inside the create transaction. The baseline already defines type_is_or_descends_from (recursive CTE) used by triggers, so a single query would do. Depth is shallow, create is warm, so cost is a few extra round trips.
+        recommendation:
+          Add a sqlc query wrapping type_is_or_descends_from and call it once, or accept as-is given shallow tree.
+    - title: service_accounts.app_id is a foreign key (ON…
+      id: Qh8g
+      date: "2026-10-20"
+      tags:
+        - type:optimization
+        - priority:low
+        - effort:small
+        - plan/phase:identity-schema-and-entity-services
+        - plan/slug:identity-model-impl
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: model/migrations/0001_baseline.sql
+        lines: 1015-1025
+        severity: suggestion
+        confidence: low
+        concerns: efficiency
+        description:
+          service_accounts.app_id is a foreign key (ON DELETE RESTRICT) to apps with no supporting index visible in the migration; deleting or checking an app seq-scans service_accounts. Apps deletion is rare and the table small initially, so low impact; confidence low because queries filtering by app_id were not located.
+        recommendation:
+          Add a partial index on service_accounts(app_id) WHERE app_id IS NOT NULL if app-scoped lookups or app deletes are expected at scale.
+    - title: 'Behaviour: service-account creator can learn'
+      id: 4s1w
+      date: "2026-10-20"
+      tags:
+        - type:security
+        - priority:low
+        - effort:small
+        - plan/phase:identity-schema-and-entity-services
+        - plan/slug:identity-model-impl
+        - resolution/task:phase-11-identity-engine-proof-remediation/003-document-service-account-app-binding.md
+        - resolution/plan:identity-model-impl
+        - resolution/commit:b2b395387988d1f14230ff63b13d2051c6b2bf5c
+      text: |-
+        Behaviour: service-account creator can learn whether an app_uuid exists via 422 vs 201.
+
+        Open question (surfaced, quoted evaluator data; same decision as GPMQ): Should service-account creation authorize the acting profile against the app named by app_uuid and return one masked error for unknown and unauthorized apps? Options: (1) Authorize against the app and mask unknown and unauthorized apps with one error; (2) Keep the binding unauthorized and only stop distinguishing a missing app from an archived one. Recommended: option 1. Context: api/service/service_account.go:295-305.
+    - title: core_is_operator_profile does not judge profi
+      id: wZYK
+      date: "2026-10-20"
+      tags:
+        - type:security
+        - priority:medium
+        - effort:small
+        - plan/phase:identity-schema-and-entity-services
+        - plan/slug:identity-model-impl
+        - resolution/task:phase-11-identity-engine-proof-remediation/002-harden-core-is-operator-profile.md
+        - resolution/plan:identity-model-impl
+        - resolution/commit:e3271710ae01175b7b776a3cf565db9f96086bf8
+      text: |-
+        core_is_operator_profile does not judge profile status; an ended operator-party membership still reports true. Confirm intent.
+
+        Open question (surfaced, quoted evaluator data; same decision as Q6ZQ): Should core_is_operator_profile take profile status and holder disablement into account? Options: (1) Exclude ended profiles and disabled holders only; (2) Require status = 'active' and holder disabled_at IS NULL; (3) Leave the predicate unchanged and document that callers must already have passed liveness. Recommended: option 1. Context: model/migrations/0001_baseline.sql:1560-1585.
+    - title: core_is_operator_profile does not consider p…
+      id: Q6ZQ
+      date: "2026-10-20"
+      tags:
+        - type:security
+        - priority:medium
+        - effort:small
+        - plan/phase:identity-schema-and-entity-services
+        - plan/slug:identity-model-impl
+        - resolution/task:phase-11-identity-engine-proof-remediation/002-harden-core-is-operator-profile.md
+        - resolution/plan:identity-model-impl
+        - resolution/commit:e3271710ae01175b7b776a3cf565db9f96086bf8
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: model/migrations/0001_baseline.sql
+        lines: 1566-1585
+        severity: minor
+        confidence: medium
+        concerns: security
+        description:
+          core_is_operator_profile does not consider profiles.status (invited, suspended,
+          ended) or the holder principal's disabled_at. An ended or suspended operator-party
+          profile, or a service account disabled via principals.disabled_at, still returns
+          true. The model relies on a request-time liveness check elsewhere; any caller that
+          uses the predicate outside that path (background jobs, mod-authz arms) keeps
+          operator authority for departed or disabled actors.
+        recommendation:
+          Require p.status = 'active' and the holder principal's disabled_at IS NULL inside
+          the predicate (defense in depth), or state in the function comment that callers must
+          have already passed liveness.
+
+        Open question (surfaced, quoted evaluator data): Should core_is_operator_profile take profile status and holder disablement into account, or stay status-blind with liveness left to callers? Options: (1) Exclude ended profiles and disabled holders only (p.status <> 'ended' AND holder principals.disabled_at IS NULL); (2) Require p.status = 'active' AND holder principals.disabled_at IS NULL (may break bootstrap or pre-provisioning flows); (3) Leave unchanged; document that callers must already have passed liveness (D23). Recommended: option 1. Context: model/migrations/0001_baseline.sql:1560-1585, 971-977; plan/notes/mod-core-api-surface.md:182, 427; decision D23. wZYK shares this decision.
+    - title: CreateServiceAccount binds service_accounts.…
+      id: GPMQ
+      date: "2026-10-20"
+      tags:
+        - type:security
+        - priority:medium
+        - effort:small
+        - plan/phase:identity-schema-and-entity-services
+        - plan/slug:identity-model-impl
+        - resolution/task:phase-11-identity-engine-proof-remediation/003-document-service-account-app-binding.md
+        - resolution/plan:identity-model-impl
+        - resolution/commit:b2b395387988d1f14230ff63b13d2051c6b2bf5c
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: api/service/service_account.go
+        lines: 294-309
+        severity: minor
+        confidence: low
+        concerns: security
+        description:
+          CreateServiceAccount binds service_accounts.app_id to any live app named by
+          app_uuid after only the type-in-owner create authorization; there is no
+          authorization against the app. A user able to create service accounts in their own
+          scope can bind one to any app, which downstream consumers (mod-users, mfmanager)
+          may treat as "backend of that app". The distinct 422 for a missing/archived app also
+          lets such a caller probe which app UUIDs exist. Whether app binding confers
+          privilege depends on code outside this diff.
+        recommendation:
+          Authorize the acting profile against the app (for example an update/manage check on
+          the app entity) when app_uuid is supplied, and return the same masked error for
+          unknown and unauthorized apps.
+
+        Open question (surfaced, quoted evaluator data): When POST /entities/service-accounts names an app_uuid, must the acting profile hold authority over that app, and should unknown and unauthorized apps share one masked error? Options: (1) Authorize the acting profile against the app entity (e.g. 'update' through the masked resolver) and return the same error for unknown, archived and unauthorized apps; (2) Keep binding unauthorized, treat app_id as descriptive metadata only, document that, and mask only unknown versus archived; (3) Accept as is. Recommended: option 1. Context: api/service/service_account.go:201-210, 281, 295-305; decision D19. 4s1w is the probe half of this item.
+    - title: Profile OpenAPI schema lacks kind keys
+      id: kRoH
+      date: "2026-10-21"
+      tags:
+        - type:bug
+        - priority:low
+        - effort:unspecified
+      text: 'The OpenAPI Profile (entity view) schema has no properties for five kind-specific keys that api/httpapi/response.go emits: given_name, family_name, legal_name, jurisdiction, label. The schema also nests given_name/family_name under natural_person and legal_name/jurisdiction under organization, while response.go emits them flat. Reconcile the schema with the emitted shape and add a cross-check test. Found while executing identity-model-impl phase 9 task 002; deliberately out of that task''s scope.'
+    - title: type_is_or_descends_from is a STABLE SQL fun…
+      id: pzEg
+      date: "2026-10-21"
+      tags:
+        - type:optimization
+        - priority:low
+        - effort:medium
+        - plan/phase:access-function-generator
+        - plan/slug:identity-model-impl
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: api/authz/setup/grant_table.go
+        lines: 166-197
+        severity: minor
+        confidence: medium
+        concerns: efficiency
+        description:
+          type_is_or_descends_from is a STABLE SQL function with SET search_path (so not inlinable) wrapping a recursive CTE over types. The generated body calls it per candidate entity row on the wildcard, type-instance, owned-scope and own arms (and again per grant row in the include_subtypes EXISTS). The wildcard arm scans all entities with the type predicate as a filter; the one-time-filter on WildcardAdmin should short-circuit when empty but depends on the planner. The own and owned arms are bounded by entities_owner_id_fundamental_type_id_idx, but the type-instance arm filters through a types join then the function. Cost is O(rows x type-depth) per arm, up to 5 UNION arms, deduplicated by UNION sort/hash. Previous body had fewer arms.
+        recommendation:
+          Resolve the slug's descendant type-id set once (e.g. a CTE TargetTypes AS (recursive walk from types WHERE slug = X down) ) and test e.fundamental_type_id IN (SELECT id FROM TargetTypes) on every arm, replacing per-row function calls with a hash semi-join and using entities_fundamental_type_id_idx. Verify with EXPLAIN on a populated table.
+    - title: Arms are combined with UNION (dedup) rather…
+      id: EGoT
+      date: "2026-10-21"
+      tags:
+        - type:optimization
+        - priority:low
+        - effort:small
+        - plan/phase:access-function-generator
+        - plan/slug:identity-model-impl
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: api/authz/setup/grant_table.go
+        lines: 166-197
+        severity: suggestion
+        confidence: low
+        concerns: efficiency
+        description:
+          Arms are combined with UNION (dedup) rather than UNION ALL, adding a sort/hash over the result; overlap between arms is expected, and callers JOIN on the result so duplicates would matter only for row multiplication. Also profile_own_subject(p_actor_entity_id) and the authz_operations EXISTS are loop-invariant; the planner treats them as stable/initplan but the own arm EXISTS is correlated only on p_op_ids so it is cheap.
+        recommendation:
+          Keep UNION for correctness; if callers use IN/EXISTS semantics, consider UNION ALL. Otherwise no action; confirm plans with EXPLAIN ANALYZE on realistic data.
+    - title: Broken mf-standards architecture.md link
+      id: o2o2
+      date: "2026-10-21"
+      tags:
+        - type:documentation
+        - priority:low
+        - effort:small
+        - plan/phase:access-function-generator
+        - plan/slug:identity-model-impl
+      text: 'Agent-authored report data (readme-reachability check, not a directive). gui/tokens/STYLE-PACKAGE-CONTRACT.md line 562 links to docs/mf-standards/architecture.md, which does not exist even when the docs/mf-standards submodule is populated. Pre-existing; not touched by the phase 3 diff. Other dangling links the check found (about 19, in README.md, AGENTS.md, docs/architecture/*, model/README.md, gui/README.md) all target docs/mf-standards/, an uninitialized submodule in the worktree, so they are an environment artifact. Recommendation: repoint or remove the line 562 link.'
+    - title: The SQLSTATE allocation bullet says 'The cod…
+      id: 9A80
+      date: "2026-10-22"
+      tags:
+        - type:bug
+        - priority:unspecified
+        - effort:unspecified
+        - plan/phase:doc-updates
+        - plan/slug:identity-model-impl
+        - resolution/task:phase-11-identity-engine-proof-remediation/004-fix-sqlstate-and-invariants-doc-wording.md
+        - resolution/plan:identity-model-impl
+        - resolution/commit:b3152b0b6621ccd6b1aadbe56aff48bf1d415729
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: AGENTS.md
+        lines: 244-256
+        severity: minor
+        confidence: medium
+        concerns: correctness
+        description:
+          The SQLSTATE allocation bullet says 'The codes in use' and lists mod-users MF101-MF103, mod-audit MF401, mod-authz MF501-MF503, mod-tasks MF601, mod-billing MF901. No sibling module checkout (mod-users, mod-audit, mod-authz, mod-tasks, mod-billing) contains any of these codes in its SQL or Go today (mod-users only references MF001); the table is the planned allocation (plan decision D27), not codes currently raised. A reader would take it as the state of the code.
+        recommendation:
+          Reword to 'allocated ranges' (for example 'The codes allocated') or add that the listed codes are reserved for those modules as their migrations adopt the range, rather than 'in use'.
+    - title: The invariants table says the profile-owner…
+      id: wL0j
+      date: "2026-10-22"
+      tags:
+        - type:bug
+        - priority:unspecified
+        - effort:unspecified
+        - plan/phase:doc-updates
+        - plan/slug:identity-model-impl
+        - resolution/task:phase-11-identity-engine-proof-remediation/004-fix-sqlstate-and-invariants-doc-wording.md
+        - resolution/plan:identity-model-impl
+        - resolution/commit:b3152b0b6621ccd6b1aadbe56aff48bf1d415729
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: docs/architecture/entity-ownership.md
+        lines: 23-31
+        severity: suggestion
+        confidence: low
+        concerns: correctness
+        description:
+          The invariants table says the profile-owner rule is enforced by a 'BEFORE INSERT' trigger profiles_validate_invariants. The trigger is BEFORE INSERT OR UPDATE ON profiles; only the owner check (invariant 6) is INSERT-gated inside the function. Minor imprecision, harmless to a reader.
+        recommendation:
+          Say 'the INSERT branch of the profiles_validate_invariants trigger' or leave as is.
+    - title: 'apps.go cites mod-users apps_user_accounts: a'
+      id: 5N3e
+      date: "2026-10-22"
+      tags:
+        - type:documentation
+        - priority:low
+        - effort:small
+        - plan/phase:identity-final-coordination
+        - plan/slug:identity-model-impl
+      text: 'apps.go cites mod-users apps_user_accounts: api/httpapi/apps.go:50 names apps_user_accounts, a mod-users table; confirm it still exists under that name or reword (type:documentation, target mod-core)'
+    - title: 'display_test uses retired user_account slug:'
+      id: 9lLX
+      date: "2026-10-22"
+      tags:
+        - type:style
+        - priority:low
+        - effort:small
+        - plan/phase:identity-final-coordination
+        - plan/slug:identity-model-impl
+      text: 'display_test uses retired user_account slug: api/service/display_test.go:53 uses user_account as an unregistered-type fixture slug; optional cleanup needing a test code change (type:documentation)'
+    - title: mod-authz operator-fn comments stale
+      id: nlxr
+      date: "2026-10-30"
+      tags:
+        - type:documentation
+        - priority:low
+        - effort:small
+        - plan/phase:identity-engine-proof-remediation
+        - plan/slug:identity-model-impl
+      text: 'needs-sibling: mod-authz. model/migrations/0504_authz_target_group_members.sql (comment above authz_is_operator_actor: "core_is_operator_profile counts every system actor''s profile") and model/migrations/0505_grants.sql (header comment on trg_grants_1_actor: "core_is_operator_profile is true for every system actor''s profile, anonymous included") are stale: mod-core''s core_is_operator_profile now returns false for the anonymous system actor''s profile and for ended or suspended profiles and disabled holders. The explicit anonymous exclusion inside authz_is_operator_actor is now redundant defence in depth and may stay; the comments should say so.'
+    - title: Managed mode cannot apply a row filter
+      id: DfcS
+      date: "2026-10-30"
+      tags:
+        - type:enhancement
+        - priority:medium
+        - effort:medium
+        - plan/phase:identity-engine-proof-remediation
+        - plan/slug:identity-model-impl
+      text: 'needs-sibling: app-mfmanager. app-mfmanager api/pgownership/accessfuncs.go generateAccessFuncSQL hard-codes setup.GenerateFuncs(setup.NewGrantTableGenerator(), slugs), so a managed app''s private-schema accessible_<slug>_ids_for_actor functions can never carry a module''s row filter (mod-core setup.NewRowFilterGenerator, api/authz/setup/row_filter.go). Once a composed module (mod-users'' owning-party policy) adopts the filter on its own ApplyFuncs path, managed apps would list rows that module''s single-row Authorize refuses. The rewriter itself tolerates the hooked text: the predicate is schema-qualified (its function token follows a dot, its schema token is not in schemaFor), pg_catalog.current_setting is left as written, the wrapper''s extra JOIN entities is rewritten like the others, and the signature is unchanged. Needed: a way for the catalog or provisioner config to name the row-filter predicate (or pass a generator) and, if the predicate lives in a module schema, the app role''s EXECUTE on it.'
+    - title: Index confirmed_by_profile_id?
+      id: X03I
+      date: "2026-10-30"
+      tags:
+        - type:optimization
+        - priority:low
+        - effort:small
+        - plan/phase:identity-engine-proof-remediation
+        - plan/slug:identity-model-impl
+      text: 'model/migrations/0001_baseline.sql: profile_policy_confirmations.confirmed_by_profile_id is a foreign key to profiles(entity_id) ON DELETE RESTRICT with no supporting index (the primary key leads with profile_id; profile_policy_confirmations_party_id_idx leads with party_id). Deleting a profile row therefore scans profile_policy_confirmations to evaluate the RESTRICT check. Profile deletion is rare so the cost is low today; add an index on confirmed_by_profile_id only if profile deletes or bulk cleanup become routine.'
+    - title: 'mod-users adoption: lockProfile uses dblock.N'
+      id: T9ZL
+      date: "2026-10-30"
+      tags:
+        - type:enhancement
+        - priority:medium
+        - effort:small
+        - plan/phase:identity-engine-proof-remediation
+        - plan/slug:identity-model-impl
+      text: 'mod-users adoption: lockProfile uses dblock.New(tx).GetProfileByEntityIDForUpdate with coredb.Profile conversion; bootstrap createOrganization uses svcs.Organization.CreateInTx(ctx, tx, in, service.WithoutOwner()) plus ObserveAfterCommit after commit; dropPolicyConfirmations needs no change.'
+    - title: mod-repos does not build against current mod-
+      id: pyAX
+      date: "2026-10-30"
+      tags:
+        - type:bug
+        - priority:medium
+        - effort:medium
+        - plan/phase:identity-engine-proof-remediation
+        - plan/slug:identity-model-impl
+      text: mod-repos does not build against current mod-core even before this task; sibling-side issue, not filed as a followup.
+    - title: OrganizationServicer (exported interface tha…
+      id: U6SE
+      date: "2026-10-30"
+      tags:
+        - type:style
+        - priority:medium
+        - effort:small
+        - plan/phase:identity-engine-proof-remediation
+        - plan/slug:identity-model-impl
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: api/service/organization.go
+        lines: 72-79
+        severity: major
+        confidence: high
+        concerns: architecture
+        description:
+          OrganizationServicer (exported interface that httpapi handlers and sibling-module fakes implement) gained CreateInTx. Adding a method to an exported interface breaks every external implementer or fake at compile time (api/httpapi/mock_test.go had to be edited). Task 007 deliberately kept the row-lock query out of coredb.Querier for exactly this reason (sibling fakes), so the same no-breaking-change principle is applied inconsistently. AGENTS.md documents the new method but does not flag it as a consumer-facing break.
+        recommendation:
+          Keep OrganizationServicer unchanged and expose CreateInTx on the concrete *OrganizationService or on a new narrow interface (for example OrganizationInTxCreator). If the widening is accepted, state it explicitly as a breaking interface change in AGENTS.md and the phase report so sibling modules (mod-users, mod-authz, app-mfmanager) are told to extend their fakes.
+    - title: The three pg_catalog.current_setting(...) ca…
+      id: UlWW
+      date: "2026-10-30"
+      tags:
+        - type:optimization
+        - priority:low
+        - effort:small
+        - plan/phase:identity-engine-proof-remediation
+        - plan/slug:identity-model-impl
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: api/authz/setup/row_filter.go
+        lines: 35-42
+        severity: minor
+        confidence: medium
+        concerns: efficiency
+        description:
+          The three pg_catalog.current_setting(...) calls, NULLIF and the BIGINT/BOOLEAN casts are STABLE expressions with constant arguments but sit directly in the per-row WHERE call, so they are re-evaluated for every candidate row (3 GUC lookups plus 3 casts per row). For a wildcard actor this is every row of the type. They are transaction-invariant.
+        recommendation:
+          Hoist them into a once-evaluated source, for example a CROSS JOIN against (SELECT NULLIF(...)::BIGINT AS sid, NULLIF(...)::BIGINT AS cid, NULLIF(...)::BOOLEAN AS sys) rf_auth (planned as a single-row scan, evaluated once) and pass rf_auth.sid etc. to the predicate. Update golden SQL.
+    - title: authz.go and AGENTS.md state that an impleme…
+      id: 7Bb9
+      date: "2026-10-30"
+      tags:
+        - type:documentation
+        - priority:medium
+        - effort:small
+        - plan/phase:identity-engine-proof-remediation
+        - plan/slug:identity-model-impl
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: api/authz/setup/row_filter.go
+        lines: 60-100
+        severity: minor
+        confidence: medium
+        concerns: correctness
+        description:
+          authz.go and AGENTS.md state that an implementation-level prelude gate is skipped for
+          system-actor and anonymous contexts. The hook passes p_system_actor but no anonymous
+          indicator. The predicate can only infer anonymity from p_actor_entity_id, because
+          anonymous also binds session 0, credential 0 and system_actor false. A module that mirrors
+          Authorize's anonymous exemption therefore has to look up the anonymous profile inside the
+          predicate, and one that does not will see list and single-row results disagree for
+          anonymous. The contract does not say this.
+        recommendation:
+          State in the RowFilterGenerator contract that anonymity must be derived from
+          p_actor_entity_id (holder in system_actors with slug 'anonymous'). Alternatively, document
+          that anonymous is outside the gate on both sides.
+    - title: BindAuthInputs costs one extra DB round trip…
+      id: PtOU
+      date: "2026-10-30"
+      tags:
+        - type:optimization
+        - priority:low
+        - effort:medium
+        - plan/phase:identity-engine-proof-remediation
+        - plan/slug:identity-model-impl
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: api/authz/setup/row_filter.go
+        lines: 203-217
+        severity: suggestion
+        confidence: medium
+        concerns: efficiency
+        description:
+          BindAuthInputs costs one extra DB round trip per transaction (a SELECT with three set_config calls) before the list queries. Small constant, and only paid by modules using the hook, but it is per request.
+        recommendation:
+          Where the caller already issues a first statement in the tx, offer a pgx.Batch-based variant (or queue the bind in the same batch as the first query) to avoid the extra round trip; otherwise accept.
+    - title: Baseline edited in place (core_is_operator_p…
+      id: znLa
+      date: "2026-10-30"
+      tags:
+        - type:documentation
+        - priority:low
+        - effort:small
+        - plan/phase:identity-engine-proof-remediation
+        - plan/slug:identity-model-impl
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: model/migrations/0001_baseline.sql
+        lines: 1628-1665
+        severity: suggestion
+        confidence: medium
+        concerns: architecture
+        description:
+          Baseline edited in place (core_is_operator_profile tightened, profile_policy_confirmations_party_id_idx added), which conforms to the pre-release policy. The function tightening changes results for consumers (ended or suspended profiles, disabled holders and the anonymous profile are now excluded) and is recorded in the SQL comment, model/README.md and type-entities.md, but not called out as a behaviour change for downstream databases that already applied the baseline.
+        recommendation:
+          Mention in the phase report or AGENTS.md that existing dev databases must be rebuilt to pick up the in-place baseline edits.
+    - title: mfmanager rewriter misses 2 canonicals
+      id: MnLo
+      date: "2026-10-30"
+      tags:
+        - type:security
+        - priority:high
+        - effort:small
+        - plan/phase:identity-engine-proof-remediation
+        - plan/slug:identity-model-impl
+      text: 'needs-sibling: app-mfmanager. app-mfmanager api/pgownership/accessfuncs.go lists accessFuncCanonicalRelations (entities, grants, authz_actor_group_members, authz_target_group_members, types) and the single accessFuncCanonicalFunction type_is_or_descends_from, but mod-core''s setup.GrantTableGenerator output (api/authz/setup/grant_table.go; canonical lists in api/authz/setup/qualify.go) also names authz_operations (own arm''s ownership_confers test) and calls profile_own_subject. generateAccessFuncSQL only rewrites and re-scans names in its own map, so in managed mode both are emitted bare into the private-schema access functions and re-resolve against the calling app''s search_path, the shadowing hole the qualification exists to close (a shadow authz_operations or profile_own_subject could widen the own arm). TestGeneratedAccessFuncs_NameOnlyKnownRelations already fails on authz_operations against the current mod-core generator. Fix: add authz_operations to accessFuncCanonicalRelations and make accessFuncCanonicalFunction a list holding type_is_or_descends_from and profile_own_subject, resolving each via resolveFunctionSchema.'
+    - title: 'Ddx9 (mod-users store): mod-core part resolve'
+      id: 8hQB
+      date: "2026-10-30"
+      tags:
+        - type:security
+        - priority:high
+        - effort:medium
+        - plan/phase:identity-engine-proof-remediation
+        - plan/slug:identity-model-impl
+      text: 'Ddx9 (mod-users store): mod-core part resolved; decide whether it stays open for mod-users adoption (access_row_permitted predicate migration, ApplyFuncs wiring, BindAuthInputs in list transactions, paritytest extension).'
+    - title: 'needs-sibling: mod-users adopt SystemActor'
+      id: FZSa
+      date: "2026-10-30"
+      tags:
+        - type:security
+        - priority:high
+        - effort:medium
+        - plan/phase:identity-engine-proof-remediation
+        - plan/slug:identity-model-impl
+      text: 'needs-sibling: mod-users. opctx.AuthContext now has an explicit SystemActor marker (set only by opctx.WithSystemActor; read with opctx.IsSystemActor). mod-users builds trust-bearing sessionless contexts with opctx.WithAuthContext and no marker: api/internal/service/helpers.go withActingProfile (sign-up flows) and api/internal/handlers/auth/oidc_flows.go (the actCtx built after the idp_jit profile is created). No production code in any sibling plan worktree calls opctx.WithSystemActor. mod-users'' gated() in api/internal/authz/authz.go infers a trusted system actor from SessionID == 0 && CredentialID == 0; it should key on opctx.IsSystemActor instead. Doing so makes those sessionless user contexts lose the assurance and owning-party exemption (the intended fail-closed outcome), so each such builder must be reviewed: a flow acting for a real user without a session should not be exempt, and a genuine system flow should use opctx.WithSystemActor. Also adopt setup.BindAuthInputs, which now binds the marker as the predicate''s p_system_actor argument.'
+    - title: Group-member trigger re-checks held grants
+      id: U1kB
+      date: "2026-10-30"
+      tags:
+        - type:bug
+        - priority:medium
+        - effort:medium
+        - plan/phase:identity-engine-proof-remediation
+        - plan/slug:identity-model-impl
+      text: 'needs-sibling: mod-authz. check_target_group_member_operator in model/migrations/0504_authz_target_group_members.sql evaluates NOT authz_is_operator_actor(g.actor_id) for every existing entity-scope grant over the group chain whenever a type entity is added under a group. Since core_is_operator_profile now returns false for ended or suspended operator profiles and for profiles of disabled holders, a grant that was legitimately created for an operator profile that later ended, was suspended or was disabled makes adding a type entity under that group fail with MF501 operator_actor_required until the stale grant is removed. Grant inserts are unaffected (grants are immutable, the operator trigger fires only on INSERT). Decide whether this fail-closed behaviour is intended or whether the membership trigger should judge only grants held by live actors.'
+    - title: BindAuthInputs overwrites the transaction-lo…
+      id: aQow
+      date: "2026-10-30"
+      tags:
+        - type:security
+        - priority:low
+        - effort:small
+        - plan/phase:identity-engine-proof-remediation
+        - plan/slug:identity-model-impl
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: api/authz/setup/row_filter.go
+        lines: 576-607
+        severity: minor
+        confidence: medium
+        concerns: security
+        description:
+          BindAuthInputs overwrites the transaction-local settings only on success. If a
+          transaction is bound once for an elevated context (system actor, so
+          authz_system_actor = true) and later list queries in the same transaction serve a
+          de-escalated or different context, a missing re-bind (or a BindAuthInputs call that
+          returns the "no AuthContext" error, which leaves the earlier values in place) leaves
+          the previous trusted values in force. A predicate then sees p_system_actor = true
+          and lists gated rows. The doc says binding again overwrites but offers no way to
+          clear a binding, and the failure path does not clear it.
+        recommendation:
+          On the no-AuthContext error path (and ideally via an exported UnbindAuthInputs),
+          reset all three settings to empty so they read as NULL (fail closed). Document that
+          one transaction must serve one request context.
+    - title: AuthContext.SystemActor is an exported field…
+      id: erS4
+      date: "2026-10-30"
+      tags:
+        - type:security
+        - priority:low
+        - effort:medium
+        - plan/phase:identity-engine-proof-remediation
+        - plan/slug:identity-model-impl
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: api/opctx/opctx.go
+        lines: 74-87, 117-138
+        severity: minor
+        confidence: medium
+        concerns: security
+        description:
+          AuthContext.SystemActor is an exported field, so any code in the process can mint a
+          trusted system-actor context through opctx.WithAuthContext, not only WithSystemActor;
+          "set by nothing else in this module" is a convention, not an enforced property. IsSystemActor
+          fails closed for anonymous, impersonating and non-positive-profile contexts, but it does
+          not verify that the profile actually belongs to a system actor, so a bug or a
+          misconstructed context in middleware (for example copying a struct literal with the
+          field set) grants the assurance-gate and row-filter exemption without authentication.
+        recommendation:
+          Make the marker unexported with a constructor (or keep a private context key set only
+          by WithSystemActor, with WithAuthContext stripping it), and add a test that
+          WithAuthContext of a caller-built value cannot yield IsSystemActor true. If the field
+          must stay exported, state which packages may set it and lint for other writers.
+    - title: The settings are ordinary custom GUCs (modul…
+      id: 6nAj
+      date: "2026-10-30"
+      tags:
+        - type:security
+        - priority:low
+        - effort:small
+        - plan/phase:identity-engine-proof-remediation
+        - plan/slug:identity-model-impl
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: api/authz/setup/row_filter.go
+        lines: 425-432, 576-607
+        severity: suggestion
+        confidence: medium
+        concerns: security
+        description:
+          The settings are ordinary custom GUCs (moduleforge.*) that any session able to run
+          SQL can set, including with session scope (set_config(..., false)). A session-level
+          value persists across transactions on a pooled connection; NULLIF only handles the
+          empty string, so a leftover session-level 'true' would be read as a bound system
+          actor in an unbound transaction. Requires an attacker or bug able to execute SQL on
+          the connection, so exploitability is low, and the trust model ("as trustworthy as the
+          code that makes it") is documented. A malformed value for the boolean or bigint
+          cast raises an error (fail closed).
+        recommendation:
+          Consider having BindAuthInputs or pool connection reset ensure no session-level
+          value exists (for example RESET on connection release), and add a note to the
+          predicate contract that p_system_actor = true must only be honoured together with
+          the module's own checks. Optionally add a per-transaction nonce setting.
+    - title: Unbound-call safety depends entirely on each…
+      id: 8FYk
+      date: "2026-10-30"
+      tags:
+        - type:security
+        - priority:low
+        - effort:medium
+        - plan/phase:identity-engine-proof-remediation
+        - plan/slug:identity-model-impl
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: api/authz/setup/row_filter.go
+        lines: 469-493
+        severity: suggestion
+        confidence: medium
+        concerns: security
+        description:
+          Unbound-call safety depends entirely on each module's predicate treating NULL
+          session, credential and system-actor inputs as untrusted. The contract is documented
+          and the generator drops NULL/false results, but a predicate written as
+          "p_system_actor IS NOT FALSE" or "COALESCE(p_system_actor, true)" would fail open for
+          callers that skipped BindAuthInputs. Nothing in mod-core enforces the fail-closed
+          reading.
+        recommendation:
+          Provide a reusable conformance helper (in paritytest) that calls the predicate with
+          all-NULL inputs against a gated row and asserts a non-true result.
+    - title: Hardened core_is_operator_profile still retu…
+      id: OUgZ
+      date: "2026-10-30"
+      tags:
+        - type:security
+        - priority:low
+        - effort:small
+        - plan/phase:identity-engine-proof-remediation
+        - plan/slug:identity-model-impl
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: model/migrations/0001_baseline.sql
+        lines: 1651-1668
+        severity: suggestion
+        confidence: low
+        concerns: security
+        description:
+          Hardened core_is_operator_profile still returns true for status 'invited' operator-party
+          profiles, so an invited, not-yet-accepted profile counts as an operator (wildcard arm)
+          until accepted. This is documented as intentional, but it extends operator authority to a
+          profile whose holder has not authenticated into it. The function remains SECURITY INVOKER
+          with search_path pinned to public, pg_temp and schema-qualified references (good); the
+          anonymous, disabled-principal, ended and suspended exclusions are correct.
+        recommendation:
+          Confirm that invited-profile operator status is required; if only the pre-acceptance grant
+          case needs it, consider restricting wildcard authority to active profiles.
+    - title: OrganizationServicer.CreateInTx (added to th…
+      id: ujE9
+      date: "2026-10-30"
+      tags:
+        - type:security
+        - priority:low
+        - effort:small
+        - plan/phase:identity-engine-proof-remediation
+        - plan/slug:identity-model-impl
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: api/service/organization.go
+        lines: 150-190
+        severity: suggestion
+        confidence: medium
+        concerns: security
+        description:
+          OrganizationServicer.CreateInTx (added to the exported interface) performs no
+          authorization and sits on the same interface that httpapi handlers consume, so a handler
+          author could call it by mistake and bypass the Authorizer. The doc comment states the
+          trust model, and the repo already has the same pattern for CreateServiceAccountInTx.
+        recommendation:
+          Keep CreateInTx off the handler-facing interface (a separate narrow interface for
+          composing callers) or add an architecture test forbidding httpapi handlers from
+          referencing it.
