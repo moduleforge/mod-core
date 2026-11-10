@@ -623,5 +623,6 @@ phases:
             - gQeA
           git:
             branch: plan/identity-model-impl-12-001
-            commit: []
+            commit:
+                - 50f7652
             merge: null
