@@ -76,6 +76,7 @@ items:
         recommendation:
           Acceptable as is; consider a lint or test asserting handlers never call
           *InTx methods.
+        Open question for the user (gate evaluation, quoted data): evaluator proposed dismissing as a duplicate of open backlog item ujE9 (related U6SE); a type:security dismiss is never applied automatically. Options: promote or dismiss as duplicate of ujE9. Recommended: dismiss as duplicate once ujE9 is confirmed to cover it.
     - title: Slug is interpolated via Sprintf into the ac…
       id: SYUI
       date: "2026-11-10"
