@@ -476,8 +476,11 @@ Computing liveness per request replaces three families of cascade-revocation tri
   `grants(actor_id, operation_id) WHERE scope='owned'`. ActorChain recursion is unchanged and is
   seeded with one profile.
 - **Wildcard and type-entity grants** may be held only by operator actors: profiles whose party is
-  the operator party, system actors' profiles, service accounts owned by the operator party, or
-  groups owned by the operator party. A DB trigger checks direct actors; the service layer checks
+  the operator party, system actors' profiles (except the anonymous system actor's), service
+  accounts owned by the operator party, or groups owned by the operator party. Never true for a
+  profile whose `status` is `ended` or `suspended` (`invited` and `active` qualify), for a profile
+  whose holder has `principals.disabled_at` set, or for the anonymous system actor's profile; see
+  [`core_is_operator_profile`](type-entities.md#the-identity-functions). A DB trigger checks direct actors; the service layer checks
   group composition. Global type grants (admin-equivalent before this design) become tenant-scoped owned-scope
   grants for everyone else.
 - **Tenant-strict deployments:** `allow_byo_identity=false` makes every user managed, so no personal
