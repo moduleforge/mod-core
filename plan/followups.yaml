@@ -952,3 +952,83 @@ items:
           Keep CreateInTx off the handler-facing interface (a separate narrow interface for
           composing callers) or add an architecture test forbidding httpapi handlers from
           referencing it.
+    - title: The row filter trusts transaction-local cust…
+      id: 427c
+      date: "2026-11-10"
+      tags:
+        - type:security
+        - priority:low
+        - effort:medium
+        - plan/phase:identity-final-coordination
+        - plan/slug:identity-model-impl
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: api/authz/setup/row_filter.go
+        lines: BindAuthInputs, rowFilterTemplate
+        severity: minor
+        confidence: medium
+        concerns: security
+        description:
+          The row filter trusts transaction-local custom GUCs (moduleforge.authz_*)
+          that any SQL executed on the connection can set (custom GUCs are not
+          privilege-protected). Code or injected SQL in the same transaction can
+          set authz_system_actor to true and widen the list. The docs state the
+          binding is as trustworthy as the code making it, so this is a known and
+          accepted trust assumption, and exploitation needs prior SQL execution.
+          Unbound NULL fails closed only if the module predicate is written that
+          way; mod-core cannot enforce this.
+        recommendation:
+          Keep the documented caveat. Optionally have modules treat p_system_actor
+          true as sufficient only together with a positive session-free check, and
+          add a parity test that an unbound call returns zero gated rows.
+        Open question for the user (gate evaluation, quoted data): evaluator proposed dismissing as a duplicate of open backlog items 6nAj and 8FYk; a type:security dismiss is never applied automatically. Options: promote (keep) or dismiss as duplicate of 6nAj/8FYk. Recommended: dismiss as duplicate once 6nAj/8FYk are confirmed to cover it.
+    - title: CreateInTx, which does not call the Authoriz…
+      id: 3Loc
+      date: "2026-11-10"
+      tags:
+        - type:security
+        - priority:low
+        - effort:small
+        - plan/phase:identity-final-coordination
+        - plan/slug:identity-model-impl
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: api/service/organization.go
+        lines: 75-77, 176-187
+        severity: suggestion
+        confidence: medium
+        concerns: security
+        description:
+          CreateInTx, which does not call the Authorizer, is added to the
+          OrganizationServicer interface, so any holder of the interface (including
+          HTTP handler wiring) can reach a non-authorizing create. This matches the
+          existing NaturalPersonService.CreateInTx pattern and is documented, and
+          no handler call site was found in the diff.
+        recommendation:
+          Acceptable as is; consider a lint or test asserting handlers never call
+          *InTx methods.
+        Open question for the user (gate evaluation, quoted data): evaluator proposed dismissing as a duplicate of open backlog item ujE9 (related U6SE); a type:security dismiss is never applied automatically. Options: promote or dismiss as duplicate of ujE9. Recommended: dismiss as duplicate once ujE9 is confirmed to cover it.
+    - title: Slug is interpolated via Sprintf into the ac…
+      id: SYUI
+      date: "2026-11-10"
+      tags:
+        - type:security
+        - priority:low
+        - effort:small
+        - plan/phase:identity-final-coordination
+        - plan/slug:identity-model-impl
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: api/authz/setup/paritytest/paritytest.go
+        lines: 143
+        severity: suggestion
+        confidence: low
+        concerns: security
+        description:
+          Slug is interpolated via Sprintf into the accessible_%s_ids_for_actor
+          call. Test-support package with caller-supplied slugs only, not
+          reachable from request input.
+        recommendation:
+          Validate slug against a lower_snake_case pattern for consistency with
+          validateRowFilterName.
+        Open question for the user (gate evaluation, quoted data): evaluator found this already fixed (slugPattern ^[a-z][a-z0-9_]*$ validated in Compare at paritytest.go:65-86 before the Sprintf); a type:security dismiss is never applied automatically. Options: promote or dismiss as already fixed. Recommended: dismiss as already fixed.
