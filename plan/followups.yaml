@@ -997,3 +997,11 @@ items:
           Validate slug against a lower_snake_case pattern for consistency with
           validateRowFilterName.
         Open question for the user (gate evaluation, quoted data): evaluator found this already fixed (slugPattern ^[a-z][a-z0-9_]*$ validated in Compare at paritytest.go:65-86 before the Sprintf); a type:security dismiss is never applied automatically. Options: promote or dismiss as already fixed. Recommended: dismiss as already fixed.
+    - title: Bump docs/mf-standards pin after UFNq/HIaZ
+      id: PZ31
+      date: "2026-11-10"
+      tags:
+        - type:enhancement
+        - priority:low
+        - effort:small
+      text: From identity-model-impl phase 5 task 002 (decision D28). docs-mf-standards followups UFNq and HIaZ are still open. When they land, bump the docs/mf-standards submodule pin in mod-core (and each other participant repository whose pin the task report lists) so shared-standards wording matches the identity model. Until then the pin stays as is.
