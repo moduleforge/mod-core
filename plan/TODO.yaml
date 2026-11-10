@@ -3,7 +3,7 @@ version: 1
 title: ""
 remediation:
     rounds: 6
-    tasks_added: 13
+    tasks_added: 14
 phases:
     - number: 1
       slug: auth-context-and-authz-contract
@@ -609,5 +609,18 @@ phases:
       slug: remediation-06
       title: Remediation Round 6
       kind: remediation
+      tasks_added: 1
       remediates_phase: 5
-      tasks: []
+      tasks:
+        - number: 1
+          slug: qualify-adr-operator-actor-list
+          title: Qualify the ADR's Operator-Actor List for Wildcard and Type-Entity Grants
+          path: phase-12-remediation-06/001-qualify-adr-operator-actor-list.md
+          done: false
+          tier: sonnet-low
+          findings:
+            - gQeA
+          git:
+            branch: null
+            commit: []
+            merge: null
