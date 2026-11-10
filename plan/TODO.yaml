@@ -261,11 +261,13 @@ phases:
           slug: cross-project-coordinating-scan
           title: Cross-Project Coordinating Scan and ADR Status
           path: phase-05-identity-final-coordination/002-cross-project-coordinating-scan.md
-          done: false
+          done: true
           tier: sonnet-med
+          digest: 'Cross-project coordinating scan complete; all nine participants done; ADR status set to Implemented 2026-11-09; FK note reconciled (mod-tokens six re-keyed plus one new device_credentials key; mod-billing eight folded into 0900_schema.sql); lock-reason note checked (no ADR enumeration); app-mfmanager claims not contradicted; O75M fix verified. Proposed cross-project followups (not filed): app-mfmanager stale protected roots; mod-core docs/mf-standards pin bump after UFNq and HIaZ.'
           git:
             branch: plan/identity-model-impl-05-002
-            commit: []
+            commit:
+                - 5fb26cceb2620c5442280c5e50572abb6eedb30c
             merge: null
         - number: 3
           slug: close-superseded-followups
