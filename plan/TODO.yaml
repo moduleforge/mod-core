@@ -617,11 +617,12 @@ phases:
           slug: qualify-adr-operator-actor-list
           title: Qualify the ADR's Operator-Actor List for Wildcard and Type-Entity Grants
           path: phase-12-remediation-06/001-qualify-adr-operator-actor-list.md
-          done: false
+          done: true
           tier: sonnet-low
           findings:
             - gQeA
           git:
-            branch: null
-            commit: []
+            branch: plan/identity-model-impl-12-001
+            commit:
+                - 50f7652
             merge: null
