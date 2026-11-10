@@ -608,6 +608,7 @@ phases:
     - number: 12
       slug: remediation-06
       title: Remediation Round 6
+      diff_base: 1f2984a7882bcacecf7f430671ff7855466aedc1
       kind: remediation
       tasks_added: 1
       remediates_phase: 5
