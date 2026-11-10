@@ -268,7 +268,7 @@ phases:
             branch: plan/identity-model-impl-05-002
             commit:
                 - 5fb26cceb2620c5442280c5e50572abb6eedb30c
-            merge: null
+            merge: efee37c2d2a3e6860863c614af279489799e090a
         - number: 3
           slug: close-superseded-followups
           title: Close Superseded Followups ygkL and rHzV
