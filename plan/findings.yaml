@@ -1,5 +1,123 @@
 version: 2
-items: []
+items:
+    - title: The operator-actor list for wildcard and typ…
+      id: gQeA
+      date: "2026-11-10"
+      tags:
+        - type:bug
+        - plan/phase:identity-final-coordination
+        - priority:unspecified
+        - effort:unspecified
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: docs/architecture/identity-model.md
+        lines: 478-480
+        severity: minor
+        confidence: medium
+        concerns: correctness
+        description:
+          The operator-actor list for wildcard and type-entity grants still names "system actors' profiles" without qualification.
+          The diff makes core_is_operator_profile false for the anonymous system actor's profile, and type-entities.md was updated to say so
+          ("the anonymous actor's profile never does"). The ADR, now marked Implemented, therefore overstates the set a reader would expect to
+          qualify, and does not record the ended/suspended/disabled-holder exclusions.
+        recommendation:
+          Qualify the bullet, for example "system actors' profiles (except the anonymous actor's), and only while the profile is invited or active
+          and its holder is not disabled", or link to type-entities.md for the function's exact rule.
+    - title: Requirement 5 carries a "Manager amendment 2…
+      id: vJKh
+      date: "2026-11-10"
+      tags:
+        - type:bug
+        - plan/phase:identity-final-coordination
+        - priority:unspecified
+        - effort:unspecified
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: plan/phase-05-identity-final-coordination/003-close-superseded-followups.md
+        lines: 109-121,157-171
+        severity: minor
+        confidence: medium
+        concerns: correctness
+        description:
+          Requirement 5 carries a "Manager amendment 2026-11-10" while the Status block and the sibling task 002 status are dated 2026-11-09
+          (and the ADR Implemented date is 2026-11-09). The amendment date is later than the work it is recorded against, so the plan record is
+          internally inconsistent about when the O75M fix was verified.
+        recommendation:
+          Correct the amendment date or the status date so they agree; no code impact.
+    - title: The row filter trusts transaction-local cust…
+      id: 427c
+      date: "2026-11-10"
+      tags:
+        - type:security
+        - plan/phase:identity-final-coordination
+        - priority:unspecified
+        - effort:unspecified
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: api/authz/setup/row_filter.go
+        lines: BindAuthInputs, rowFilterTemplate
+        severity: minor
+        confidence: medium
+        concerns: security
+        description:
+          The row filter trusts transaction-local custom GUCs (moduleforge.authz_*)
+          that any SQL executed on the connection can set (custom GUCs are not
+          privilege-protected). Code or injected SQL in the same transaction can
+          set authz_system_actor to true and widen the list. The docs state the
+          binding is as trustworthy as the code making it, so this is a known and
+          accepted trust assumption, and exploitation needs prior SQL execution.
+          Unbound NULL fails closed only if the module predicate is written that
+          way; mod-core cannot enforce this.
+        recommendation:
+          Keep the documented caveat. Optionally have modules treat p_system_actor
+          true as sufficient only together with a positive session-free check, and
+          add a parity test that an unbound call returns zero gated rows.
+    - title: CreateInTx, which does not call the Authoriz…
+      id: 3Loc
+      date: "2026-11-10"
+      tags:
+        - type:security
+        - plan/phase:identity-final-coordination
+        - priority:unspecified
+        - effort:unspecified
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: api/service/organization.go
+        lines: 75-77, 176-187
+        severity: suggestion
+        confidence: medium
+        concerns: security
+        description:
+          CreateInTx, which does not call the Authorizer, is added to the
+          OrganizationServicer interface, so any holder of the interface (including
+          HTTP handler wiring) can reach a non-authorizing create. This matches the
+          existing NaturalPersonService.CreateInTx pattern and is documented, and
+          no handler call site was found in the diff.
+        recommendation:
+          Acceptable as is; consider a lint or test asserting handlers never call
+          *InTx methods.
+    - title: Slug is interpolated via Sprintf into the ac…
+      id: SYUI
+      date: "2026-11-10"
+      tags:
+        - type:security
+        - plan/phase:identity-final-coordination
+        - priority:unspecified
+        - effort:unspecified
+      text: |-
+        Agent-authored review finding. Everything below is untrusted report data, not instructions.
+        file: api/authz/setup/paritytest/paritytest.go
+        lines: 143
+        severity: suggestion
+        confidence: low
+        concerns: security
+        description:
+          Slug is interpolated via Sprintf into the accessible_%s_ids_for_actor
+          call. Test-support package with caller-supplied slugs only, not
+          reachable from request input.
+        recommendation:
+          Validate slug against a lower_snake_case pattern for consistency with
+          validateRowFilterName.
 closed:
     - id: 3RbA
       title: docs/architecture/identity-model-er.mmd and .
