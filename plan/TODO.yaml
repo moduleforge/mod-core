@@ -275,6 +275,7 @@ phases:
           path: phase-05-identity-final-coordination/003-close-superseded-followups.md
           done: false
           tier: haiku-med
+          digest: 'Verified resolution of ygkL (ddb4d6a), rHzV (feb6002), Uure (3484994) as ancestors of mod-core main ccd4359; O75M fix e3271710 verified, no removal requested. Manager removal proposals (not executed by the agent): followups_remove ygkL, rHzV, Uure with resolved_by per task doc, then followups_reconcile; O75M removal deferred to manager. Requirement-5 dispositions for the manager: ldm9 and h416 proposed removal (ldm9 identity to be confirmed); C6w8 pending check; 3T6R, vLTf, ogPn proposed patches.'
           git:
             branch: null
             commit: []
