@@ -99,6 +99,7 @@ items:
         recommendation:
           Validate slug against a lower_snake_case pattern for consistency with
           validateRowFilterName.
+        Open question for the user (gate evaluation, quoted data): evaluator found this already fixed (slugPattern ^[a-z][a-z0-9_]*$ validated in Compare at paritytest.go:65-86 before the Sprintf); a type:security dismiss is never applied automatically. Options: promote or dismiss as already fixed. Recommended: dismiss as already fixed.
 closed:
     - id: 3RbA
       title: docs/architecture/identity-model-er.mmd and .
