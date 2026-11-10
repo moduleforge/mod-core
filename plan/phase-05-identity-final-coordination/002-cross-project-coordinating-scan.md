@@ -185,3 +185,11 @@ task can run in parallel with task 001.
 
 - After the participant completion check and the term scan, before any edit.
 - After the ADR edit.
+
+## Status
+
+- Outcome: succeeded (2026-11-09). The only repository file changed is `docs/architecture/identity-model.md`; no sibling repository was edited.
+- Participants: all nine other participants have every task done on their plan worktree and merged into `main`. The expected final phases and drift-scan tasks are done (users 11, authz 16, audit 22, tokens 33, billing 43, workflows 52, tasks 62, repos 73, mfmanager 84).
+- ADR edits: status line now reads Accepted 2026-10-18, Implemented 2026-11-09; the superseded-docs "current schema" sentences are removed; the migration-notes pointer is reworded as history; the Related-documents entries for entity ownership and type-level authorization are corrected; the Context "Today" wording and two other "today/existing" phrases are reworded as history; the foreign-key note records that mod-billing's migrations are folded into `0900_schema.sql` and that mod-tokens has a seventh profile foreign key (`device_credentials.authorized_by_profile_id`) that is not one of the six re-keyed keys (followup `Dklm`).
+- Cross-plan facts D21 to D27 and D29 confirmed against merged code. The migration-mapping rows are delivered, except the `ygkL`/`rHzV` closure row, which is task 003's. The scan report and proposed followups are in the structured report.
+- Validation: the `rg` for "not yet implemented", "Until it is implemented" and "Design only" returns no match; `git diff --stat` touches only `docs/architecture/identity-model.md`; `docs/mf-standards` diff is empty.
