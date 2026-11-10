@@ -25,3 +25,7 @@ Target file: `docs/architecture/identity-model.md` only.
 ## References
 
 - Finding gQeA in this plan's `plan/findings.yaml`.
+
+## Status
+
+succeeded 2026-11-09. Qualified the operator-actor bullet in docs/architecture/identity-model.md; verified against core_is_operator_profile in model/migrations/0001_baseline.sql. Validation passed.
