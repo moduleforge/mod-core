@@ -51,6 +51,7 @@ items:
           Keep the documented caveat. Optionally have modules treat p_system_actor
           true as sufficient only together with a positive session-free check, and
           add a parity test that an unbound call returns zero gated rows.
+        Open question for the user (gate evaluation, quoted data): evaluator proposed dismissing as a duplicate of open backlog items 6nAj and 8FYk; a type:security dismiss is never applied automatically. Options: promote (keep) or dismiss as duplicate of 6nAj/8FYk. Recommended: dismiss as duplicate once 6nAj/8FYk are confirmed to cover it.
     - title: CreateInTx, which does not call the Authoriz…
       id: 3Loc
       date: "2026-11-10"
