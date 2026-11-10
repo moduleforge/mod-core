@@ -109,9 +109,13 @@ The task depends on tasks 001 and 002. Run it after both.
    title of at most 45 characters, tags, text). Removing only the item whose resolution is verified
    is acceptable.
 5. **Report the other identity-related mod-core followups; propose no removal.**
-   - `O75M` (`core_is_operator_profile` counts the anonymous profile) is not resolved by this plan:
-     the owner left it open (execution-order contradiction C10). Confirm it is still open and that
-     mod-authz's explicit exclusion (A11) is in place. (`Uure` is closed by requirement 3.)
+   - `O75M` (`core_is_operator_profile` counts the anonymous profile): (Manager amendment
+     2026-11-10.) It was originally left open (execution-order contradiction C10), but phase 11 task
+     002 (`harden-core-is-operator-profile`, commit `e3271710`) has since fixed it in mod-core and
+     the followup carries that resolution pin. Verify the fix in the merged code (the function
+     excludes the anonymous profile) and mod-authz's explicit exclusion (A11); do NOT request
+     removal in this task: the manager removes it with `resolved_by` after verification.
+     (`Uure` is closed by requirement 3.)
    - These open followups name components this plan renamed or removed: `h416` and `C6w8`
      (corporations), `3T6R` (the corporation route), `ldm9` (`opctx.ActorEntityID`, corporations),
      `vLTf` (the instance arm wording) and `ogPn` (the Authorizer implementer list). For each one
