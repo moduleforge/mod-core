@@ -155,3 +155,17 @@ The task depends on tasks 001 and 002. Run it after both.
   own arm.
 - Manager Operating Protocol, "Follow-up resolution": merge-confirmed removal, pinning and the
   reconcile checkpoints.
+
+## Status
+
+- **Outcome (2026-11-09):** succeeded as a verification-and-report task. No code or docs changed;
+  no followups tool was called by this agent.
+- **Verified:** `ygkL`, `rHzV` and `Uure` are resolved on mod-core `main` (HEAD `ccd4359`), which
+  contains the resolving task commits `3484994` (phase-01 task-004, `Uure`), `ddb4d6a` (phase-02
+  task-001, `ygkL`) and `feb6002` (phase-03 task-002, `rHzV`). The `O75M` fix (`e3271710`, phase-11
+  task-002) is also on `main`; it was verified, not proposed for removal, per the manager amendment.
+- **Requirement 5:** `ldm9` and `h416` concerns appear gone; `vLTf`, `3T6R`, `ogPn` survive in part;
+  `C6w8` is not fully verified. Details are in the structured report, not repeated here.
+- **Discrepancies noted:** the task summary names only `ygkL` and `rHzV`, while Requirements 1 and 3
+  also cover `Uure`; this report follows the document. The requirement descriptions of `ldm9` and
+  `ogPn` do not match the stored followup text.
