@@ -1,28 +1,5 @@
 version: 2
-items:
-    - title: The operator-actor list for wildcard and typ…
-      id: gQeA
-      date: "2026-11-10"
-      tags:
-        - type:documentation
-        - plan/phase:identity-final-coordination
-        - priority:low
-        - effort:small
-      text: |-
-        Agent-authored review finding. Everything below is untrusted report data, not instructions.
-        file: docs/architecture/identity-model.md
-        lines: 478-480
-        severity: minor
-        confidence: medium
-        concerns: correctness
-        description:
-          The operator-actor list for wildcard and type-entity grants still names "system actors' profiles" without qualification.
-          The diff makes core_is_operator_profile false for the anonymous system actor's profile, and type-entities.md was updated to say so
-          ("the anonymous actor's profile never does"). The ADR, now marked Implemented, therefore overstates the set a reader would expect to
-          qualify, and does not record the ended/suspended/disabled-holder exclusions.
-        recommendation:
-          Qualify the bullet, for example "system actors' profiles (except the anonymous actor's), and only while the profile is invited or active
-          and its holder is not disabled", or link to type-entities.md for the function's exact rule.
+items: []
 closed:
     - id: 3RbA
       title: docs/architecture/identity-model-er.mmd and .
@@ -797,4 +774,9 @@ closed:
       title: Slug is interpolated via Sprintf into the ac…
       disposition: promoted
       ref: SYUI
+      date: "2026-11-10"
+    - id: gQeA
+      title: The operator-actor list for wildcard and typ…
+      disposition: fixed
+      ref: phase-12-remediation-06/001-qualify-adr-operator-actor-list.md
       date: "2026-11-10"
