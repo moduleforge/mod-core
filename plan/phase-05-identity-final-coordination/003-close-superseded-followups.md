@@ -109,9 +109,13 @@ The task depends on tasks 001 and 002. Run it after both.
    title of at most 45 characters, tags, text). Removing only the item whose resolution is verified
    is acceptable.
 5. **Report the other identity-related mod-core followups; propose no removal.**
-   - `O75M` (`core_is_operator_profile` counts the anonymous profile) is not resolved by this plan:
-     the owner left it open (execution-order contradiction C10). Confirm it is still open and that
-     mod-authz's explicit exclusion (A11) is in place. (`Uure` is closed by requirement 3.)
+   - `O75M` (`core_is_operator_profile` counts the anonymous profile): (Manager amendment
+     2026-11-10.) It was originally left open (execution-order contradiction C10), but phase 11 task
+     002 (`harden-core-is-operator-profile`, commit `e3271710`) has since fixed it in mod-core and
+     the followup carries that resolution pin. Verify the fix in the merged code (the function
+     excludes the anonymous profile) and mod-authz's explicit exclusion (A11); do NOT request
+     removal in this task: the manager removes it with `resolved_by` after verification.
+     (`Uure` is closed by requirement 3.)
    - These open followups name components this plan renamed or removed: `h416` and `C6w8`
      (corporations), `3T6R` (the corporation route), `ldm9` (`opctx.ActorEntityID`, corporations),
      `vLTf` (the instance arm wording) and `ogPn` (the Authorizer implementer list). For each one
@@ -151,3 +155,17 @@ The task depends on tasks 001 and 002. Run it after both.
   own arm.
 - Manager Operating Protocol, "Follow-up resolution": merge-confirmed removal, pinning and the
   reconcile checkpoints.
+
+## Status
+
+- **Outcome (2026-11-09):** succeeded as a verification-and-report task. No code or docs changed;
+  no followups tool was called by this agent.
+- **Verified:** `ygkL`, `rHzV` and `Uure` are resolved on mod-core `main` (HEAD `ccd4359`), which
+  contains the resolving task commits `3484994` (phase-01 task-004, `Uure`), `ddb4d6a` (phase-02
+  task-001, `ygkL`) and `feb6002` (phase-03 task-002, `rHzV`). The `O75M` fix (`e3271710`, phase-11
+  task-002) is also on `main`; it was verified, not proposed for removal, per the manager amendment.
+- **Requirement 5:** `ldm9` and `h416` concerns appear gone; `vLTf`, `3T6R`, `ogPn` survive in part;
+  `C6w8` is not fully verified. Details are in the structured report, not repeated here.
+- **Discrepancies noted:** the task summary names only `ygkL` and `rHzV`, while Requirements 1 and 3
+  also cover `Uure`; this report follows the document. The requirement descriptions of `ldm9` and
+  `ogPn` do not match the stored followup text.

@@ -2,8 +2,8 @@ slug: identity-model-impl
 version: 1
 title: ""
 remediation:
-    rounds: 5
-    tasks_added: 13
+    rounds: 6
+    tasks_added: 14
 phases:
     - number: 1
       slug: auth-context-and-authz-contract
@@ -261,22 +261,26 @@ phases:
           slug: cross-project-coordinating-scan
           title: Cross-Project Coordinating Scan and ADR Status
           path: phase-05-identity-final-coordination/002-cross-project-coordinating-scan.md
-          done: false
+          done: true
           tier: sonnet-med
+          digest: 'Cross-project coordinating scan complete; all nine participants done; ADR status set to Implemented 2026-11-09; FK note reconciled (mod-tokens six re-keyed plus one new device_credentials key; mod-billing eight folded into 0900_schema.sql); lock-reason note checked (no ADR enumeration); app-mfmanager claims not contradicted; O75M fix verified. Proposed cross-project followups (not filed): app-mfmanager stale protected roots; mod-core docs/mf-standards pin bump after UFNq and HIaZ.'
           git:
             branch: plan/identity-model-impl-05-002
-            commit: []
-            merge: null
+            commit:
+                - 5fb26cceb2620c5442280c5e50572abb6eedb30c
+            merge: efee37c2d2a3e6860863c614af279489799e090a
         - number: 3
           slug: close-superseded-followups
           title: Close Superseded Followups ygkL and rHzV
           path: phase-05-identity-final-coordination/003-close-superseded-followups.md
-          done: false
+          done: true
           tier: haiku-med
+          digest: 'Verified resolution of ygkL (ddb4d6a), rHzV (feb6002), Uure (3484994) as ancestors of mod-core main ccd4359; O75M fix e3271710 verified, no removal requested. Manager removal proposals (not executed by the agent): followups_remove ygkL, rHzV, Uure with resolved_by per task doc, then followups_reconcile; O75M removal deferred to manager. Requirement-5 dispositions for the manager: ldm9 and h416 proposed removal (ldm9 identity to be confirmed); C6w8 pending check; 3T6R, vLTf, ogPn proposed patches.'
           git:
-            branch: null
-            commit: []
-            merge: null
+            branch: plan/identity-model-impl-05-003
+            commit:
+                - 481c3987b4154103b3a78252816211f9b834220c
+            merge: cd604c355ef9eed244dd413cb4d5907c54ebac0a
     - number: 6
       slug: remediation-01
       title: Remediation Round 1
@@ -601,3 +605,24 @@ phases:
             commit:
                 - 69ccb37
             merge: 114dbb6dccd54ed813353ac7aa3963a5dd5fbd41
+    - number: 12
+      slug: remediation-06
+      title: Remediation Round 6
+      diff_base: 1f2984a7882bcacecf7f430671ff7855466aedc1
+      kind: remediation
+      tasks_added: 1
+      remediates_phase: 5
+      tasks:
+        - number: 1
+          slug: qualify-adr-operator-actor-list
+          title: Qualify the ADR's Operator-Actor List for Wildcard and Type-Entity Grants
+          path: phase-12-remediation-06/001-qualify-adr-operator-actor-list.md
+          done: true
+          tier: sonnet-low
+          findings:
+            - gQeA
+          git:
+            branch: plan/identity-model-impl-12-001
+            commit:
+                - 50f7652
+            merge: bed0b93bed99f256b978f5bc7da461564bd87f84

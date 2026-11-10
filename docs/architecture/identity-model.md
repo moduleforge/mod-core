@@ -8,11 +8,8 @@ sessions), in what capacity they act (profiles), for whom (parties), and who own
 It records the final decisions, why they were made, the alternatives that were rejected, and the
 extension points deliberately left for later.
 
-**Status: Accepted, 2026-10-18. Design only; not yet implemented.** Until it is implemented, the
-current schema and contracts are the ones described in [Entity ownership](./entity-ownership.md),
-[Type Entities](./type-entities.md) and [Type-Level Authorization](./type-level-authorization.md),
-and in the `entity/`, `authz/` and `model/migrations/` rows of [AGENTS.md](../../AGENTS.md#key-types-and-packages).
-The [migration and impact notes](#migration-and-impact-notes) list what this design changes in them.
+**Status: Accepted, 2026-10-18. Implemented, 2026-11-09.** The [migration and impact notes](#migration-and-impact-notes)
+record, as history, what the implementation changed in the earlier schema and contracts.
 
 The design spans several modules (mod-core, mod-users, mod-authz, mod-audit, mod-billing,
 mod-tokens, mod-repos, mod-workflows, app-mfmanager). It is recorded here because mod-core owns the
@@ -52,7 +49,9 @@ of the key constraints, not final DDL.
 
 ## Context
 
-Today three different things are fused, and the fusion causes most of the identity defects:
+When the decision was made, three different things were fused, and the fusion caused most of the
+identity defects. This section is written as the situation stood then; the sections that follow
+record what replaced it:
 
 - **The login identity.** `user_accounts` is a mod-users table outside the entity type tree. Its
   `account_holder` column is a unique foreign key to `legal_entities`, so there is one account per
@@ -464,7 +463,7 @@ Computing liveness per request replaces three families of cascade-revocation tri
   retired and retargeted to app entities. The own arm applies only when the actor is a user's
   personal profile; party profiles reach organization content through owned-scope grants.
 - **Owned-scope type matching: an `include_subtypes` flag on the grant, default exact type.**
-  With the flag unset, `target_type_id` matches only that exact type, matching today's instance arm.
+  With the flag unset, `target_type_id` matches only that exact type, matching the earlier instance arm.
   With it set, the grant also covers every descendant type. Trade-off: a flagged grant
   automatically covers subtypes registered later, including by other modules, which is convenient
   and also a silent widening; an unflagged grant never widens but misses new subtypes. A UI may fan
@@ -477,9 +476,12 @@ Computing liveness per request replaces three families of cascade-revocation tri
   `grants(actor_id, operation_id) WHERE scope='owned'`. ActorChain recursion is unchanged and is
   seeded with one profile.
 - **Wildcard and type-entity grants** may be held only by operator actors: profiles whose party is
-  the operator party, system actors' profiles, service accounts owned by the operator party, or
-  groups owned by the operator party. A DB trigger checks direct actors; the service layer checks
-  group composition. Global type grants (admin-equivalent today) become tenant-scoped owned-scope
+  the operator party, system actors' profiles (except the anonymous system actor's), service
+  accounts owned by the operator party, or groups owned by the operator party. Never true for a
+  profile whose `status` is `ended` or `suspended` (`invited` and `active` qualify), for a profile
+  whose holder has `principals.disabled_at` set, or for the anonymous system actor's profile; see
+  [`core_is_operator_profile`](type-entities.md#the-identity-functions). A DB trigger checks direct actors; the service layer checks
+  group composition. Global type grants (admin-equivalent before this design) become tenant-scoped owned-scope
   grants for everyone else.
 - **Tenant-strict deployments:** `allow_byo_identity=false` makes every user managed, so no personal
   profile exists to be granted to; `allow_platform_grants=false` additionally forbids wildcard and
@@ -539,7 +541,7 @@ Computing liveness per request replaces three families of cascade-revocation tri
 - **Step-up defaults:** `max_auth_age` of 10 minutes on `impersonate`, `credentials`,
   `grant`/`revoke` of `manage`, wildcard or owned scope, and profile administration (invite, end).
   `min_acr` is raised once TOTP or passkeys exist.
-- **MFA is factor composition** within one session, not a separate path. The existing email-code
+- **MFA is factor composition** within one session, not a separate path. The earlier email-code
   step-up becomes "add a factor to the session".
 
 ### Credentials
@@ -767,8 +769,8 @@ data migrations.
   client-credentials token endpoint instead of the `.invalid` email and password.
 - **MF002 is dropped**, together with the `natural_person` self-ownership default
   (`entities_owner_self_default` for natural persons and `entities_owner_self_natural_person`).
-  [Entity ownership](./entity-ownership.md) describes the current behavior until then. The
-  generalized owner-domain trigger replaces it and subsumes the planned service-account owner rule
+  [Entity ownership](./entity-ownership.md) describes the implemented rules. The
+  generalized owner-domain trigger replaces it and subsumes the service-account owner rule
   (MF003: non-NULL owner, not itself) and mod-users' `entities_no_system_actor_owner`.
 - **`corporation` becomes `organization`** with the `legal_form` `CHECK`; `ein` generalizes to an
   encrypted `tax_id`. The `corporations.legal_name_required` field-error code and the
@@ -780,15 +782,19 @@ data migrations.
   COMMITTED lets two concurrent first sign-ups both get wildcard `manage`) is removed by the
   setup-token bootstrap.
 - **The 14 mod-billing and mod-tokens foreign keys to `user_accounts(id)`** (mod-billing eight,
-  mod-tokens six) all treat the account as "the person" (mod-billing `0902` billing owner,
-  `0905`/`0906` seats, `0912`, `0913`, `0918`; mod-tokens `1103`–`1106`). They do not all re-key to
-  the user principal; they re-key by role:
+  mod-tokens six) all treated the account as "the person" (mod-billing `0902` billing owner,
+  `0905`/`0906` seats, `0912`, `0913`, `0918`, since folded into `0900_schema.sql`; mod-tokens
+  `1103`–`1106`). They did not all re-key to the user principal; they re-key by role:
   - the billing-account owner becomes `entities.owner_id`, and seats re-key to a profile
     (`holder_profile_id`);
   - other holder columns re-key to the principal: mod-tokens subjects and device credentials to the
     user principal, trial claims and abuse-review subjects to the principal;
   - actor columns (revoked, decided, excluded and lifted by; invited, opened and resolved by)
     re-key to the acting **profile**.
+
+  The count of 14 is of the keys that referenced `user_accounts`. mod-tokens now also has a seventh
+  identity foreign key, `device_credentials.authorized_by_profile_id` (to `profiles`), which did
+  not reference `user_accounts` before and so is not one of the six.
 - **mod-authz:** `assume` is renamed `impersonate`; `login` retargets to app entities; the
   `credentials` operation is added (SSH-key registration moves from `assume` to it); grants gain
   `scope`, `target_type_id` and `include_subtypes`; the actor and member triggers use
@@ -842,11 +848,11 @@ implementer.
 ## Related documents
 
 - [README](../../README.md) — the project front door, which indexes the architecture documents.
-- [AGENTS.md](../../AGENTS.md) — package and convention reference for the current implementation.
-- [Entity ownership](./entity-ownership.md) — the current `owner_id` rules and MF002, superseded by
-  this design once implemented.
+- [AGENTS.md](../../AGENTS.md) — package and convention reference for the implementation.
+- [Entity ownership](./entity-ownership.md) — the `owner_id` rules of the implemented model: the
+  owner-domain trigger, the ownership subject, and MF002 retired.
 - [Type Entities](./type-entities.md) — the type-entity model that type-entity grants and
   owned-scope `target_type_id` build on.
-- [Type-Level Authorization](./type-level-authorization.md) — the current `Authorize` /
+- [Type-Level Authorization](./type-level-authorization.md) — the `Authorize` /
   `AuthorizeType` contract that `AuthorizeTypeIn` and the owned-scope arm extend.
 - [Project Roadmap](../project-roadmap.md) — possible future goals for mod-core.

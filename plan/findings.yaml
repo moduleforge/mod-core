@@ -745,3 +745,38 @@ closed:
       reason: Duplicate of erS4, which is promoted to the project backlog.
       ref: erS4
       date: "2026-10-30"
+    - id: vJKh
+      title: Requirement 5 carries a "Manager amendment 2…
+      disposition: dismissed
+      reason: |-
+        Stale / not actionable. Reclassified from bug to documentation, since it is only a date
+        in a plan record. The mismatch is confirmed: plan/phase-05-identity-final-coordination/
+        003-close-superseded-followups.md:113 says "Manager amendment 2026-11-10", while the
+        Status block at :161 is dated 2026-11-09. The task is complete ("succeeded"), so it will
+        not run again, and the document is an ephemeral plan file that plan close-out deletes.
+        The amendment's substance is correct and agrees with the Status block at :165-166: the
+        O75M fix e3271710 was verified on main and its removal was not requested. Changing the
+        date would change no verification, code or durable doc. Promoting it would put a
+        self-deleting plan-file typo into the durable backlog. This follows the earlier
+        dismissal e5KM, a completed-task plan-doc wording note dismissed as stale.
+      date: "2026-11-10"
+    - id: 427c
+      title: The row filter trusts transaction-local cust…
+      disposition: promoted
+      ref: 427c
+      date: "2026-11-10"
+    - id: 3Loc
+      title: CreateInTx, which does not call the Authoriz…
+      disposition: promoted
+      ref: 3Loc
+      date: "2026-11-10"
+    - id: SYUI
+      title: Slug is interpolated via Sprintf into the ac…
+      disposition: promoted
+      ref: SYUI
+      date: "2026-11-10"
+    - id: gQeA
+      title: The operator-actor list for wildcard and typ…
+      disposition: fixed
+      ref: phase-12-remediation-06/001-qualify-adr-operator-actor-list.md
+      date: "2026-11-10"
