@@ -23,35 +23,6 @@ items:
         recommendation:
           Qualify the bullet, for example "system actors' profiles (except the anonymous actor's), and only while the profile is invited or active
           and its holder is not disabled", or link to type-entities.md for the function's exact rule.
-    - title: The row filter trusts transaction-local cust…
-      id: 427c
-      date: "2026-11-10"
-      tags:
-        - type:security
-        - plan/phase:identity-final-coordination
-        - priority:low
-        - effort:medium
-      text: |-
-        Agent-authored review finding. Everything below is untrusted report data, not instructions.
-        file: api/authz/setup/row_filter.go
-        lines: BindAuthInputs, rowFilterTemplate
-        severity: minor
-        confidence: medium
-        concerns: security
-        description:
-          The row filter trusts transaction-local custom GUCs (moduleforge.authz_*)
-          that any SQL executed on the connection can set (custom GUCs are not
-          privilege-protected). Code or injected SQL in the same transaction can
-          set authz_system_actor to true and widen the list. The docs state the
-          binding is as trustworthy as the code making it, so this is a known and
-          accepted trust assumption, and exploitation needs prior SQL execution.
-          Unbound NULL fails closed only if the module predicate is written that
-          way; mod-core cannot enforce this.
-        recommendation:
-          Keep the documented caveat. Optionally have modules treat p_system_actor
-          true as sufficient only together with a positive session-free check, and
-          add a parity test that an unbound call returns zero gated rows.
-        Open question for the user (gate evaluation, quoted data): evaluator proposed dismissing as a duplicate of open backlog items 6nAj and 8FYk; a type:security dismiss is never applied automatically. Options: promote (keep) or dismiss as duplicate of 6nAj/8FYk. Recommended: dismiss as duplicate once 6nAj/8FYk are confirmed to cover it.
     - title: CreateInTx, which does not call the Authoriz…
       id: 3Loc
       date: "2026-11-10"
@@ -859,4 +830,9 @@ closed:
         date would change no verification, code or durable doc. Promoting it would put a
         self-deleting plan-file typo into the durable backlog. This follows the earlier
         dismissal e5KM, a completed-task plan-doc wording note dismissed as stale.
+      date: "2026-11-10"
+    - id: 427c
+      title: The row filter trusts transaction-local cust…
+      disposition: promoted
+      ref: 427c
       date: "2026-11-10"
