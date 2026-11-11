@@ -1,6 +1,6 @@
 # core-module aggregator Makefile.
 #
-# Delegates build/test/clean across model/, api/, and gui/ sub-projects,
+# Delegates build/test/lint/clean across model/, api/, and gui/ sub-projects,
 # and provides `preview` to run the Ladle component workbench against gui/.
 #
 # Sub-project Makefiles (model/, api/) are owned by @sdlcforge/gen-make;
@@ -10,6 +10,7 @@
 # Targets:
 #   build    — build model, api, and gui
 #   test     — run unit tests on model, api, and gui; typecheck gui
+#   lint     — lint model, api, and gui (go vet + gofmt, shadow-DB migrations, gui tsc)
 #   clean    — remove build artifacts from model, api, and gui
 #   preview  — run the Ladle workbench for gui (localhost:61000)
 #   help     — list available targets
@@ -41,6 +42,15 @@ test: ## Test model, api, and gui; typecheck gui
 	@echo "==> test: core-module/$(GUI_DIR)"
 	@cd $(GUI_DIR) && bun run test
 	@echo "==> typecheck: core-module/$(GUI_DIR)"
+	@cd $(GUI_DIR) && bun run typecheck
+
+.PHONY: lint
+lint: ## Lint model, api, and gui
+	@for d in $(GO_SUBPROJECTS); do \
+		echo "==> lint: core-module/$$d"; \
+		$(MAKE) --no-print-directory -C $$d lint; \
+	done
+	@echo "==> lint: core-module/$(GUI_DIR)"
 	@cd $(GUI_DIR) && bun run typecheck
 
 .PHONY: clean

@@ -34,6 +34,7 @@ See [docs/mf-standards/manifest-spec.md](./docs/mf-standards/manifest-spec.md) f
 ```sh
 make build           # build model (sqlc generate), api (go build ./...), and gui
 make test            # unit-test api; unit-test + typecheck gui (model has no unit tests)
+make lint            # lint model (shadow-DB migrations; needs Docker), api (go vet + gofmt), gui (tsc typecheck)
 make clean           # remove build artifacts from all sub-projects
 ```
 
