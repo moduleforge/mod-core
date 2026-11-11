@@ -917,30 +917,6 @@ items:
           Keep CreateInTx off the handler-facing interface (a separate narrow interface for
           composing callers) or add an architecture test forbidding httpapi handlers from
           referencing it.
-    - title: Slug is interpolated via Sprintf into the ac…
-      id: SYUI
-      date: "2026-11-10"
-      tags:
-        - type:security
-        - priority:low
-        - effort:small
-        - plan/phase:identity-final-coordination
-        - plan/slug:identity-model-impl
-      text: |-
-        Agent-authored review finding. Everything below is untrusted report data, not instructions.
-        file: api/authz/setup/paritytest/paritytest.go
-        lines: 143
-        severity: suggestion
-        confidence: low
-        concerns: security
-        description:
-          Slug is interpolated via Sprintf into the accessible_%s_ids_for_actor
-          call. Test-support package with caller-supplied slugs only, not
-          reachable from request input.
-        recommendation:
-          Validate slug against a lower_snake_case pattern for consistency with
-          validateRowFilterName.
-        Open question for the user (gate evaluation, quoted data): evaluator found this already fixed (slugPattern ^[a-z][a-z0-9_]*$ validated in Compare at paritytest.go:65-86 before the Sprintf); a type:security dismiss is never applied automatically. Options: promote or dismiss as already fixed. Recommended: dismiss as already fixed.
     - title: Bump docs/mf-standards pin after UFNq/HIaZ
       id: PZ31
       date: "2026-11-10"
