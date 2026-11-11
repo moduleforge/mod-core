@@ -48,7 +48,7 @@ test: ## Test model, api, and gui; typecheck gui
 lint: ## Lint model, api, and gui
 	@for d in $(GO_SUBPROJECTS); do \
 		echo "==> lint: core-module/$$d"; \
-		$(MAKE) --no-print-directory -C $$d lint; \
+		$(MAKE) --no-print-directory -C $$d lint || exit 1; \
 	done
 	@echo "==> lint: core-module/$(GUI_DIR)"
 	@cd $(GUI_DIR) && bun run typecheck
