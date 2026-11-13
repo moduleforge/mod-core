@@ -806,9 +806,11 @@ func TestGrantVerification_AuthzActorGroup(t *testing.T) {
 	groupA := seedGroupEntity(t, ctx, "authz_actor_group")
 	requester := seedNaturalPerson(t, ctx)
 
-	// Own arm invariant: authz_actor_group is an administrative object; no
-	// creation path ever populates its owner_id, so it stays NULL. A plain,
-	// non-wildcard, non-granted actor must see no authz_actor_group rows.
+	// Own arm invariant: authz_actor_group is an administrative object. A
+	// group created through mod-authz is owned by its creator's ownership
+	// subject; seedGroupEntity inserts the group directly with a NULL
+	// owner_id, so it stays NULL. A plain, non-wildcard, non-granted actor
+	// must see no authz_actor_group rows.
 	noAccessIDs := accessibleIDs(t, ctx, "authz_actor_group", requester)
 	if containsID(noAccessIDs, groupA) {
 		t.Errorf("own arm: non-owning actor must not see authz_actor_group %d; got %v", groupA, noAccessIDs)
