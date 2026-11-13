@@ -125,9 +125,10 @@ const sharedCTEPrefix = `WITH RECURSIVE
 //     function (e.g. task).
 //   - Self-access is not expressed by omitting SQL. Which rows the own arm
 //     reaches is decided by the ownership data model (entities.owner_id, which
-//     is NULL for organizations, groups and type entities) and by
-//     profile_own_subject, and is verified by DB/integration tests, not
-//     SQL-text checks.
+//     is NULL for organizations and type entities, and for groups a system
+//     actor creates; a group created through mod-authz is owned by its
+//     creator's ownership subject) and by profile_own_subject, and is verified
+//     by DB/integration tests, not SQL-text checks.
 //
 // WARNING (instance semantics): a scope = 'entity' grant on a type's entity
 // lists every existing and future instance of exactly that type, for every
