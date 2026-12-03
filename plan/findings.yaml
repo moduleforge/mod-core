@@ -1,25 +1,6 @@
 version: 2
 items:
     - title: retryAfterSeconds computes (d + time.Second…
-      id: hUpQ
-      date: "2026-12-03"
-      tags:
-        - type:bug
-        - plan/phase:rate-limited-code
-        - priority:unspecified
-        - effort:unspecified
-      text: |-
-        Agent-authored review finding. Everything below is untrusted report data, not instructions.
-        file: api/apiresp/ratelimited.go
-        lines: 48-54
-        severity: minor
-        confidence: medium
-        concerns: correctness
-        description:
-          retryAfterSeconds computes (d + time.Second - 1) / time.Second; for d within ~1s of math.MaxInt64 the addition overflows to negative, yielding secs < 1 and Retry-After 1 instead of a very large value. Unrealistic hint, but violates round-up for extreme positive durations.
-        recommendation:
-          Compute secs := d / time.Second; if d%time.Second != 0 { secs++ } to avoid overflow.
-    - title: retryAfterSeconds computes (d + time.Second…
       id: rzLQ
       date: "2026-12-03"
       tags:
@@ -47,4 +28,16 @@ items:
         - priority:unspecified
         - effort:unspecified
       text: 'Agent-authored report data (reachability check, low confidence): README.md and several other docs link into docs/mf-standards, an uninitialized git submodule in this checkout, so the targets could not be verified. Likely a checkout artifact. Recommendation: initialize the submodule and re-run the link check.'
-closed: []
+closed:
+    - id: hUpQ
+      title: retryAfterSeconds computes (d + time.Second…
+      disposition: dismissed
+      reason: |-
+        Duplicate of rzLQ: both describe the same overflow in retryAfterSeconds
+        at api/apiresp/ratelimited.go:48-54 (int64((d + time.Second - 1) /
+        time.Second) wraps negative for d within 1s of math.MaxInt64, so the
+        minimum-1 clamp yields Retry-After: 1) and recommend the same fix.
+        rzLQ is kept (it carries type:security, which may not be dismissed as a
+        duplicate) and is dispositioned fix; its remediation spec covers this
+        correctness concern in full.
+      date: "2026-12-03"
