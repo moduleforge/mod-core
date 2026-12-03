@@ -37,6 +37,7 @@ phases:
     - number: 3
       slug: doc-updates
       title: Documentation Updates
+      diff_base: 7bcf8f46baab44b771e46b2094112217f9c98c7d
       tasks:
         - number: 1
           slug: update-architecture-docs
