@@ -48,7 +48,8 @@ phases:
           digest: Added rate_limited to the reserved-code list in docs/architecture/display-name-http.md; all other reviewed docs were already consistent or not applicable.
           git:
             branch: plan/auth-host-hardening-decisions-03-001
-            commit: []
+            commit:
+                - 61af409
             merge: null
     - number: 4
       slug: remediation-01
