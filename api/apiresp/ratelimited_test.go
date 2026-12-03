@@ -4,8 +4,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -73,6 +75,7 @@ func TestRateLimited_RetryAfterHeader(t *testing.T) {
 		{"sub-second rounds to one", 100 * time.Millisecond, "1"},
 		{"zero", 0, ""},
 		{"negative", -5 * time.Second, ""},
+		{"max duration does not overflow", time.Duration(math.MaxInt64), strconv.FormatInt(math.MaxInt64/int64(time.Second)+1, 10)},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

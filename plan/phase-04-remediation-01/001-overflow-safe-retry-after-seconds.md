@@ -20,3 +20,7 @@ This task fixes finding rzLQ: the conversion of a `time.Duration` rate-limit hin
 ## References
 
 - Finding rzLQ, a finding in this plan's `plan/findings.yaml`.
+
+## Status
+
+Outcome: succeeded (2026-12-03). `retryAfterSeconds` in `api/apiresp/ratelimited.go` now uses `d / time.Second` plus a remainder increment. A MaxInt64 case was added to `api/apiresp/ratelimited_test.go`. Build, vet, gofmt and `go test ./apiresp/...` pass.
