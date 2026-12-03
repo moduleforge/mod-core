@@ -15,7 +15,7 @@ phases:
           tier: sonnet-med
           digest: Added ErrRateLimited, RateLimited(retryAfter) and the 429 mapping. WriteError sets Retry-After in whole seconds, rounded up with a minimum of 1, only for rate_limited with a positive hint. Added the service alias and the unit tests. No surprises.
           git:
-            branch: null
+            branch: plan/auth-host-hardening-decisions-02-001
             commit: []
             merge: null
         - number: 2
