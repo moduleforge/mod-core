@@ -18,7 +18,7 @@ phases:
             branch: plan/auth-host-hardening-decisions-02-001
             commit:
                 - 2c87853
-            merge: null
+            merge: 5a5c4ac
         - number: 2
           slug: document-rate-limited
           title: Document rate_limited in Module Docs, OpenAPI Fragment, and GUI Notes
