@@ -21,3 +21,7 @@ Make every place mod-core enumerates reserved error codes or describes the `apir
 - Banned-phrase grep (`deviat|exception|previously|used to|no longer|replaces|instead of the old|formerly`) over added lines returns nothing.
 - GUI tests pass using the repo's existing test command (see AGENTS.md test commands), including the new test.
 - OpenAPI fragment still parses as YAML.
+
+## Status
+
+succeeded, 2026-12-03. AGENTS.md, api/openapi.fragment.yaml, gui/src/lib/api-types.ts, gui/src/lib/use-api-error.ts and its test updated; README.md and docs/architecture left unchanged (no code enumeration). GUI tests: 140 pass.

@@ -11,7 +11,7 @@ import { useToast } from './toast-context';
 /**
  * Top-level codes the design doc routes to an inline surface (field or
  * banner) — never to toast, never to the 401 redirect path. Anything else
- * (`network_error`, `internal_error`, an unrecognized code, or a
+ * (`network_error`, `internal_error`, `rate_limited`, an unrecognized code, or a
  * caller-synthesized optimistic-rollback error) is toast-worthy.
  */
 const INLINE_CODES = new Set([
@@ -111,7 +111,7 @@ function classifyInline(
  *   a `details[]` entry whose `field` is in `options.fields` becomes a field
  *   error; every other entry, and the top-level error when nothing matched,
  *   becomes the banner error.
- * - **Everything else** (`network_error`, `internal_error`, and any other
+ * - **Everything else** (`network_error`, `internal_error`, `rate_limited`, and any other
  *   code — including a caller-synthesized optimistic-rollback error) is
  *   toast-worthy: dispatched via `useToast`, never returned.
  *
