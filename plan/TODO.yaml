@@ -51,6 +51,7 @@ phases:
     - number: 4
       slug: remediation-01
       title: Remediation Round 1
+      diff_base: a211200f685ed9e040366137839dd305003d74d7
       kind: remediation
       security_review: required
       tasks_added: 1
