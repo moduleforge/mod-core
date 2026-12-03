@@ -68,5 +68,6 @@ phases:
             - rzLQ
           git:
             branch: plan/auth-host-hardening-decisions-04-001
-            commit: []
+            commit:
+                - ee8ade2
             merge: null
