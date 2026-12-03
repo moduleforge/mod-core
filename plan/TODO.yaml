@@ -26,7 +26,8 @@ phases:
           digest: Documented rate_limited (429, optional Retry-After) in AGENTS.md, the OpenAPI fragment, and the GUI type and hook comments. Added one useApiError test confirming that a rate_limited error toasts and yields no field or banner error. Routing logic is unchanged.
           git:
             branch: plan/auth-host-hardening-decisions-02-002
-            commit: []
+            commit:
+                - 419d84f
             merge: null
     - number: 3
       slug: doc-updates
