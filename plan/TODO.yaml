@@ -11,21 +11,25 @@ phases:
           slug: apiresp-rate-limited
           title: Add rate_limited Sentinel, 429 Mapping, and Retry-After
           path: phase-02-rate-limited-code/001-apiresp-rate-limited.md
-          done: false
+          done: true
           tier: sonnet-med
+          digest: Added ErrRateLimited, RateLimited(retryAfter) and the 429 mapping. WriteError sets Retry-After in whole seconds, rounded up with a minimum of 1, only for rate_limited with a positive hint. Added the service alias and the unit tests. No surprises.
           git:
-            branch: null
-            commit: []
-            merge: null
+            branch: plan/auth-host-hardening-decisions-02-001
+            commit:
+                - 2c87853
+            merge: 5a5c4ac
         - number: 2
           slug: document-rate-limited
           title: Document rate_limited in Module Docs, OpenAPI Fragment, and GUI Notes
           path: phase-02-rate-limited-code/002-document-rate-limited.md
-          done: false
+          done: true
           tier: sonnet-low
+          digest: Documented rate_limited (429, optional Retry-After) in AGENTS.md, the OpenAPI fragment, and the GUI type and hook comments. Added one useApiError test confirming that a rate_limited error toasts and yields no field or banner error. Routing logic is unchanged.
           git:
-            branch: null
-            commit: []
+            branch: plan/auth-host-hardening-decisions-02-002
+            commit:
+                - 419d84f
             merge: null
     - number: 3
       slug: doc-updates

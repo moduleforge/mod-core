@@ -35,4 +35,9 @@ var (
 	// not exist or lies outside a registry. Reserved code
 	// unprocessable_entity, status 422.
 	ErrUnprocessable = errors.New("unprocessable")
+
+	// ErrRateLimited marks a request rejected because the caller exceeded a
+	// rate limit. Reserved code rate_limited, status 429. Build one carrying
+	// a Retry-After hint with RateLimited.
+	ErrRateLimited = errors.New("rate_limited")
 )

@@ -27,3 +27,7 @@ Work in `api/` (Go module `github.com/moduleforge/core-api`). Read `api/apiresp/
 ## Metadata
 
 architectural_impact: true
+
+## Status
+
+Outcome: succeeded (2026-12-03). Build, vet, gofmt and `go test ./apiresp/... ./service/...` are clean. Changed: `api/apiresp/errors.go`, `api/apiresp/writer.go`, `api/apiresp/ratelimited.go`, `api/apiresp/ratelimited_test.go`, `api/apiresp/apiresp_test.go`, `api/service/errors.go`.
