@@ -61,7 +61,7 @@ phases:
           slug: overflow-safe-retry-after-seconds
           title: Make Retry-After Seconds Conversion Overflow-Safe
           path: phase-04-remediation-01/001-overflow-safe-retry-after-seconds.md
-          done: false
+          done: true
           tier: sonnet-low
           digest: Fixed the overflow in retryAfterSeconds and added a MaxInt64 regression case. Exported API and header conditions are unchanged.
           findings:
