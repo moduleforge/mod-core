@@ -46,7 +46,10 @@ func retryAfterHint(err error) time.Duration {
 // retryAfterSeconds converts a positive duration to whole seconds, rounded
 // up, with a minimum of 1.
 func retryAfterSeconds(d time.Duration) int64 {
-	secs := int64((d + time.Second - 1) / time.Second)
+	secs := int64(d / time.Second)
+	if d%time.Second != 0 {
+		secs++
+	}
 	if secs < 1 {
 		return 1
 	}
