@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"strconv"
 
 	"github.com/moduleforge/core-api/opctx"
 )
@@ -31,6 +32,10 @@ func WriteJSON(w http.ResponseWriter, status int, v any) {
 // sentinel classification. The outermost such error wins. A zero-value
 // *ActionRequiredError (not built by ActionRequired) is a programmer error
 // and is rendered as internal_error (500).
+//
+// An error that is, or wraps, ErrRateLimited maps to 429 rate_limited. When
+// it was built by RateLimited with a positive hint, WriteError also sets a
+// Retry-After header in whole seconds, rounded up, with a minimum of 1.
 func WriteError(w http.ResponseWriter, r *http.Request, err error) {
 	var are *ActionRequiredError
 	if errors.As(err, &are) {
@@ -51,6 +56,11 @@ func WriteError(w http.ResponseWriter, r *http.Request, err error) {
 	}
 	if status >= 500 {
 		logServerError(r.Context(), err)
+	}
+	if code == "rate_limited" {
+		if d := retryAfterHint(err); d > 0 {
+			w.Header().Set("Retry-After", strconv.FormatInt(retryAfterSeconds(d), 10))
+		}
 	}
 	WriteJSON(w, status, env)
 }
@@ -73,6 +83,8 @@ func classify(err error) (code string, status int) {
 		return "conflict", http.StatusConflict
 	case errors.Is(err, ErrUnprocessable):
 		return "unprocessable_entity", http.StatusUnprocessableEntity
+	case errors.Is(err, ErrRateLimited):
+		return "rate_limited", http.StatusTooManyRequests
 	default:
 		return "internal_error", http.StatusInternalServerError
 	}
@@ -97,6 +109,8 @@ func publicMessage(err error, code string) string {
 		return "the request conflicts with the current state"
 	case "unprocessable_entity":
 		return "the request references a value that is not valid"
+	case "rate_limited":
+		return "too many requests; retry later"
 	default:
 		// internal_error, or any future unmapped code: never echo err here.
 		return "an internal error occurred"

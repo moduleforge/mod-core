@@ -30,7 +30,9 @@ info:
     `401` (no valid credential; the anonymous actor is not authenticated),
     `400` (stateless request shape), `403` (authorization, including masked
     entity resolution), `404` (post-authorization lookup). Only after
-    authorization can `409` and `422` occur.
+    authorization can `409` and `422` occur. A rate-limited route answers
+    `429` with code `rate_limited` and an optional `Retry-After` header
+    (whole seconds).
 
     Wire behavior to be aware of:
 
@@ -901,7 +903,7 @@ components:
       properties:
         code:
           type: string
-          description: Machine-readable error code.
+          description: Machine-readable error code. A rate-limited route answers 429 with code `rate_limited` and an optional `Retry-After` header in whole seconds.
           example: not_found
         message:
           type: string

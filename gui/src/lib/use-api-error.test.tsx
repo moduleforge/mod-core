@@ -39,6 +39,14 @@ describe('useApiError', () => {
     expect((await screen.findAllByText('Something odd')).length).toBeGreaterThan(0);
   });
 
+  test('rate_limited toasts and surfaces nothing inline', async () => {
+    const error = new ApiRequestError('rate_limited', 'Slow down', 429);
+    const { result } = renderHook(() => useApiError(error, { fields: ['email'] }), { wrapper });
+    expect(result.current.fieldErrors).toEqual({});
+    expect(result.current.bannerError).toBeNull();
+    expect((await screen.findAllByText('Slow down')).length).toBeGreaterThan(0);
+  });
+
   test('unauthenticated is never surfaced or toasted', () => {
     const error = new ApiRequestError('unauthenticated', 'Please sign in', 401);
     const { result } = renderHook(() => useApiError(error), { wrapper });

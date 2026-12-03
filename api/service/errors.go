@@ -18,3 +18,7 @@ var ErrConflict = apiresp.ErrConflict
 // ErrUnprocessable is returned when the request is well-formed and authorized
 // but semantically invalid (e.g. a referenced value that does not exist).
 var ErrUnprocessable = apiresp.ErrUnprocessable
+
+// ErrRateLimited is returned when the caller has exceeded a rate limit and
+// should retry later.
+var ErrRateLimited = apiresp.ErrRateLimited
