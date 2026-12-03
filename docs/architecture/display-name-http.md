@@ -40,7 +40,7 @@ A client receiving `display_name: null` should fall back to rendering the raw UU
 `display_name: null` is a `200`, never an error, because the top-level `error.code` set is
 closed — no ModuleForge module may introduce a new top-level code — and "no renderer registered"
 is not any of the existing reserved codes (`unauthenticated`, `forbidden`, `not_found`,
-`invalid_input`, `conflict`, `unprocessable_entity`). No code could have been minted for it even if
+`invalid_input`, `conflict`, `unprocessable_entity`, `rate_limited`). No code could have been minted for it even if
 one were wanted.
 
 Status codes:
