@@ -16,3 +16,13 @@ phases:
             branch: null
             commit: []
             merge: null
+        - number: 2
+          slug: document-rate-limited
+          title: Document rate_limited in Module Docs, OpenAPI Fragment, and GUI Notes
+          path: phase-02-rate-limited-code/002-document-rate-limited.md
+          done: false
+          tier: sonnet-low
+          git:
+            branch: null
+            commit: []
+            merge: null
