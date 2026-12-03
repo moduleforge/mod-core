@@ -5,4 +5,14 @@ phases:
     - number: 2
       slug: rate-limited-code
       title: Rate-Limited Core Error Code
-      tasks: []
+      tasks:
+        - number: 1
+          slug: apiresp-rate-limited
+          title: Add rate_limited Sentinel, 429 Mapping, and Retry-After
+          path: phase-02-rate-limited-code/001-apiresp-rate-limited.md
+          done: false
+          tier: sonnet-med
+          git:
+            branch: null
+            commit: []
+            merge: null
