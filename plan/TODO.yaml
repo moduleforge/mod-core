@@ -5,6 +5,7 @@ phases:
     - number: 2
       slug: rate-limited-code
       title: Rate-Limited Core Error Code
+      diff_base: 24a93514b9bfbda090a3f859de737f68c3a1a55d
       tasks:
         - number: 1
           slug: apiresp-rate-limited
