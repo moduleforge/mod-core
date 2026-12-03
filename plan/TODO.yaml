@@ -47,7 +47,7 @@ phases:
           tier: sonnet-high
           digest: Added rate_limited to the reserved-code list in docs/architecture/display-name-http.md; all other reviewed docs were already consistent or not applicable.
           git:
-            branch: null
+            branch: plan/auth-host-hardening-decisions-03-001
             commit: []
             merge: null
     - number: 4
