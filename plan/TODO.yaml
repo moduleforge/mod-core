@@ -1,0 +1,8 @@
+slug: auth-host-hardening-decisions
+version: 1
+title: ""
+phases:
+    - number: 2
+      slug: rate-limited-code
+      title: Rate-Limited Core Error Code
+      tasks: []
