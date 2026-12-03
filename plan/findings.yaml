@@ -8,7 +8,10 @@ items:
         - plan/phase:remediation-01
         - priority:low
         - effort:small
-      text: 'Agent-authored report data (security lens, severity: suggestion, confidence: low) for api/apiresp/ratelimited.go lines 46-53: a near-MaxInt64 hint now yields Retry-After of about 9223372037 seconds (~292 years). Correct and no longer overflows, but if a hint ever derives from untrusted input a client would back off effectively forever. Reachability from untrusted input is not visible in this diff. Recommendation: optionally clamp the hint at the producer or in retryAfterSeconds to a sane ceiling (for example 24h). Not required for this fix.'
+      text: |-
+        Agent-authored report data (security lens, severity: suggestion, confidence: low) for api/apiresp/ratelimited.go lines 46-57: a near-MaxInt64 hint now yields Retry-After of about 9223372037 seconds (~292 years). Correct and no longer overflows, but if a hint ever derives from untrusted input a client would back off effectively forever. Reachability from untrusted input is not visible in this diff (mod-core has no non-test caller of RateLimited; producing logic is in mod-users). Recommendation: optionally clamp to a sane ceiling (for example 24h). Not required for this fix.
+
+        Open question (quoted data, surfaced by evaluation): Should the Retry-After value written by apiresp.WriteError have an upper bound (for example 24h), and where should it be enforced? Options: (1) No cap; keep the current contract (whole seconds, rounded up, minimum 1); (2) Clamp in apiresp.retryAfterSeconds to a fixed ceiling (e.g. 86400s), which alters the decided wire contract and may need doc updates; (3) Clamp at the producer in mod-users. Recommended option: (1) No cap.
 closed:
     - id: hUpQ
       title: retryAfterSeconds computes (d + time.Second…
