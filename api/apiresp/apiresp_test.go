@@ -34,6 +34,7 @@ func TestWriteError_SentinelMapping(t *testing.T) {
 		{"not_found", apiresp.ErrNotFound, http.StatusNotFound, "not_found"},
 		{"invalid_input", apiresp.ErrInvalidInput, http.StatusBadRequest, "invalid_input"},
 		{"conflict", apiresp.ErrConflict, http.StatusConflict, "conflict"},
+		{"rate_limited", apiresp.ErrRateLimited, http.StatusTooManyRequests, "rate_limited"},
 	}
 
 	for _, tc := range cases {
