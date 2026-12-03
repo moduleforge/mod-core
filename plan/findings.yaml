@@ -6,8 +6,8 @@ items:
       tags:
         - type:security
         - plan/phase:remediation-01
-        - priority:unspecified
-        - effort:unspecified
+        - priority:low
+        - effort:small
       text: 'Agent-authored report data (security lens, severity: suggestion, confidence: low) for api/apiresp/ratelimited.go lines 46-53: a near-MaxInt64 hint now yields Retry-After of about 9223372037 seconds (~292 years). Correct and no longer overflows, but if a hint ever derives from untrusted input a client would back off effectively forever. Reachability from untrusted input is not visible in this diff. Recommendation: optionally clamp the hint at the producer or in retryAfterSeconds to a sane ceiling (for example 24h). Not required for this fix.'
 closed:
     - id: hUpQ
