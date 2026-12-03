@@ -18,3 +18,7 @@ Review the module's architecture documentation against the new reserved code `ra
 
 - Each file named above was reviewed; any that enumerate the reserved codes or status vocabulary now include `rate_limited` (429) consistently with `AGENTS.md`.
 - Banned-phrase grep over added lines is clean; no `plan/` links in durable docs.
+
+## Status
+
+Outcome: succeeded (2026-12-03). Reviewed `docs/architecture/*.md`, `AGENTS.md`, `README.md`. Updated the reserved-code list in `docs/architecture/display-name-http.md` to include `rate_limited`. `type-level-authorization.md` request-order table describes mod-core's own stages (no throttled routes), left unchanged; `AGENTS.md` already consistent; `README.md` does not enumerate codes. Banned-phrase and plan-link greps over added lines are clean.
