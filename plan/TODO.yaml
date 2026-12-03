@@ -21,7 +21,7 @@ phases:
           slug: document-rate-limited
           title: Document rate_limited in Module Docs, OpenAPI Fragment, and GUI Notes
           path: phase-02-rate-limited-code/002-document-rate-limited.md
-          done: false
+          done: true
           tier: sonnet-low
           digest: Documented rate_limited (429, optional Retry-After) in AGENTS.md, the OpenAPI fragment, and the GUI type and hook comments. Added one useApiError test confirming that a rate_limited error toasts and yields no field or banner error. Routing logic is unchanged.
           git:
