@@ -19,6 +19,15 @@ items:
           retryAfterSeconds computes (d + time.Second - 1) which overflows int64 for durations within 1s of MaxInt64, yielding a negative value clamped to 1. A pathologically large hint would emit Retry-After: 1 instead of a large value, inviting immediate retries. Hint is caller-supplied by server code, not attacker input, so not directly exploitable.
         recommendation:
           Compute secs := int64(d / time.Second); if d % time.Second != 0 { secs++ } to avoid overflow.
+    - title: Cap very large Retry-After values
+      id: noBh
+      date: "2026-12-03"
+      tags:
+        - type:security
+        - plan/phase:remediation-01
+        - priority:unspecified
+        - effort:unspecified
+      text: 'Agent-authored report data (security lens, severity: suggestion, confidence: low) for api/apiresp/ratelimited.go lines 46-53: a near-MaxInt64 hint now yields Retry-After of about 9223372037 seconds (~292 years). Correct and no longer overflows, but if a hint ever derives from untrusted input a client would back off effectively forever. Reachability from untrusted input is not visible in this diff. Recommendation: optionally clamp the hint at the producer or in retryAfterSeconds to a sane ceiling (for example 24h). Not required for this fix.'
 closed:
     - id: hUpQ
       title: retryAfterSeconds computes (d + time.Second…
