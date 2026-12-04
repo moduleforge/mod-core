@@ -758,16 +758,3 @@ items:
         - priority:low
         - effort:small
       text: From identity-model-impl phase 5 task 002 (decision D28). docs-mf-standards followups UFNq and HIaZ are still open. When they land, bump the docs/mf-standards submodule pin in mod-core (and each other participant repository whose pin the task report lists) so shared-standards wording matches the identity model. Until then the pin stays as is.
-    - title: Cap very large Retry-After values
-      id: noBh
-      date: "2026-12-03"
-      tags:
-        - type:security
-        - priority:low
-        - effort:small
-        - plan/phase:remediation-01
-        - plan/slug:auth-host-hardening-decisions
-      text: |-
-        Agent-authored report data (security lens, severity: suggestion, confidence: low) for api/apiresp/ratelimited.go lines 46-57: a near-MaxInt64 hint now yields Retry-After of about 9223372037 seconds (~292 years). Correct and no longer overflows, but if a hint ever derives from untrusted input a client would back off effectively forever. Reachability from untrusted input is not visible in this diff (mod-core has no non-test caller of RateLimited; producing logic is in mod-users). Recommendation: optionally clamp to a sane ceiling (for example 24h). Not required for this fix.
-
-        Open question (quoted data, surfaced by evaluation): Should the Retry-After value written by apiresp.WriteError have an upper bound (for example 24h), and where should it be enforced? Options: (1) No cap; keep the current contract (whole seconds, rounded up, minimum 1); (2) Clamp in apiresp.retryAfterSeconds to a fixed ceiling (e.g. 86400s), which alters the decided wire contract and may need doc updates; (3) Clamp at the producer in mod-users. Recommended option: (1) No cap.
